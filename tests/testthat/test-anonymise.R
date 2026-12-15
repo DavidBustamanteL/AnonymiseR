@@ -2357,3 +2357,80 @@ test_that("The complete public pipeline integrates all existing stages", {
     )
 
 })
+
+
+#### 25. Statistical Profiling Integration ####
+
+test_that("Statistical profiling availability is recorded", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_true(
+
+        result$generation$profiling$available
+    )
+
+    expect_true(
+
+        result$generation$profiling$local_only
+    )
+
+})
+
+
+test_that("Public planning does not imply completed statistical profiling", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_false(
+
+        result$generation$profiling$performed
+    )
+
+    expect_identical(
+
+        result$generation$profiling$status,
+
+        "not_performed"
+    )
+
+})
+
+
+test_that("Public planning does not retain detailed empirical profiles", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_false(
+
+        "profiles" %in% names(result)
+    )
+
+    expect_false(
+
+        "profiles" %in% names(
+            result$generation
+        )
+    )
+
+    expect_null(
+
+        result$data
+    )
+
+})

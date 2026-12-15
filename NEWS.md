@@ -273,3 +273,73 @@
 * Added 64 passing print-method test assertions.
 * Added 101 passing summary-method test assertions.
 * Cumulative test results: 1044 PASS, 0 FAIL, 0 WARN, 0 SKIP.
+
+
+## Stage 8 — Statistical Profiling
+
+* Implemented a centralised statistical profiling engine.
+* Established configurable statistical profiling parameters.
+* Implemented quantile probability validation and normalisation.
+* Established nine default empirical quantile probabilities.
+* Established R type-seven quantile estimation.
+* Implemented finite numerical observation extraction.
+* Implemented separate NA, NaN and infinite-value diagnostics.
+* Implemented numerical central tendency profiling.
+* Implemented numerical dispersion profiling.
+* Implemented bias-adjusted Fisher-Pearson sample skewness.
+* Implemented bias-adjusted excess kurtosis.
+* Implemented coefficient of variation estimation.
+* Implemented variance-to-mean dispersion ratios.
+* Implemented numerical support and boundary diagnostics.
+* Implemented distinct-value and tie-rate diagnostics.
+* Implemented constant and degenerate distribution handling.
+* Implemented probability-vector validation.
+* Implemented Shannon entropy.
+* Implemented normalised Shannon entropy.
+* Implemented the Herfindahl-Hirschman concentration index.
+* Implemented effective category count estimation.
+* Implemented categorical frequency and probability tables.
+* Preserved declared factor levels and category ordering.
+* Implemented unused category diagnostics.
+* Implemented configurable rare-category diagnostics.
+* Established default rare-category thresholds.
+* Implemented continuous variable profiling.
+* Implemented discrete variable profiling.
+* Implemented configurable discrete frequency-table limits.
+* Implemented count variable profiling.
+* Implemented empirical and Poisson-reference zero probabilities.
+* Implemented binary outcome profiling.
+* Established binary outcome mapping conventions.
+* Implemented nominal variable profiling.
+* Implemented ordinal variable profiling and cumulative probabilities.
+* Implemented proportion variable profiling.
+* Implemented zero, one and interior proportion mass decomposition.
+* Implemented date variable profiling.
+* Implemented datetime variable profiling and timezone metadata.
+* Implemented duration variable profiling and measurement-unit tracking.
+* Implemented structural free-text profiling.
+* Implemented identifier uniqueness and repetition profiling.
+* Implemented unknown variable profiling.
+* Implemented automatic statistical profile dispatch.
+* Integrated manual statistical type overrides.
+* Integrated existing statistical classification objects.
+* Implemented protected profiling for potential identifiers.
+* Prevented retention of raw identifier and free-text values in their respective profiles.
+* Introduced the anonymiser_variable_profile S3 class.
+* Introduced the anonymiser_profile S3 class.
+* Implemented dataset-level statistical profiling.
+* Implemented dataset-level profiling tables and summaries.
+* Preserved original variable names and ordering.
+* Established local-only statistical profiling metadata.
+* Explicitly distinguished empirical profiling from differential privacy.
+* Prevented automatic inclusion of detailed empirical profiles in public result objects.
+* Integrated statistical profiling availability into public generation metadata.
+* Established statistical condition codes ANON-M401 to ANON-M407.
+* Ensured statistical profiling does not modify original data.
+* Ensured statistical profiling does not alter the random-number generator state.
+* Introduced no additional runtime dependencies.
+* Added statistical profiling demonstrations to development script Section 6.
+* Added 252 passing statistical profiling test assertions.
+* Added seven passing public-interface integration assertions.
+* Added 259 passing test assertions in total.
+* Cumulative test results: 1303 PASS, 0 FAIL, 0 WARN, 0 SKIP.

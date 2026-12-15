@@ -788,6 +788,726 @@ devtools::test(filter = "types")
 
 #### 6. Statistical Profiling ####
 
+devtools::load_all()
+
+
+###### 6.1. Profiling Configuration ####
+
+.anon_profile_quantile_probs()
+
+.anon_profile_config()
+
+
+###### 6.2. Numerical Observation Handling ####
+
+numeric_example = c(
+
+    1,
+
+    2,
+
+    3,
+
+    NA,
+
+    NaN,
+
+    Inf,
+
+    -Inf
+)
+
+.anon_finite_values(
+    numeric_example
+)
+
+.anon_numeric_observation_counts(
+    numeric_example
+)
+
+
+###### 6.3. Statistical Moments ####
+
+.anon_skewness(
+    example_data$income
+)
+
+.anon_kurtosis(
+    example_data$income
+)
+
+.anon_coefficient_variation(
+    example_data$income
+)
+
+
+###### 6.4. Numerical Quantiles ####
+
+.anon_profile_quantiles(
+    example_data$income
+)
+
+
+# Custom quantile probabilities
+
+.anon_profile_quantiles(
+
+    x = example_data$income,
+
+    probs = c(
+
+        0.05,
+
+        0.25,
+
+        0.50,
+
+        0.75,
+
+        0.95
+    )
+)
+
+
+###### 6.5. Numerical Support ####
+
+.anon_profile_numeric_support(
+    example_data$income
+)
+
+.anon_profile_numeric_support(
+    example_data$children
+)
+
+
+###### 6.6. Complete Numerical Profile ####
+
+income_profile = .anon_profile_numeric(
+
+    example_data$income
+)
+
+income_profile$counts
+
+income_profile$central
+
+income_profile$dispersion
+
+income_profile$shape
+
+income_profile$support
+
+income_profile$distinct
+
+income_profile$quantiles
+
+
+###### 6.7. Entropy and Concentration ####
+
+uniform_probabilities = c(
+
+    0.25,
+
+    0.25,
+
+    0.25,
+
+    0.25
+)
+
+concentrated_probabilities = c(
+
+    0.97,
+
+    0.01,
+
+    0.01,
+
+    0.01
+)
+
+data.frame(
+
+    Distribution = c(
+
+        "Uniform",
+
+        "Concentrated"
+    ),
+
+    Entropy = c(
+
+        .anon_shannon_entropy(
+            uniform_probabilities
+        ),
+
+        .anon_shannon_entropy(
+            concentrated_probabilities
+        )
+    ),
+
+    Normalised_Entropy = c(
+
+        .anon_normalised_entropy(
+            uniform_probabilities
+        ),
+
+        .anon_normalised_entropy(
+            concentrated_probabilities
+        )
+    ),
+
+    HHI = c(
+
+        .anon_hhi(
+            uniform_probabilities
+        ),
+
+        .anon_hhi(
+            concentrated_probabilities
+        )
+    ),
+
+    Effective_Categories = c(
+
+        .anon_effective_categories(
+            uniform_probabilities
+        ),
+
+        .anon_effective_categories(
+            concentrated_probabilities
+        )
+    )
+)
+
+
+###### 6.8. Categorical Frequencies ####
+
+.anon_profile_frequencies(
+    example_data$country
+)
+
+.anon_profile_frequencies(
+    example_data$education
+)
+
+.anon_profile_frequencies(
+    example_data$gender
+)
+
+
+###### 6.9. Categorical Distribution Profile ####
+
+country_profile = .anon_profile_categorical(
+
+    example_data$country
+)
+
+country_profile$counts
+
+country_profile$categories
+
+country_profile$frequencies
+
+country_profile$concentration
+
+country_profile$rare
+
+
+###### 6.10. Continuous Variable Profile ####
+
+height_profile = .anon_profile_continuous(
+
+    example_data$height
+)
+
+height_profile
+
+
+###### 6.11. Discrete Variable Profile ####
+
+age_profile = .anon_profile_discrete(
+
+    example_data$age
+)
+
+age_profile$numeric
+
+age_profile$discrete
+
+
+###### 6.12. Count Variable Profile ####
+
+children_profile = .anon_profile_count(
+
+    example_data$children
+)
+
+children_profile$numeric
+
+children_profile$discrete
+
+children_profile$count
+
+
+###### 6.13. Binary Variable Profile ####
+
+employment_profile = .anon_profile_binary(
+
+    example_data$employed
+)
+
+employment_profile$categorical
+
+employment_profile$binary
+
+
+###### 6.14. Nominal Variable Profile ####
+
+gender_profile = .anon_profile_nominal(
+
+    example_data$gender
+)
+
+gender_profile
+
+
+###### 6.15. Ordinal Variable Profile ####
+
+education_profile = .anon_profile_ordinal(
+
+    example_data$education
+)
+
+education_profile$categorical
+
+education_profile$ordinal
+
+education_profile$ordinal$frequencies
+
+
+###### 6.16. Proportion Variable Profile ####
+
+set.seed(123)
+
+proportion_example = c(
+
+    rep(0, 100),
+
+    stats::rbeta(
+        800,
+        shape1 = 2,
+        shape2 = 5
+    ),
+
+    rep(1, 100)
+)
+
+proportion_profile = .anon_profile_proportion(
+
+    proportion_example
+)
+
+proportion_profile$numeric
+
+proportion_profile$proportion
+
+
+###### 6.17. Temporal Variable Profiles ####
+
+# Date
+
+date_example = seq(
+
+    as.Date("2020-01-01"),
+
+    by = "day",
+
+    length.out = 100
+)
+
+date_profile = .anon_profile_date(
+
+    date_example
+)
+
+date_profile
+
+
+# Datetime
+
+datetime_example = seq(
+
+    as.POSIXct(
+
+        "2020-01-01 12:00:00",
+
+        tz = "UTC"
+    ),
+
+    by = "hour",
+
+    length.out = 100
+)
+
+datetime_profile = .anon_profile_datetime(
+
+    datetime_example
+)
+
+datetime_profile
+
+
+# Duration
+
+duration_example = as.difftime(
+
+    c(1, 2, 3, 5, 10),
+
+    units = "hours"
+)
+
+duration_profile = .anon_profile_duration(
+
+    duration_example
+)
+
+duration_profile
+
+
+###### 6.18. Text Variable Profile ####
+
+text_example = c(
+
+    "This is an illustrative observation.",
+
+    "Another artificial observation.",
+
+    "",
+
+    NA_character_
+)
+
+text_profile = .anon_profile_text(
+
+    text_example
+)
+
+text_profile
+
+
+###### 6.19. Identifier Variable Profile ####
+
+identifier_profile = .anon_profile_identifier(
+
+    example_data$id
+)
+
+identifier_profile
+
+
+###### 6.20. Unknown Variable Profile ####
+
+unknown_example = rep(
+
+    NA_real_,
+
+    100
+)
+
+unknown_profile = .anon_profile_unknown(
+
+    unknown_example
+)
+
+unknown_profile
+
+
+###### 6.21. Individual Variable Profiling ####
+
+individual_income_profile = .anon_profile_variable(
+
+    x = example_data$income,
+
+    variable = "income"
+)
+
+class(
+    individual_income_profile
+)
+
+individual_income_profile
+
+
+###### 6.22. Complete Dataset Profiling ####
+
+example_profiles = .anon_profile_data(
+
+    example_data
+)
+
+class(
+    example_profiles
+)
+
+names(
+    example_profiles
+)
+
+example_profiles$table
+
+example_profiles$summary
+
+example_profiles$configuration
+
+example_profiles$metadata
+
+
+###### 6.23. Inspect Individual Profiles ####
+
+example_profiles$profiles$income
+
+example_profiles$profiles$children
+
+example_profiles$profiles$education
+
+example_profiles$profiles$id
+
+
+###### 6.24. Manual Statistical Type Overrides ####
+
+example_profiles_manual = .anon_profile_data(
+
+    data = example_data,
+
+    types = list(
+
+        age = "discrete",
+
+        income = "continuous",
+
+        children = "count",
+
+        education = "ordinal"
+    )
+)
+
+example_profiles_manual$table
+
+
+###### 6.25. Existing Statistical Classifications ####
+
+example_classification = .anon_detect_types(
+
+    example_data
+)
+
+example_profiles_existing = .anon_profile_data(
+
+    data = example_data,
+
+    classification = example_classification
+)
+
+example_profiles_existing$table
+
+
+###### 6.26. Compare Numerical Profiles ####
+
+numeric_variables = c(
+
+    "age",
+
+    "income",
+
+    "height",
+
+    "children"
+)
+
+numeric_profiles = lapply(
+
+    numeric_variables,
+
+    function(variable) {
+
+        profile = .anon_profile_numeric(
+
+            example_data[[variable]]
+        )
+
+        data.frame(
+
+            Variable = variable,
+
+            Mean = profile$central$mean,
+
+            Median = profile$central$median,
+
+            SD = profile$dispersion$sd,
+
+            Variance = profile$dispersion$variance,
+
+            IQR = profile$dispersion$iqr,
+
+            Skewness = profile$shape$skewness,
+
+            Kurtosis = profile$shape$excess_kurtosis,
+
+            Missing = profile$counts$n_missing
+        )
+    }
+)
+
+numeric_profiles_table = do.call(
+
+    rbind,
+
+    numeric_profiles
+)
+
+numeric_profiles_table
+
+
+###### 6.27. Compare Categorical Profiles ####
+
+categorical_variables = c(
+
+    "gender",
+
+    "education",
+
+    "employed",
+
+    "country"
+)
+
+categorical_profiles = lapply(
+
+    categorical_variables,
+
+    function(variable) {
+
+        profile = .anon_profile_categorical(
+
+            example_data[[variable]]
+        )
+
+        data.frame(
+
+            Variable = variable,
+
+            Categories = profile$categories$n_categories,
+
+            Observed_Categories = profile$categories$n_observed,
+
+            Entropy = profile$concentration$entropy,
+
+            Normalised_Entropy =
+                profile$concentration$normalised_entropy,
+
+            HHI = profile$concentration$hhi,
+
+            Effective_Categories =
+                profile$concentration$effective_categories,
+
+            Rare_Categories = profile$rare$n_categories
+        )
+    }
+)
+
+categorical_profiles_table = do.call(
+
+    rbind,
+
+    categorical_profiles
+)
+
+categorical_profiles_table
+
+
+###### 6.28. Visualise Numerical Quantiles ####
+
+income_profile$quantiles %>%
+
+    ggplot(
+
+        aes(
+
+            x = probability,
+
+            y = value
+        )
+    ) +
+
+    geom_line() +
+
+    geom_point() +
+
+    labs(
+
+        title = "Empirical Income Quantiles",
+
+        x = "Quantile Probability",
+
+        y = "Income"
+    ) +
+
+    theme_minimal()
+
+
+###### 6.29. Visualise Category Probabilities ####
+
+education_profile$ordinal$frequencies %>%
+
+    mutate(
+
+        category = factor(
+
+            category,
+
+            levels = category
+        )
+    ) %>%
+
+    ggplot(
+
+        aes(
+
+            x = category,
+
+            y = probability
+        )
+    ) +
+
+    geom_col() +
+
+    labs(
+
+        title = "Empirical Education Distribution",
+
+        x = "Education",
+
+        y = "Probability"
+    ) +
+
+    theme_minimal()
+
+
+###### 6.30. Verify Local-Only Profiling Status ####
+
+example_profiles$metadata$local_only
+
+example_profiles$metadata$export_eligible
+
+example_profiles$metadata$differential_privacy
+
+
+###### 6.31. Automated Profiling Tests ####
+
+devtools::test(filter = "profiling")
+
+
 #### 7. Privacy Warnings ####
 
 devtools::load_all()

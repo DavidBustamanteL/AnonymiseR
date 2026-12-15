@@ -65,6 +65,17 @@
 
         n_generated = 0L,
 
+        profiling = list(
+
+            available = TRUE,
+
+            performed = FALSE,
+
+            status = "not_performed",
+
+            local_only = TRUE
+        ),
+
         models = NULL,
 
         diagnostics = NULL
