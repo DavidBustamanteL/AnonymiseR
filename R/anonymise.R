@@ -52,7 +52,6 @@
 ) {
 
     list(
-
         status = "not_implemented",
 
         performed = FALSE,
@@ -66,29 +65,30 @@
         n_generated = 0L,
 
         profiling = list(
-
             available = TRUE,
-
             performed = FALSE,
-
             status = "not_performed",
-
             local_only = TRUE
         ),
 
         distribution_diagnostics = list(
-
             available = TRUE,
-
             performed = FALSE,
-
             status = "not_performed",
-
             local_only = TRUE,
-
             model_selected = FALSE,
-
             distribution_fitted = FALSE
+        ),
+
+        missingness = list(
+            available = TRUE,
+            performed = FALSE,
+            status = "not_performed",
+            local_only = TRUE,
+            strategy = arguments$missing,
+            mechanism_identified = FALSE,
+            model_fitted = FALSE,
+            missingness_generated = FALSE
         ),
 
         models = NULL,

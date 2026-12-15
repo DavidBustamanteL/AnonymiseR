@@ -2395,6 +2395,640 @@ example_distribution_assessment$
 devtools::test(filter = "distributions")
 
 
+###### 6.63. Missingness Configuration ####
+
+devtools::load_all()
+
+missingness_config = .anon_missingness_config()
+
+missingness_config
+
+
+###### 6.64. Special Numerical Observations ####
+
+missingness_example = c(
+    1,
+    2,
+    NA,
+    NaN,
+    Inf,
+    -Inf
+)
+
+.anon_missingness_indicator(
+    missingness_example
+)
+
+.anon_missingness_nan(
+    missingness_example
+)
+
+.anon_missingness_infinite(
+    missingness_example
+)
+
+.anon_missingness_indicator(
+    x = missingness_example,
+    infinite_as_missing = TRUE
+)
+
+
+###### 6.65. Missingness Indicator Matrix ####
+
+missingness_matrix = .anon_missingness_matrix(
+    example_data
+)
+
+dim(missingness_matrix)
+
+head(missingness_matrix)
+
+colSums(missingness_matrix)
+
+colMeans(missingness_matrix)
+
+
+###### 6.66. Variable-Level Missingness ####
+
+variable_missingness =
+    .anon_missingness_variable_profile(
+        example_data
+    )
+
+variable_missingness
+
+
+###### 6.67. Observation-Level Missingness ####
+
+observation_missingness =
+    .anon_missingness_observation_profile(
+        missingness_matrix
+    )
+
+observation_missingness
+
+observation_missingness$distribution
+
+
+###### 6.68. Missingness Pattern Encoding ####
+
+missingness_patterns =
+    .anon_missingness_patterns(
+        missingness_matrix
+    )
+
+head(missingness_patterns)
+
+
+###### 6.69. Missingness Pattern Frequencies ####
+
+pattern_missingness =
+    .anon_missingness_pattern_frequencies(
+        missingness_matrix
+    )
+
+pattern_missingness$frequencies
+
+pattern_missingness$summary
+
+pattern_missingness$truncated
+
+
+###### 6.70. Decode Missingness Patterns ####
+
+.anon_decode_missingness_pattern(
+    pattern =
+        pattern_missingness$frequencies$pattern[1],
+    variables = names(example_data)
+)
+
+
+###### 6.71. Joint Missingness Counts ####
+
+joint_missingness_counts =
+    .anon_missingness_joint_counts(
+        missingness_matrix
+    )
+
+joint_missingness_counts
+
+
+###### 6.72. Joint Missingness Probabilities ####
+
+joint_missingness_probabilities =
+    .anon_missingness_joint_probabilities(
+        missingness_matrix
+    )
+
+round(
+    joint_missingness_probabilities,
+    4
+)
+
+
+###### 6.73. Conditional Missingness Probabilities ####
+
+conditional_missingness =
+    .anon_missingness_conditional_probabilities(
+        missingness_matrix
+    )
+
+round(
+    conditional_missingness,
+    4
+)
+
+
+###### 6.74. Missingness Conditional on Observation ####
+
+conditional_observation =
+    .anon_missingness_given_observed(
+        missingness_matrix
+    )
+
+round(
+    conditional_observation,
+    4
+)
+
+
+###### 6.75. Phi Correlations ####
+
+missingness_correlations =
+    .anon_missingness_correlations(
+        missingness_matrix
+    )
+
+round(
+    missingness_correlations,
+    4
+)
+
+
+###### 6.76. Independence Reference ####
+
+missingness_independence =
+    .anon_missingness_independence(
+        missingness_matrix
+    )
+
+round(
+    missingness_independence,
+    4
+)
+
+
+###### 6.77. Excess Joint Missingness ####
+
+excess_joint_missingness =
+    .anon_missingness_excess_joint(
+        missingness_matrix
+    )
+
+round(
+    excess_joint_missingness,
+    4
+)
+
+
+###### 6.78. Complete Pairwise Missingness ####
+
+pairwise_missingness =
+    .anon_missingness_pairwise(
+        missingness_matrix
+    )
+
+pairwise_missingness$table
+
+pairwise_missingness$table %>%
+    filter(!is.na(phi))
+
+
+###### 6.79. Structural Missingness Relationships ####
+
+structural_missingness =
+    .anon_missingness_structural(
+        pairwise_missingness
+    )
+
+structural_missingness
+
+
+###### 6.80. Dependent Missingness Example ####
+
+set.seed(123)
+
+dependent_data = example_data
+
+dependent_data$income =
+    stats::rlnorm(
+        nrow(dependent_data),
+        meanlog = 10.5,
+        sdlog = 0.6
+    )
+
+missing_probability = ifelse(
+    dependent_data$employed,
+    0.05,
+    0.60
+)
+
+income_missing = stats::rbinom(
+    nrow(dependent_data),
+    size = 1,
+    prob = missing_probability
+) == 1
+
+dependent_data$income[income_missing] = NA
+
+
+###### 6.81. Conditional Missingness by Employment ####
+
+employment_missingness =
+    .anon_missingness_conditional(
+        data = dependent_data,
+        target = "income",
+        predictor = "employed"
+    )
+
+employment_missingness$table
+
+employment_missingness$summary
+
+employment_missingness$metadata
+
+
+###### 6.82. Visualise Conditional Missingness ####
+
+employment_missingness$table %>%
+    ggplot(
+        aes(
+            x = group,
+            y = missing_rate
+        )
+    ) +
+    geom_col() +
+    scale_y_continuous(
+        limits = c(0, 1),
+        labels = scales::label_percent()
+    ) +
+    labs(
+        title = "Income Missingness by Employment",
+        x = "Employment Status",
+        y = "Missingness Probability"
+    ) +
+    theme_minimal()
+
+
+###### 6.83. Numerical Conditional Missingness ####
+
+set.seed(123)
+
+age_missingness_data = data.frame(
+    age = sample(
+        18:80,
+        1000,
+        replace = TRUE
+    ),
+    income = stats::rlnorm(
+        1000,
+        10.5,
+        0.6
+    )
+)
+
+age_probability = stats::plogis(
+    -5 + 0.08 * age_missingness_data$age
+)
+
+age_missing =
+    stats::rbinom(
+        nrow(age_missingness_data),
+        size = 1,
+        prob = age_probability
+    ) == 1
+
+age_missingness_data$income[age_missing] = NA
+
+age_conditional_missingness =
+    .anon_missingness_conditional(
+        data = age_missingness_data,
+        target = "income",
+        predictor = "age",
+        config = .anon_missingness_config(
+            numeric_bins = 5
+        )
+    )
+
+age_conditional_missingness$table
+
+
+###### 6.84. Visualise Numerical Conditional Missingness ####
+
+age_conditional_missingness$table %>%
+    ggplot(
+        aes(
+            x = group,
+            y = missing_rate,
+            group = 1
+        )
+    ) +
+    geom_line() +
+    geom_point() +
+    scale_y_continuous(
+        limits = c(0, 1),
+        labels = scales::label_percent()
+    ) +
+    labs(
+        title = "Income Missingness across Age Quantiles",
+        x = "Age Group",
+        y = "Missingness Probability"
+    ) +
+    theme_minimal()
+
+
+###### 6.85. Identical Missingness Example ####
+
+identical_missingness_data = data.frame(
+    x = c(1, NA, 2, NA),
+    y = c(3, NA, 4, NA)
+)
+
+identical_missingness_profile =
+    .anon_profile_missingness(
+        identical_missingness_data
+    )
+
+identical_missingness_profile$
+    pairwise$correlations
+
+identical_missingness_profile$
+    diagnostics$structural
+
+
+###### 6.86. Negative Missingness Dependence Example ####
+
+negative_missingness_data = data.frame(
+    x = c(1, NA, 2, NA),
+    y = c(NA, 3, NA, 4)
+)
+
+negative_missingness_profile =
+    .anon_profile_missingness(
+        negative_missingness_data
+    )
+
+negative_missingness_profile$
+    pairwise$correlations
+
+negative_missingness_profile$
+    diagnostics$structural
+
+
+###### 6.87. Independent Missingness Example ####
+
+set.seed(123)
+
+independent_missingness_data = data.frame(
+    x = stats::rnorm(10000),
+    y = stats::rnorm(10000)
+)
+
+independent_missingness_data$x[
+    stats::rbinom(10000, 1, 0.2) == 1
+] = NA
+
+independent_missingness_data$y[
+    stats::rbinom(10000, 1, 0.3) == 1
+] = NA
+
+independent_missingness_profile =
+    .anon_profile_missingness(
+        independent_missingness_data
+    )
+
+independent_missingness_profile$
+    pairwise$correlations
+
+independent_missingness_profile$
+    pairwise$excess_joint
+
+
+###### 6.88. Joint Pattern Retention Limits ####
+
+limited_missingness_patterns =
+    .anon_missingness_pattern_frequencies(
+        matrix = missingness_matrix,
+        config = .anon_missingness_config(
+            max_patterns = 2
+        )
+    )
+
+limited_missingness_patterns$frequencies
+
+limited_missingness_patterns$summary
+
+limited_missingness_patterns$truncated
+
+
+###### 6.89. Complete Dataset Missingness Profile ####
+
+example_missingness_profile =
+    .anon_profile_missingness(
+        example_data
+    )
+
+class(example_missingness_profile)
+
+names(example_missingness_profile)
+
+example_missingness_profile$summary
+
+example_missingness_profile$variables
+
+example_missingness_profile$observations
+
+example_missingness_profile$patterns
+
+example_missingness_profile$diagnostics
+
+
+###### 6.90. Visualise Variable-Level Missingness ####
+
+example_missingness_profile$variables %>%
+    ggplot(
+        aes(
+            x = reorder(
+                variable,
+                missing_rate
+            ),
+            y = missing_rate
+        )
+    ) +
+    geom_col() +
+    coord_flip() +
+    scale_y_continuous(
+        labels = scales::label_percent()
+    ) +
+    labs(
+        title = "Missingness by Variable",
+        x = "Variable",
+        y = "Missingness Rate"
+    ) +
+    theme_minimal()
+
+
+###### 6.91. Visualise Observation-Level Missingness ####
+
+example_missingness_profile$
+    observations$distribution %>%
+    filter(n_observations > 0) %>%
+    ggplot(
+        aes(
+            x = factor(n_missing),
+            y = n_observations
+        )
+    ) +
+    geom_col() +
+    labs(
+        title = "Missing Cells per Observation",
+        x = "Number of Missing Cells",
+        y = "Observations"
+    ) +
+    theme_minimal()
+
+
+###### 6.92. Visualise Joint Missingness Patterns ####
+
+example_missingness_profile$
+    patterns$frequencies %>%
+    ggplot(
+        aes(
+            x = reorder(
+                pattern,
+                probability
+            ),
+            y = probability
+        )
+    ) +
+    geom_col() +
+    coord_flip() +
+    scale_y_continuous(
+        labels = scales::label_percent()
+    ) +
+    labs(
+        title = "Joint Missingness Patterns",
+        x = "Missingness Pattern",
+        y = "Probability"
+    ) +
+    theme_minimal()
+
+
+###### 6.93. Visualise Missingness Correlations ####
+
+correlation_table = as.data.frame(
+    as.table(
+        example_missingness_profile$
+            pairwise$correlations
+    )
+)
+
+names(correlation_table) = c(
+    "Variable_1",
+    "Variable_2",
+    "Phi"
+)
+
+correlation_table %>%
+    ggplot(
+        aes(
+            x = Variable_1,
+            y = Variable_2,
+            fill = Phi
+        )
+    ) +
+    geom_tile(
+        colour = "white"
+    ) +
+    scale_fill_gradient2(
+        low = "#C62828",
+        mid = "white",
+        high = "#1565C0",
+        midpoint = 0,
+        limits = c(-1, 1),
+        na.value = "grey90"
+    ) +
+    labs(
+        title = "Missingness Dependence Matrix",
+        x = NULL,
+        y = NULL
+    ) +
+    theme_minimal() +
+    theme(
+        axis.text.x = element_text(
+            angle = 45,
+            hjust = 1
+        )
+    )
+
+
+###### 6.94. Compare Missingness Profiles ####
+
+dependent_missingness_profile =
+    .anon_profile_missingness(
+        dependent_data
+    )
+
+missingness_comparison = data.frame(
+    Dataset = c(
+        "Original Example",
+        "Employment-Dependent Example"
+    ),
+    Missing_Rate = c(
+        example_missingness_profile$
+            summary$missing_rate,
+        dependent_missingness_profile$
+            summary$missing_rate
+    ),
+    Complete_Observations = c(
+        example_missingness_profile$
+            summary$complete_observations,
+        dependent_missingness_profile$
+            summary$complete_observations
+    ),
+    Missingness_Patterns = c(
+        example_missingness_profile$
+            summary$total_patterns,
+        dependent_missingness_profile$
+            summary$total_patterns
+    )
+)
+
+missingness_comparison
+
+
+###### 6.95. Verify Privacy and Processing Metadata ####
+
+example_missingness_profile$metadata
+
+example_missingness_profile$
+    metadata$indicator_matrix_retained
+
+example_missingness_profile$
+    metadata$mechanism_identified
+
+example_missingness_profile$
+    metadata$missingness_generated
+
+example_missingness_profile$
+    metadata$export_eligible
+
+
+###### 6.96. Automated Missingness Tests ####
+
+devtools::test(filter = "missingness")
+
+
 #### 7. Privacy Warnings ####
 
 devtools::load_all()

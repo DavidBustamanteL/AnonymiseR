@@ -2537,3 +2537,96 @@ test_that("Public results do not automatically retain distribution assessments",
     )
 
 })
+
+
+#### 27. Missingness Profiling Integration ####
+
+test_that("Missingness profiling availability is recorded", {
+
+    result = anonymise(
+        data = anonymise_test_data(),
+        warn = FALSE
+    )
+
+    expect_true(
+        result$generation$missingness$available
+    )
+
+    expect_true(
+        result$generation$missingness$local_only
+    )
+
+})
+
+
+test_that("Public planning does not imply completed missingness profiling", {
+
+    result = anonymise(
+        data = anonymise_test_data(),
+        warn = FALSE
+    )
+
+    expect_false(
+        result$generation$missingness$performed
+    )
+
+    expect_identical(
+        result$generation$missingness$status,
+        "not_performed"
+    )
+
+})
+
+
+test_that("Requested missingness strategy is retained", {
+
+    result = anonymise(
+        data = anonymise_test_data(),
+        missing = "preserve",
+        warn = FALSE
+    )
+
+    expect_identical(
+        result$generation$missingness$strategy,
+        "preserve"
+    )
+
+})
+
+
+test_that("Public planning does not imply fitted missingness models", {
+
+    result = anonymise(
+        data = anonymise_test_data(),
+        warn = FALSE
+    )
+
+    expect_false(
+        result$generation$missingness$mechanism_identified
+    )
+
+    expect_false(
+        result$generation$missingness$model_fitted
+    )
+
+    expect_false(
+        result$generation$missingness$missingness_generated
+    )
+
+})
+
+
+test_that("Public results do not automatically retain missingness profiles", {
+
+    result = anonymise(
+        data = anonymise_test_data(),
+        warn = FALSE
+    )
+
+    expect_false(
+        "missingness_profile" %in% names(result)
+    )
+
+    expect_null(result$data)
+
+})

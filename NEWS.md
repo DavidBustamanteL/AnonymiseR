@@ -421,3 +421,79 @@
 * Added nine passing public-interface integration assertions.
 * Added 438 passing test assertions in total.
 * Cumulative test results: 1741 PASS, 0 FAIL, 0 WARN, 0 SKIP.
+
+
+## Stage 10 — Missingness Profiling and Dependence Diagnostics
+
+* Implemented a centralised missingness profiling engine.
+* Established configurable missingness profiling parameters.
+* Implemented separate NA, NaN and infinite-value identification.
+* Implemented configurable treatment of infinite observations.
+* Implemented individual missingness indicator construction.
+* Implemented dataset-level missingness indicator matrices.
+* Implemented missingness matrix validation.
+* Implemented variable-level missingness profiling.
+* Implemented observation-level missingness profiling.
+* Implemented dataset-level completeness diagnostics.
+* Implemented missing-cell frequency distributions.
+* Implemented complete-case and incomplete-case diagnostics.
+* Implemented entirely missing observation detection.
+* Implemented entirely missing variable detection.
+* Implemented joint missingness pattern encoding.
+* Implemented missingness pattern decoding.
+* Implemented joint missingness pattern frequencies.
+* Implemented joint missingness pattern probabilities.
+* Implemented configurable rare-pattern diagnostics.
+* Implemented singleton-pattern detection.
+* Implemented configurable pattern retention limits.
+* Preserved complete aggregate pattern statistics under retention limits.
+* Implemented missingness pattern entropy and concentration statistics.
+* Implemented pairwise joint missingness counts.
+* Implemented pairwise joint missingness probabilities.
+* Implemented pairwise joint observation probabilities.
+* Implemented directional conditional missingness probabilities.
+* Implemented missingness probabilities conditional on observation.
+* Implemented phi correlations between missingness indicators.
+* Implemented independence-reference probabilities.
+* Implemented excess joint missingness diagnostics.
+* Implemented pairwise missingness contingency tables.
+* Implemented configurable missingness dependence diagnostics.
+* Implemented positive and negative missingness dependence detection.
+* Implemented empirical structural missingness diagnostics.
+* Implemented identical missingness detection.
+* Implemented directional missingness implication detection.
+* Implemented mutually exclusive missingness detection.
+* Implemented mutually exclusive observation detection.
+* Excluded trivial structural relationships involving constant indicators.
+* Implemented conditional missingness profiling.
+* Implemented quantile-based numerical conditioning groups.
+* Implemented categorical conditioning groups.
+* Implemented configurable categorical cardinality restrictions.
+* Implemented conditional missingness rate differences.
+* Implemented conditional missingness rate ranges.
+* Implemented rare conditioning-group diagnostics.
+* Excluded protected identifiers from conditional grouping.
+* Excluded free-text variables from conditional grouping.
+* Implemented handling of undefined missingness correlations.
+* Implemented handling of undefined conditional probabilities.
+* Implemented complete and entirely missing dataset handling.
+* Implemented single-variable and single-observation dataset handling.
+* Introduced the anonymiser_missingness_profile S3 class.
+* Introduced the anonymiser_conditional_missingness S3 class.
+* Established aggregate-only missingness profile retention.
+* Prevented retention of observation-level indicator matrices in final profiles.
+* Prevented retention of original observation indices in final profiles.
+* Explicitly separated descriptive missingness diagnostics from mechanism identification.
+* Explicitly separated missingness profiling from missingness generation.
+* Integrated missingness profiling availability into public generation metadata.
+* Established statistical condition codes ANON-M413 to ANON-M416.
+* Preserved original variable names and ordering.
+* Ensured missingness profiling does not modify original data.
+* Ensured missingness profiling does not alter the random-number generator state.
+* Established local-only missingness diagnostic metadata.
+* Introduced no additional runtime dependencies.
+* Extended development script Section 6 with missingness profiling demonstrations.
+* Added 301 passing missingness profiling test assertions.
+* Added ten passing public-interface integration assertions.
+* Added 311 passing test assertions in total.
+* Cumulative test results: 2052 PASS, 0 FAIL, 0 WARN, 0 SKIP.
