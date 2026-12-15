@@ -53,3 +53,22 @@
 * Successfully passed all 41 test assertions without failures,
   warnings or skipped tests.
 * Introduced the package startup message.
+
+## Stage 2 — Input Validation
+
+* Implemented comprehensive dataset validation.
+* Added column-name and column-structure validation.
+* Added support for standard data frames and compatible subclasses.
+* Implemented synthetic sample-size validation.
+* Implemented random-seed validation.
+* Added exact argument-choice validation.
+* Added logical and numerical argument validation.
+* Implemented probability and numerical boundary validation.
+* Added combined input validation.
+* Established structural condition codes ANON-S301 to ANON-S316.
+* Added support for missing, constant and entirely missing variables.
+* Ensured input validation does not modify the original dataset.
+* Ensured input validation does not alter the random-number generator state.
+* Ensured validated metadata does not retain original data records.
+* Added 144 passing test assertions.
+* Cumulative test results: 185 PASS, 0 FAIL, 0 WARN, 0 SKIP.

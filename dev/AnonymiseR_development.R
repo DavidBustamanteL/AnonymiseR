@@ -171,8 +171,169 @@ tryCatch(
 devtools::test(filter = "conditions")
 
 
-
 #### 3. Input Validation ####
+
+devtools::load_all()
+
+
+###### 3.1. Dataset Validation ####
+
+.anon_validate_data(
+    example_data
+)
+
+
+###### 3.2. Column Validation ####
+
+.anon_validate_columns(
+    example_data
+)
+
+
+###### 3.3. Sample Size Validation ####
+
+# Default sample size
+
+.anon_validate_n(
+    n = NULL,
+    data = example_data
+)
+
+
+# Smaller synthetic sample
+
+.anon_validate_n(
+    n = 250,
+    data = example_data
+)
+
+
+# Larger synthetic sample
+
+.anon_validate_n(
+    n = 5000,
+    data = example_data
+)
+
+
+###### 3.4. Random Seed Validation ####
+
+.anon_validate_seed(123)
+
+.anon_validate_seed(NULL)
+
+
+###### 3.5. Argument Choice Validation ####
+
+.anon_validate_choice(
+    value = "auto",
+    choices = c(
+        "auto",
+        "independent",
+        "conditional",
+        "copula"
+    ),
+    argument = "method"
+)
+
+
+###### 3.6. Logical Argument Validation ####
+
+.anon_validate_logical(
+    value = TRUE,
+    argument = "preserve_missing"
+)
+
+
+###### 3.7. Numerical Argument Validation ####
+
+.anon_validate_numeric(
+    value = 0.5,
+    argument = "alpha",
+    minimum = 0
+)
+
+
+###### 3.8. Probability Validation ####
+
+.anon_validate_probability(
+    value = 0.95,
+    argument = "probability"
+)
+
+
+###### 3.9. Numerical Boundary Validation ####
+
+.anon_validate_bounds(
+    lower = 18,
+    upper = 80,
+    argument = "age"
+)
+
+
+###### 3.10. Combined Input Validation ####
+
+validated_inputs = .anon_validate_inputs(
+    data = example_data,
+    n = 250,
+    seed = 123
+)
+
+validated_inputs
+
+str(validated_inputs)
+
+
+###### 3.11. Invalid Input Examples ####
+
+# Invalid sample size
+
+tryCatch(
+
+    .anon_validate_n(
+        n = -100,
+        data = example_data
+    ),
+
+    anonymiser_error = function(e) {
+
+        print(e$message)
+
+        print(e$code)
+
+        print(e$details)
+
+    }
+
+)
+
+
+# Duplicated column names
+
+invalid_data = example_data
+
+names(invalid_data)[2] = "id"
+
+tryCatch(
+
+    .anon_validate_data(invalid_data),
+
+    anonymiser_error = function(e) {
+
+        print(e$message)
+
+        print(e$code)
+
+        print(e$details)
+
+    }
+
+)
+
+
+###### 3.12. Automated Tests ####
+
+devtools::test(filter = "validation")
 
 #### 4. Variable Selection ####
 
