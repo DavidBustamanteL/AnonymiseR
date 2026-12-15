@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use AnonymiseR in your research, please cite it as below."
+title: "AnonymiseR: Privacy-Preserving Synthetic Data for AI-Assisted Workflows"
+type: software
+authors:
+  - given-names: David
+    family-names: Bustamante
+version: 0.0.0.9000
+license: MIT
+repository-code: "https://github.com/DavidBustamanteL/AnonymiseR"
