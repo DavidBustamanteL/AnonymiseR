@@ -76,6 +76,21 @@
             local_only = TRUE
         ),
 
+        distribution_diagnostics = list(
+
+            available = TRUE,
+
+            performed = FALSE,
+
+            status = "not_performed",
+
+            local_only = TRUE,
+
+            model_selected = FALSE,
+
+            distribution_fitted = FALSE
+        ),
+
         models = NULL,
 
         diagnostics = NULL

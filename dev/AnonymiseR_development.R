@@ -1508,6 +1508,893 @@ example_profiles$metadata$differential_privacy
 devtools::test(filter = "profiling")
 
 
+###### 6.32. Distribution Registry ####
+
+devtools::load_all()
+
+distribution_registry = .anon_distribution_registry()
+
+names(distribution_registry)
+
+length(distribution_registry)
+
+
+###### 6.33. Distribution Registry Table ####
+
+distribution_registry_table =
+    .anon_distribution_registry_table()
+
+distribution_registry_table
+
+distribution_registry_table %>%
+
+    select(
+
+        distribution,
+
+        family,
+
+        support,
+
+        mechanism,
+
+        parameters
+    )
+
+
+###### 6.34. Distribution Families ####
+
+.anon_distribution_families()
+
+.anon_distribution_supports()
+
+.anon_distribution_mechanisms()
+
+
+###### 6.35. Individual Distribution Definitions ####
+
+.anon_distribution_definition(
+    "normal"
+)
+
+.anon_distribution_definition(
+    "lognormal"
+)
+
+.anon_distribution_definition(
+    "negative_binomial"
+)
+
+.anon_distribution_definition(
+    "dirichlet"
+)
+
+
+###### 6.36. Distribution Parameter Specifications ####
+
+.anon_distribution_parameters(
+    "normal"
+)
+
+.anon_distribution_parameters(
+    "gamma"
+)
+
+.anon_distribution_parameters(
+    "poisson"
+)
+
+.anon_distribution_parameters(
+    "beta_bernoulli"
+)
+
+.anon_distribution_parameters(
+    "zero_one_inflated_beta"
+)
+
+
+###### 6.37. Distribution Filtering ####
+
+.anon_supported_distributions(
+
+    type = "continuous"
+)
+
+.anon_supported_distributions(
+
+    type = "count"
+)
+
+.anon_supported_distributions(
+
+    type = "ordinal"
+)
+
+.anon_supported_distributions(
+
+    family = "positive_continuous"
+)
+
+
+###### 6.38. Distribution Availability ####
+
+.anon_distribution_availability()
+
+.anon_distribution_availability(
+    "normal"
+)
+
+.anon_distribution_availability(
+    "dirichlet"
+)
+
+
+###### 6.39. Distribution Diagnostic Configuration ####
+
+distribution_config = .anon_distribution_config()
+
+distribution_config
+
+
+# Custom diagnostic thresholds
+
+.anon_distribution_config(
+
+    dispersion_tolerance = 0.10,
+
+    zero_excess_tolerance = 0.02,
+
+    minimum_observations = 25
+)
+
+
+###### 6.40. Statistical Profiles for Distribution Screening ####
+
+distribution_profiles = .anon_profile_data(
+
+    data = example_data,
+
+    types = list(
+
+        age = "discrete",
+
+        income = "continuous",
+
+        children = "count",
+
+        education = "ordinal"
+    )
+)
+
+distribution_profiles$table
+
+
+###### 6.41. Income Distribution Diagnostic Context ####
+
+income_distribution_context =
+    .anon_distribution_context(
+
+        distribution_profiles$profiles$income
+    )
+
+income_distribution_context
+
+
+###### 6.42. Income Distribution Compatibility ####
+
+.anon_distribution_compatibility(
+
+    distribution = "normal",
+
+    profile = distribution_profiles$profiles$income
+)
+
+.anon_distribution_compatibility(
+
+    distribution = "lognormal",
+
+    profile = distribution_profiles$profiles$income
+)
+
+.anon_distribution_compatibility(
+
+    distribution = "gamma",
+
+    profile = distribution_profiles$profiles$income
+)
+
+.anon_distribution_compatibility(
+
+    distribution = "beta",
+
+    profile = distribution_profiles$profiles$income
+)
+
+.anon_distribution_compatibility(
+
+    distribution = "poisson",
+
+    profile = distribution_profiles$profiles$income
+)
+
+
+###### 6.43. Complete Income Distribution Diagnostics ####
+
+income_distribution_diagnostics =
+    .anon_distribution_diagnostics(
+
+        distribution_profiles$profiles$income
+    )
+
+income_distribution_diagnostics$table %>%
+
+    select(
+
+        distribution,
+
+        status,
+
+        candidate,
+
+        requirements
+    )
+
+income_distribution_diagnostics$summary
+
+
+###### 6.44. Income Candidate Distributions ####
+
+income_candidates = .anon_distribution_candidates(
+
+    distribution_profiles$profiles$income
+)
+
+income_candidates %>%
+
+    select(
+
+        distribution,
+
+        family,
+
+        status,
+
+        requirements
+    )
+
+
+###### 6.45. Strictly Compatible Income Candidates ####
+
+.anon_distribution_candidates(
+
+    profile = distribution_profiles$profiles$income,
+
+    include_conditional = FALSE
+)
+
+
+###### 6.46. Count Distribution Diagnostics ####
+
+children_distribution_context =
+    .anon_distribution_context(
+
+        distribution_profiles$profiles$children
+    )
+
+children_distribution_context$dispersion_ratio
+
+children_distribution_context$dispersion
+
+children_distribution_context$zero_excess
+
+children_distribution_context$excess_zero_candidate
+
+
+children_distribution_diagnostics =
+    .anon_distribution_diagnostics(
+
+        distribution_profiles$profiles$children
+    )
+
+children_distribution_diagnostics$table %>%
+
+    filter(candidate) %>%
+
+    select(
+
+        distribution,
+
+        status,
+
+        reasons,
+
+        requirements,
+
+        notes
+    )
+
+
+###### 6.47. Simulated Count Dispersion Examples ####
+
+set.seed(123)
+
+count_examples = list(
+
+    poisson = stats::rpois(
+
+        1000,
+
+        lambda = 3
+    ),
+
+    negative_binomial = stats::rnbinom(
+
+        1000,
+
+        size = 1.5,
+
+        mu = 3
+    ),
+
+    underdispersed = stats::rbinom(
+
+        1000,
+
+        size = 5,
+
+        prob = 0.8
+    )
+)
+
+
+count_dispersion_comparison = lapply(
+
+    names(count_examples),
+
+    function(variable) {
+
+        x = count_examples[[variable]]
+
+        profile = .anon_profile_data(
+
+            data.frame(count = x),
+
+            types = list(count = "count")
+        )
+
+        context = .anon_distribution_context(
+
+            profile$profiles$count
+        )
+
+        data.frame(
+
+            Distribution = variable,
+
+            Mean = mean(x),
+
+            Variance = stats::var(x),
+
+            Dispersion_Ratio = context$dispersion_ratio,
+
+            Dispersion = context$dispersion,
+
+            Zero_Excess = context$zero_excess,
+
+            Excess_Zero_Candidate =
+                context$excess_zero_candidate
+        )
+
+    }
+)
+
+count_dispersion_comparison = do.call(
+
+    rbind,
+
+    count_dispersion_comparison
+)
+
+count_dispersion_comparison
+
+
+###### 6.48. Zero-Inflated Count Example ####
+
+set.seed(123)
+
+zero_heavy_count = ifelse(
+
+    stats::rbinom(
+
+        1000,
+
+        size = 1,
+
+        prob = 0.5
+    ) == 1,
+
+    0,
+
+    stats::rpois(
+
+        1000,
+
+        lambda = 5
+    )
+)
+
+zero_heavy_profile = .anon_profile_data(
+
+    data.frame(
+
+        count = zero_heavy_count
+    ),
+
+    types = list(
+
+        count = "count"
+    )
+)
+
+zero_heavy_context = .anon_distribution_context(
+
+    zero_heavy_profile$profiles$count
+)
+
+zero_heavy_context$dispersion
+
+zero_heavy_context$zero_excess
+
+zero_heavy_context$excess_zero_candidate
+
+
+.anon_distribution_candidates(
+
+    zero_heavy_profile$profiles$count
+) %>%
+
+    select(
+
+        distribution,
+
+        status,
+
+        reasons,
+
+        requirements
+    )
+
+
+###### 6.49. Binary Distribution Candidates ####
+
+employment_candidates =
+    .anon_distribution_candidates(
+
+        distribution_profiles$profiles$employed
+    )
+
+employment_candidates %>%
+
+    select(
+
+        distribution,
+
+        mechanism,
+
+        status,
+
+        requirements
+    )
+
+
+###### 6.50. Nominal Distribution Candidates ####
+
+country_candidates =
+    .anon_distribution_candidates(
+
+        distribution_profiles$profiles$country
+    )
+
+country_candidates %>%
+
+    select(
+
+        distribution,
+
+        mechanism,
+
+        status,
+
+        requirements
+    )
+
+
+###### 6.51. Ordinal Distribution Candidates ####
+
+education_candidates =
+    .anon_distribution_candidates(
+
+        distribution_profiles$profiles$education
+    )
+
+education_candidates %>%
+
+    select(
+
+        distribution,
+
+        mechanism,
+
+        status,
+
+        requirements
+    )
+
+
+###### 6.52. Proportion Distribution Candidates ####
+
+set.seed(123)
+
+proportion_examples = data.frame(
+
+    interior = stats::rbeta(
+
+        1000,
+
+        shape1 = 2,
+
+        shape2 = 5
+    ),
+
+    zero_inflated = c(
+
+        rep(0, 200),
+
+        stats::rbeta(
+
+            800,
+
+            shape1 = 2,
+
+            shape2 = 5
+        )
+    ),
+
+    one_inflated = c(
+
+        stats::rbeta(
+
+            800,
+
+            shape1 = 2,
+
+            shape2 = 5
+        ),
+
+        rep(1, 200)
+    ),
+
+    zero_one_inflated = c(
+
+        rep(0, 100),
+
+        stats::rbeta(
+
+            800,
+
+            shape1 = 2,
+
+            shape2 = 5
+        ),
+
+        rep(1, 100)
+    )
+)
+
+proportion_profiles = .anon_profile_data(
+
+    data = proportion_examples,
+
+    types = list(
+
+        interior = "proportion",
+
+        zero_inflated = "proportion",
+
+        one_inflated = "proportion",
+
+        zero_one_inflated = "proportion"
+    )
+)
+
+proportion_diagnostics =
+    .anon_distribution_diagnostics_data(
+
+        proportion_profiles
+    )
+
+proportion_diagnostics$table
+
+
+###### 6.53. Compare Proportion Distribution Compatibility ####
+
+proportion_models = c(
+
+    "beta",
+
+    "zero_inflated_beta",
+
+    "one_inflated_beta",
+
+    "zero_one_inflated_beta"
+)
+
+proportion_comparison = lapply(
+
+    names(proportion_profiles$profiles),
+
+    function(variable) {
+
+        diagnostics = .anon_distribution_diagnostics(
+
+            profile = proportion_profiles$profiles[[variable]],
+
+            distributions = proportion_models
+        )
+
+        data.frame(
+
+            Variable = variable,
+
+            Distribution =
+                diagnostics$table$distribution,
+
+            Status =
+                diagnostics$table$status
+        )
+
+    }
+)
+
+proportion_comparison = do.call(
+
+    rbind,
+
+    proportion_comparison
+)
+
+proportion_comparison
+
+
+###### 6.54. Visualise Proportion Compatibility ####
+
+proportion_comparison %>%
+
+    mutate(
+
+        Distribution = factor(
+
+            Distribution,
+
+            levels = proportion_models
+        )
+    ) %>%
+
+    ggplot(
+
+        aes(
+
+            x = Distribution,
+
+            y = Variable,
+
+            fill = Status
+        )
+    ) +
+
+    geom_tile(
+
+        colour = "white",
+
+        linewidth = 0.5
+    ) +
+
+    scale_fill_manual(
+
+        values = c(
+
+            compatible = "#2E7D32",
+
+            conditional = "#E6A23C",
+
+            incompatible = "#C62828",
+
+            insufficient_information = "#9E9E9E"
+        )
+    ) +
+
+    labs(
+
+        title = "Proportion Distribution Compatibility",
+
+        x = "Distribution",
+
+        y = "Variable"
+    ) +
+
+    theme_minimal() +
+
+    theme(
+
+        axis.text.x = element_text(
+
+            angle = 45,
+
+            hjust = 1
+        )
+    )
+
+
+###### 6.55. Protected Identifier Candidates ####
+
+.anon_distribution_candidates(
+
+    distribution_profiles$profiles$id
+)
+
+
+###### 6.56. Entirely Missing Variable Candidates ####
+
+missing_profile = .anon_profile_data(
+
+    data.frame(
+
+        unknown = rep(
+
+            NA_real_,
+
+            100
+        )
+    )
+)
+
+.anon_distribution_candidates(
+
+    missing_profile$profiles$unknown
+)
+
+
+###### 6.57. Complete Dataset Distribution Diagnostics ####
+
+example_distribution_assessment =
+    .anon_distribution_diagnostics_data(
+
+        distribution_profiles
+    )
+
+class(
+    example_distribution_assessment
+)
+
+example_distribution_assessment$table
+
+example_distribution_assessment$summary
+
+example_distribution_assessment$metadata
+
+
+###### 6.58. Inspect Individual Dataset Diagnostics ####
+
+example_distribution_assessment$
+    diagnostics$income$table
+
+example_distribution_assessment$
+    diagnostics$children$table
+
+example_distribution_assessment$
+    diagnostics$education$table
+
+
+###### 6.59. Compare Candidate Counts ####
+
+example_distribution_assessment$table %>%
+
+    select(
+
+        variable,
+
+        type,
+
+        compatible,
+
+        conditional,
+
+        candidates
+    )
+
+
+###### 6.60. Visualise Distribution Candidate Counts ####
+
+example_distribution_assessment$table %>%
+
+    select(
+
+        variable,
+
+        compatible,
+
+        conditional
+    ) %>%
+
+    tidyr::pivot_longer(
+
+        cols = c(
+
+            compatible,
+
+            conditional
+        ),
+
+        names_to = "Status",
+
+        values_to = "Candidates"
+    ) %>%
+
+    ggplot(
+
+        aes(
+
+            x = reorder(
+
+                variable,
+
+                Candidates,
+
+                FUN = sum
+            ),
+
+            y = Candidates,
+
+            fill = Status
+        )
+    ) +
+
+    geom_col() +
+
+    coord_flip() +
+
+    labs(
+
+        title = "Distribution Candidates by Variable",
+
+        x = "Variable",
+
+        y = "Number of Candidate Distributions"
+    ) +
+
+    theme_minimal()
+
+
+###### 6.61. Verify Diagnostic Processing Status ####
+
+example_distribution_assessment$
+    metadata$distribution_fitting_performed
+
+example_distribution_assessment$
+    metadata$model_selection_performed
+
+example_distribution_assessment$
+    metadata$generation_performed
+
+example_distribution_assessment$
+    metadata$export_eligible
+
+
+###### 6.62. Automated Distribution Diagnostic Tests ####
+
+devtools::test(filter = "distributions")
+
+
 #### 7. Privacy Warnings ####
 
 devtools::load_all()

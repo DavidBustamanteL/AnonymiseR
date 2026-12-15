@@ -2434,3 +2434,106 @@ test_that("Public planning does not retain detailed empirical profiles", {
     )
 
 })
+
+
+#### 26. Distribution Diagnostic Integration ####
+
+test_that("Distribution diagnostic availability is recorded", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_true(
+
+        result$generation$
+            distribution_diagnostics$available
+    )
+
+    expect_true(
+
+        result$generation$
+            distribution_diagnostics$local_only
+    )
+
+})
+
+
+test_that("Public planning does not imply completed distribution diagnostics", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_false(
+
+        result$generation$
+            distribution_diagnostics$performed
+    )
+
+    expect_identical(
+
+        result$generation$
+            distribution_diagnostics$status,
+
+        "not_performed"
+    )
+
+})
+
+
+test_that("Public planning does not imply fitted or selected distributions", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_false(
+
+        result$generation$
+            distribution_diagnostics$model_selected
+    )
+
+    expect_false(
+
+        result$generation$
+            distribution_diagnostics$distribution_fitted
+    )
+
+    expect_null(
+        result$generation$models
+    )
+
+})
+
+
+test_that("Public results do not automatically retain distribution assessments", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_false(
+
+        "distribution_assessment" %in%
+
+            names(result)
+    )
+
+    expect_null(
+        result$data
+    )
+
+})

@@ -343,3 +343,81 @@
 * Added seven passing public-interface integration assertions.
 * Added 259 passing test assertions in total.
 * Cumulative test results: 1303 PASS, 0 FAIL, 0 WARN, 0 SKIP.
+
+
+## Stage 9 — Distributional Diagnostics and Distribution Registry
+
+* Implemented a centralised statistical distribution registry.
+* Registered 38 statistical distributions and specialised generation mechanisms.
+* Established 14 distribution families.
+* Established 16 distribution support categories.
+* Established eight generation mechanism categories.
+* Established four distribution compatibility statuses.
+* Implemented standardised distribution definition construction.
+* Registered continuous distribution families.
+* Registered positive continuous distribution families.
+* Registered bounded continuous distribution families.
+* Registered discrete distribution families.
+* Registered count distribution families.
+* Registered zero-inflated and hurdle count models.
+* Registered Bernoulli and Beta-Bernoulli models.
+* Registered categorical and Dirichlet-categorical models.
+* Registered ordered categorical and latent-variable models.
+* Registered boundary-inflated beta mixture models.
+* Registered temporal distribution mechanisms.
+* Registered constant and all-missing generation mechanisms.
+* Registered synthetic identifier and text placeholder mechanisms.
+* Implemented distribution name validation.
+* Implemented distribution definition retrieval.
+* Implemented distribution parameter and support retrieval.
+* Implemented distribution filtering by statistical type and family.
+* Implemented comprehensive distribution registry tables.
+* Implemented distribution estimation and generation availability tracking.
+* Implemented differential privacy availability tracking.
+* Established configurable distribution diagnostic parameters.
+* Implemented individual statistical profile validation.
+* Implemented distribution diagnostic context construction.
+* Implemented preliminary count dispersion classification.
+* Implemented preliminary excess-zero diagnostics.
+* Implemented numerical support compatibility screening.
+* Implemented categorical and ordinal compatibility screening.
+* Implemented proportion boundary compatibility screening.
+* Implemented binary outcome mapping requirements.
+* Implemented Bayesian prior specification requirements.
+* Implemented generation bounds and binomial trial-count requirements.
+* Implemented mixture component identifiability requirements.
+* Implemented latent threshold identification requirements.
+* Implemented temporal precision and support requirements.
+* Implemented minimum observation screening.
+* Implemented small-sample diagnostic notices.
+* Implemented infinite-value handling requirements.
+* Implemented degenerate distribution compatibility diagnostics.
+* Implemented protected identifier compatibility screening.
+* Implemented safe text placeholder compatibility screening.
+* Implemented empirical support privacy review requirements.
+* Implemented constant-value privacy review requirements.
+* Implemented structured distribution compatibility results.
+* Implemented distribution compatibility tables.
+* Implemented candidate distribution extraction.
+* Implemented configurable inclusion of conditional candidates.
+* Introduced the anonymiser_distribution_diagnostics S3 class.
+* Introduced the anonymiser_distribution_assessment S3 class.
+* Implemented dataset-level distribution compatibility assessment.
+* Implemented dataset-level candidate distribution summaries.
+* Preserved original variable names and ordering.
+* Established local-only distribution diagnostic metadata.
+* Explicitly separated compatibility screening from distribution fitting.
+* Explicitly separated compatibility screening from statistical model selection.
+* Explicitly separated compatibility screening from synthetic generation.
+* Integrated distribution diagnostic availability into public generation metadata.
+* Established statistical condition codes ANON-M408 to ANON-M412.
+* Ensured distribution diagnostics do not modify statistical profiles.
+* Ensured distribution diagnostics do not alter the random-number generator state.
+* Prevented retention of original identifier values in distribution diagnostics.
+* Prevented automatic retention of complete statistical profiles in distribution assessments.
+* Introduced no additional runtime dependencies.
+* Extended development script Section 6 with distribution diagnostic demonstrations.
+* Added 429 passing distribution diagnostic test assertions.
+* Added nine passing public-interface integration assertions.
+* Added 438 passing test assertions in total.
+* Cumulative test results: 1741 PASS, 0 FAIL, 0 WARN, 0 SKIP.
