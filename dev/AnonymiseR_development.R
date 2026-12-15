@@ -114,39 +114,81 @@ summary(example_data)
 colSums(is.na(example_data))
 
 
-#### 2. Input Validation ####
+#### 2. Condition Handling ####
+
+devtools::load_all()
+
+
+###### 2.1. Condition Formatting ####
+
+.anon_format_condition(
+    message = "Test condition.",
+    code = "ANON-G001"
+)
+
+
+###### 2.2. Error Handling ####
+
+tryCatch(
+
+    .anon_error(
+        message = "Input data must be a data frame.",
+        code = "ANON-S301"
+    ),
+
+    anonymiser_error = function(e) {
+
+        print(e$message)
+
+        print(e$code)
+
+    }
+
+)
+
+
+###### 2.3. Warning Handling ####
+
+.anon_warning(
+    message = "Potential direct identifier detected.",
+    code = "ANON-P101",
+    details = list(
+        variable = "email"
+    )
+)
+
+
+###### 2.4. Informational Messages ####
+
+.anon_message(
+    message = "Synthetic data generation completed.",
+    code = "ANON-G003"
+)
+
+
+###### 2.5. Automated Tests ####
+
+devtools::test(filter = "conditions")
 
 
 
-#### 3. Variable Selection ####
+#### 3. Input Validation ####
 
+#### 4. Variable Selection ####
 
+#### 5. Variable-Type Detection ####
 
-#### 4. Variable-Type Detection ####
+#### 6. Statistical Profiling ####
 
+#### 7. Privacy Warnings ####
 
+#### 8. Synthetic Data Generation ####
 
-#### 5. Statistical Profiling ####
+#### 9. Statistical Utility ####
 
+#### 10. Privacy Assessment ####
 
-
-#### 6. Privacy Warnings ####
-
-
-
-#### 7. Synthetic Data Generation ####
-
-
-
-#### 8. Statistical Utility ####
-
-
-
-#### 9. Privacy Assessment ####
-
-
-
-#### 10. Package Testing ####
+#### 11. Package Testing ####
 
 devtools::load_all()
 devtools::test()

@@ -41,3 +41,15 @@
 * Initial development version of AnonymiseR.
 * Statistical generation engines are not yet implemented.
 * Privacy mechanisms are not yet implemented or validated.
+
+## Stage 1 — Error and Condition Handling
+
+* Implemented centralised condition handling infrastructure.
+* Implemented standardised condition codes and message formatting.
+* Introduced custom S3 error, warning and message classes.
+* Added machine-readable condition metadata.
+* Ensured compatibility with standard R condition handling.
+* Added comprehensive automated tests.
+* Successfully passed all 41 test assertions without failures,
+  warnings or skipped tests.
+* Introduced the package startup message.
