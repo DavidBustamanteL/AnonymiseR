@@ -42,6 +42,7 @@
 * Statistical generation engines are not yet implemented.
 * Privacy mechanisms are not yet implemented or validated.
 
+
 ## Stage 1 — Error and Condition Handling
 
 * Implemented centralised condition handling infrastructure.
@@ -53,6 +54,7 @@
 * Successfully passed all 41 test assertions without failures,
   warnings or skipped tests.
 * Introduced the package startup message.
+
 
 ## Stage 2 — Input Validation
 
@@ -72,6 +74,7 @@
 * Ensured validated metadata does not retain original data records.
 * Added 144 passing test assertions.
 * Cumulative test results: 185 PASS, 0 FAIL, 0 WARN, 0 SKIP.
+
 
 ## Stage 3 — Selective Variable Handling
 
@@ -97,3 +100,39 @@
 * Introduced no additional runtime dependencies.
 * Added 144 passing test assertions.
 * Cumulative test results: 329 PASS, 0 FAIL, 0 WARN, 0 SKIP.
+
+
+## Stage 4 — Automatic Variable-Type Detection
+
+* Implemented automatic statistical variable-type detection.
+* Established 12 supported statistical variable types.
+* Introduced an internal unknown-type classification.
+* Implemented continuous, discrete and count variable detection.
+* Implemented binary, nominal and ordinal variable detection.
+* Implemented proportion variable detection.
+* Implemented date, datetime and duration detection.
+* Implemented free-text and potential identifier detection.
+* Implemented variable-name normalisation.
+* Added numerical and structural variable characteristics.
+* Added missingness and cardinality diagnostics.
+* Added constant and entirely missing variable detection.
+* Added infinite-value detection.
+* Added integer-valued and non-negative variable diagnostics.
+* Added bounded numerical variable detection.
+* Added preliminary zero-inflation candidate detection.
+* Implemented sequential identifier detection.
+* Implemented identifier-name heuristics.
+* Separated statistical classification from potential identifier assessment.
+* Introduced manual statistical type overrides.
+* Implemented statistical type compatibility validation.
+* Added classification ambiguity and alternative-type diagnostics.
+* Added automatic and manual classification source tracking.
+* Implemented dataset-level classification tables and summaries.
+* Preserved original variable names, classes and ordering.
+* Established condition codes ANON-T801 and ANON-T802.
+* Ensured type detection does not modify original data.
+* Ensured type detection does not alter the random-number generator state.
+* Ensured classification results do not retain original data records.
+* Introduced no additional runtime dependencies.
+* Added 167 passing test assertions.
+* Cumulative test results: 496 PASS, 0 FAIL, 0 WARN, 0 SKIP.

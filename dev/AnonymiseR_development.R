@@ -567,7 +567,224 @@ selection_silent$warnings
 
 devtools::test(filter = "selection")
 
+
 #### 5. Variable-Type Detection ####
+
+devtools::load_all()
+
+
+###### 5.1. Supported Statistical Types ####
+
+.anon_supported_types()
+
+.anon_supported_types(
+    include_unknown = TRUE
+)
+
+
+###### 5.2. Individual Variable Characteristics ####
+
+.anon_variable_characteristics(
+    example_data$income
+)
+
+.anon_variable_characteristics(
+    example_data$children
+)
+
+.anon_variable_characteristics(
+    example_data$education
+)
+
+
+###### 5.3. Individual Variable-Type Detection ####
+
+.anon_detect_type(
+    x = example_data$income,
+    variable = "income"
+)
+
+.anon_detect_type(
+    x = example_data$age,
+    variable = "age"
+)
+
+.anon_detect_type(
+    x = example_data$children,
+    variable = "children"
+)
+
+.anon_detect_type(
+    x = example_data$education,
+    variable = "education"
+)
+
+
+###### 5.4. Potential Identifier Detection ####
+
+.anon_detect_identifier(
+    x = example_data$id,
+    variable = "id"
+)
+
+.anon_detect_identifier(
+    x = example_data$income,
+    variable = "income"
+)
+
+
+###### 5.5. Automatic Dataset Classification ####
+
+detected_types = .anon_detect_types(
+    data = example_data
+)
+
+detected_types$types
+
+detected_types$counts
+
+detected_types$summary
+
+
+###### 5.6. Simplified Classification Table ####
+
+detected_types$types %>%
+    select(
+        variable,
+        type,
+        source,
+        storage_class,
+        ambiguous,
+        potential_identifier,
+        reason
+    )
+
+
+###### 5.7. Missingness and Variable Characteristics ####
+
+detected_types$types %>%
+    select(
+        variable,
+        n,
+        n_missing,
+        missing_rate,
+        n_distinct,
+        unique_rate,
+        constant,
+        all_missing,
+        high_cardinality
+    )
+
+
+###### 5.8. Numerical Characteristics ####
+
+detected_types$types %>%
+    select(
+        variable,
+        type,
+        integer_valued,
+        non_negative,
+        bounded_01,
+        zero_rate,
+        zero_inflated_candidate
+    )
+
+
+###### 5.9. Manual Statistical Type Overrides ####
+
+manual_types = .anon_detect_types(
+    data = example_data,
+
+    types = list(
+        age = "continuous",
+        children = "count",
+        education = "ordinal",
+        id = "identifier"
+    )
+)
+
+manual_types$types
+
+manual_types$summary
+
+
+###### 5.10. Ambiguous Variable Classifications ####
+
+detected_types$types %>%
+    filter(ambiguous) %>%
+    select(
+        variable,
+        type,
+        reason
+    )
+
+
+###### 5.11. Potential Identifiers ####
+
+detected_types$types %>%
+    filter(potential_identifier) %>%
+    select(
+        variable,
+        type,
+        unique_rate,
+        reason
+    )
+
+
+###### 5.12. Invalid Statistical Type Override ####
+
+tryCatch(
+
+    .anon_detect_types(
+        data = example_data,
+
+        types = list(
+            income = "invalid_type"
+        )
+    ),
+
+    anonymiser_error = function(e) {
+
+        print(e$message)
+
+        print(e$code)
+
+        print(e$details)
+
+    }
+
+)
+
+
+###### 5.13. Incompatible Statistical Type Override ####
+
+tryCatch(
+
+    .anon_detect_types(
+        data = example_data,
+
+        types = list(
+            country = "continuous"
+        )
+    ),
+
+    anonymiser_error = function(e) {
+
+        print(e$message)
+
+        print(e$code)
+
+        print(e$details)
+
+    }
+
+)
+
+
+###### 5.14. Automated Tests ####
+
+devtools::test(filter = "types")
+
 
 #### 6. Statistical Profiling ####
 
