@@ -1,0 +1,77 @@
+# R Session Files
+
+.Rhistory
+.RData
+.Ruserdata
+
+# RStudio
+
+.Rproj.user/
+*.Rproj
+
+# Positron and Other IDEs
+
+.positron/
+.vscode/
+.idea/
+
+# R Package Development
+
+*.Rcheck/
+*.tar.gz
+*.Rout
+*.Rout.fail
+
+# Profiling
+
+*.Rprof
+*.Rprof.out
+*-profile.out
+
+# Compiled Files
+
+*.o
+*.so
+*.dll
+*.dylib
+*.a
+
+# Generated Package Files
+
+doc/
+Meta/
+docs/
+
+# Temporary Files
+
+*.tmp
+*.log
+*.bak
+*.swp
+*~
+
+# Operating System Files
+
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment Variables and Credentials
+
+.Renviron
+.env
+.env.*
+!.env.example
+
+# Sensitive Data and Local Outputs
+
+private/
+sensitive/
+local-data/
+raw-data/
+exports/
+
+# Local Privacy Diagnostics
+
+privacy-reports/
+diagnostics-local/

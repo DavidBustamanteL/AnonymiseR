@@ -1,0 +1,35 @@
+Package: AnonymiseR
+Type: Package
+Title: Privacy-Preserving Synthetic Data for AI-Assisted Workflows
+Version: 0.0.0.9000
+Authors@R: person(
+    given = "David",
+    family = "Bustamante",
+    email = "davidbustamantelazo@gmail.com",
+    role = c("aut", "cre")
+    )
+Description: Statistical methods for generating fully and partially synthetic
+    datasets from sensitive original data. Provides selective variable
+    anonymisation, automatic distributional modelling, Bayesian categorical
+    generation, multivariate dependency preservation, missing-data modelling,
+    statistical utility assessment and disclosure-risk diagnostics.
+    Designed to support privacy-preserving data science, econometric analysis
+    and artificial intelligence assisted research workflows through locally
+    generated synthetic datasets.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends:
+    R (>= 4.2.0)
+Imports:
+    stats,
+    utils
+Suggests:
+    testthat (>= 3.0.0),
+    knitr,
+    rmarkdown
+Config/testthat/edition: 3
+VignetteBuilder: knitr
+Roxygen: list(markdown = TRUE)
+URL: https://github.com/DavidBustamanteL/AnonymiseR
+BugReports: https://github.com/DavidBustamanteL/AnonymiseR/issues
+Config/roxygen2/version: 8.1.2

@@ -8,3 +8,14 @@ authors:
 version: 0.0.0.9000
 license: MIT
 repository-code: "https://github.com/DavidBustamanteL/AnonymiseR"
+keywords:
+  - synthetic data
+  - anonymisation
+  - data privacy
+  - differential privacy
+  - statistical modelling
+  - econometrics
+  - data science
+  - artificial intelligence
+  - Bayesian statistics
+  - R

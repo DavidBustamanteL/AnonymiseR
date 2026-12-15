@@ -1,0 +1,15 @@
+bibentry(
+    bibtype = "Manual",
+    title = paste(
+        "AnonymiseR:",
+        "Privacy-Preserving Synthetic Data",
+        "for AI-Assisted Workflows"
+    ),
+    author = person(
+        given = "David",
+        family = "Bustamante"
+    ),
+    year = "2026",
+    note = paste("R package version", meta$Version),
+    url = "https://github.com/DavidBustamanteL/AnonymiseR"
+)
