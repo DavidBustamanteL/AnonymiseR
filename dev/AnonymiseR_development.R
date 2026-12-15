@@ -1546,6 +1546,144 @@ result_complete$metadata$export_eligible
 devtools::test(filter = "anonymise")
 
 
+###### 8.18. Print Anonymisation Result ####
+
+result
+
+
+# Explicit printing
+
+print(result)
+
+
+###### 8.19. Complete Anonymisation Result ####
+
+print(
+    result_complete
+)
+
+
+###### 8.20. Structured Summary ####
+
+result_summary = summary(
+    result_complete
+)
+
+class(result_summary)
+
+names(result_summary)
+
+result_summary
+
+
+###### 8.21. Compact Summary ####
+
+print(
+
+    result_summary,
+
+    details = FALSE
+)
+
+
+###### 8.22. Limited Privacy Diagnostic Output ####
+
+print(
+
+    result_summary,
+
+    max_warnings = 2L
+)
+
+
+###### 8.23. Complete Privacy Diagnostic Output ####
+
+print(
+
+    result_summary,
+
+    max_warnings = Inf
+)
+
+
+###### 8.24. Programmatic Summary Access ####
+
+result_summary$overview
+
+result_summary$dimensions
+
+result_summary$selection
+
+result_summary$types
+
+result_summary$configuration
+
+result_summary$generation
+
+result_summary$utility
+
+result_summary$privacy
+
+result_summary$warnings
+
+
+###### 8.25. Print Individual Privacy Warning ####
+
+warning_example = .anon_create_warning(
+
+    code = "ANON-P105",
+
+    variables = "id",
+
+    recommendation = paste0(
+        "Exclude or replace the identifier."
+    )
+)
+
+print(
+    warning_example
+)
+
+
+###### 8.26. Print Privacy Assessment ####
+
+print(
+    privacy_assessment
+)
+
+print(
+    privacy_assessment_revised
+)
+
+
+###### 8.27. Compare Print and Summary Methods ####
+
+print(
+    result_complete
+)
+
+summary(
+    result_complete
+)
+
+
+###### 8.28. Validate Summary Object ####
+
+.anon_validate_summary(
+    result_summary
+)
+
+
+###### 8.29. Automated Print Tests ####
+
+devtools::test(filter = "print")
+
+
+###### 8.30. Automated Summary Tests ####
+
+devtools::test(filter = "summary")
+
+
 #### 9. Statistical Utility ####
 
 #### 10. Privacy Assessment ####

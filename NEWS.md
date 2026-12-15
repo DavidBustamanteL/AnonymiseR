@@ -230,3 +230,46 @@
 * Cumulative test results: 879 PASS, 0 FAIL, 0 WARN, 0 SKIP.
 
 
+## Stage 7 — Print and Summary Methods
+
+* Implemented print.anonymiser().
+* Implemented summary.anonymiser().
+* Implemented print.summary.anonymiser().
+* Implemented print.anonymiser_privacy_warning().
+* Implemented print.anonymiser_privacy_assessment().
+* Introduced the summary.anonymiser S3 class.
+* Established a structured summary object with nine components.
+* Implemented reusable console formatting utilities.
+* Implemented dataset dimension formatting.
+* Implemented logical, numerical and status formatting.
+* Implemented concise anonymisation result output.
+* Implemented detailed variable selection summaries.
+* Implemented statistical type distribution summaries.
+* Implemented statistical classification tables.
+* Implemented generation configuration summaries.
+* Implemented statistical generation status reporting.
+* Implemented statistical utility status reporting.
+* Implemented preliminary privacy assessment reporting.
+* Implemented individual structured privacy warning output.
+* Implemented privacy severity counts and diagnostic summaries.
+* Implemented prominent export restriction reporting.
+* Added compact and detailed summary display options.
+* Added configurable privacy diagnostic display limits.
+* Established a default display limit of 20 privacy warnings.
+* Preserved complete diagnostic tables regardless of display limits.
+* Prevented automatic printing of original data records.
+* Excluded arbitrary method arguments from summary objects.
+* Excluded random seed values from summary objects.
+* Added explicit notices concerning incomplete privacy assessments.
+* Added explicit notices concerning unavailable synthetic generation.
+* Implemented summary object validation.
+* Established general condition code ANON-G016.
+* Ensured print methods return their original objects invisibly.
+* Ensured printing and summarisation do not modify result objects.
+* Ensured printing and summarisation do not alter the random-number generator state.
+* Registered all five S3 methods in the package namespace.
+* Generated documentation for all five S3 methods using roxygen2.
+* Introduced no additional runtime dependencies.
+* Added 64 passing print-method test assertions.
+* Added 101 passing summary-method test assertions.
+* Cumulative test results: 1044 PASS, 0 FAIL, 0 WARN, 0 SKIP.
