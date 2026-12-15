@@ -136,3 +136,48 @@
 * Introduced no additional runtime dependencies.
 * Added 167 passing test assertions.
 * Cumulative test results: 496 PASS, 0 FAIL, 0 WARN, 0 SKIP.
+
+
+## Stage 5 — Structured Privacy Warning System
+
+* Implemented a centralised privacy warning infrastructure.
+* Established five warning severity levels: INFO, LOW, MEDIUM, HIGH and CRITICAL.
+* Implemented severity ranking and validation.
+* Established a central privacy warning registry.
+* Registered privacy warning codes ANON-P101 to ANON-P112.
+* Established general condition codes ANON-G004 to ANON-G012.
+* Introduced the anonymiser_privacy_warning S3 class.
+* Introduced the anonymiser_privacy_assessment S3 class.
+* Implemented structured warning construction and validation.
+* Added machine-readable warning metadata.
+* Implemented warning recommendations and affected-variable tracking.
+* Implemented warning collection and consolidation.
+* Implemented severity-dependent warning and message emission.
+* Implemented warning filtering by severity, category, variable and blocking status.
+* Implemented warning sorting and exact-duplicate removal.
+* Implemented maximum-severity detection.
+* Implemented blocking-warning detection.
+* Implemented comprehensive warning summaries and tables.
+* Established five preliminary export-status classifications.
+* Implemented preliminary direct identifier assessment.
+* Implemented preserved potential identifier diagnostics.
+* Implemented preserved free-text diagnostics.
+* Implemented high-cardinality categorical variable diagnostics.
+* Implemented ambiguous and unknown statistical type diagnostics.
+* Implemented constant-variable disclosure diagnostics.
+* Implemented preserved unique-value diagnostics.
+* Implemented unverified transformation diagnostics.
+* Integrated existing selection warnings into the central warning infrastructure.
+* Maintained compatibility with all existing selection tests.
+* Ensured warning suppression does not remove stored diagnostics.
+* Ensured critical warnings are automatically classified as blocking.
+* Ensured incomplete privacy assessments cannot receive a completed-assessment status.
+* Ensured preliminary privacy assessment does not modify original data.
+* Ensured preliminary privacy assessment does not alter the random-number generator state.
+* Ensured preliminary assessment does not retain original data records.
+* Introduced no additional runtime dependencies.
+* Corrected assignment syntax within testthat expectations.
+* Added 193 passing test assertions.
+* Cumulative test results: 689 PASS, 0 FAIL, 0 WARN, 0 SKIP.
+
+

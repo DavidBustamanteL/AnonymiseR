@@ -719,85 +719,91 @@
     emit = TRUE
 ) {
 
+    emit = .anon_validate_logical(
+        value = emit,
+        argument = "emit"
+    )
+
     warnings = list()
 
     implicit_preserve = .anon_implicit_preserve(
         selection
     )
 
+
+    ###### 8.1. Implicit Variable Preservation ####
+
     if (length(implicit_preserve) > 0L) {
 
-        warning_message = paste0(
-            length(implicit_preserve),
-            " variable(s) will be preserved implicitly: ",
-            paste(
-                implicit_preserve,
-                collapse = ", "
-            ),
-            ". Original values may remain in the output."
-        )
+        warning = .anon_create_warning(
 
-        warning_details = list(
+            code = "ANON-P103",
+
+            message = paste0(
+                length(implicit_preserve),
+                " variable(s) will be preserved implicitly: ",
+                paste(
+                    implicit_preserve,
+                    collapse = ", "
+                ),
+                ". Original values may remain in the output."
+            ),
+
             variables = implicit_preserve,
-            severity = "MEDIUM",
-            category = "implicit_preservation",
+
             recommendation = paste0(
                 "Review all retained variables before ",
                 "external sharing."
             )
         )
 
-        warnings[[length(warnings) + 1L]] = list(
-            code = "ANON-P103",
-            message = warning_message,
-            details = warning_details
+        warnings = .anon_collect_warnings(
+
+            warnings,
+
+            warning
         )
-
-        if (emit) {
-
-            .anon_warning(
-                message = warning_message,
-                code = "ANON-P103",
-                details = warning_details
-            )
-
-        }
 
     }
 
+
+    ###### 8.2. No Variable Anonymisation ####
+
     if (!any(selection$action == "anonymise")) {
 
-        warning_message = paste0(
-            "No variables have been selected for anonymisation. ",
-            "The output may retain original information."
-        )
+        warning = .anon_create_warning(
 
-        warning_details = list(
-            severity = "HIGH",
-            category = "no_anonymisation",
+            code = "ANON-P104",
+
+            message = paste0(
+                "No variables have been selected for anonymisation. ",
+                "The output may retain original information."
+            ),
+
             recommendation = paste0(
                 "Review the selected transformations ",
                 "and retained variables."
             )
         )
 
-        warnings[[length(warnings) + 1L]] = list(
-            code = "ANON-P104",
-            message = warning_message,
-            details = warning_details
+        warnings = .anon_collect_warnings(
+
+            warnings,
+
+            warning
         )
 
-        if (emit) {
-
-            .anon_warning(
-                message = warning_message,
-                code = "ANON-P104",
-                details = warning_details
-            )
-
-        }
-
     }
+
+
+    ###### 8.3. Emit and Return Warnings ####
+
+    .anon_emit_warnings(
+
+        warnings = warnings,
+
+        emit = emit
+    )
 
     warnings
 }

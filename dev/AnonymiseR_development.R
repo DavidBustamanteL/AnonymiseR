@@ -790,6 +790,412 @@ devtools::test(filter = "types")
 
 #### 7. Privacy Warnings ####
 
+devtools::load_all()
+
+
+###### 7.1. Warning Severity Levels ####
+
+.anon_warning_levels()
+
+.anon_warning_ranks()
+
+
+###### 7.2. Privacy Warning Registry ####
+
+.anon_warning_registry()
+
+.anon_warning_definition(
+    "ANON-P101"
+)
+
+
+###### 7.3. Construct Individual Warnings ####
+
+warning_medium = .anon_create_warning(
+
+    code = "ANON-P103",
+
+    variables = c(
+        "age",
+        "country"
+    ),
+
+    recommendation = paste0(
+        "Review implicitly preserved variables ",
+        "before external sharing."
+    )
+)
+
+warning_high = .anon_create_warning(
+
+    code = "ANON-P105",
+
+    variables = "id",
+
+    recommendation = paste0(
+        "Exclude or replace the identifier."
+    )
+)
+
+warning_critical = .anon_create_warning(
+
+    code = "ANON-P101",
+
+    variables = "email",
+
+    recommendation = paste0(
+        "Remove the direct identifier."
+    )
+)
+
+warning_medium
+
+warning_high
+
+warning_critical
+
+
+###### 7.4. Collect Privacy Warnings ####
+
+privacy_warnings = .anon_collect_warnings(
+
+    warning_medium,
+
+    warning_high,
+
+    warning_critical
+)
+
+privacy_warnings
+
+
+###### 7.5. Sort Privacy Warnings ####
+
+sorted_warnings = .anon_sort_warnings(
+    privacy_warnings
+)
+
+.anon_warning_table(
+    sorted_warnings
+)
+
+
+###### 7.6. Filter Privacy Warnings ####
+
+# High and critical severity
+
+.anon_filter_warnings(
+
+    warnings = privacy_warnings,
+
+    severity = c(
+        "HIGH",
+        "CRITICAL"
+    )
+)
+
+
+# Blocking warnings
+
+.anon_filter_warnings(
+
+    warnings = privacy_warnings,
+
+    blocking = TRUE
+)
+
+
+# Warnings concerning a specific variable
+
+.anon_filter_warnings(
+
+    warnings = privacy_warnings,
+
+    variables = "id"
+)
+
+
+###### 7.7. Warning Summary ####
+
+.anon_warning_summary(
+    privacy_warnings
+)
+
+.anon_max_severity(
+    privacy_warnings
+)
+
+.anon_has_blocking_warnings(
+    privacy_warnings
+)
+
+
+###### 7.8. Preliminary Export Status ####
+
+.anon_export_status(
+    privacy_warnings
+)
+
+
+# Empty warning collection
+
+.anon_export_status(
+    list()
+)
+
+
+# Medium warning
+
+.anon_export_status(
+    list(warning_medium)
+)
+
+
+# High warning
+
+.anon_export_status(
+    list(warning_high)
+)
+
+
+# Critical warning
+
+.anon_export_status(
+    list(warning_critical)
+)
+
+
+###### 7.9. Generate Privacy Assessment Data ####
+
+privacy_example_data = example_data
+
+privacy_example_data$email = paste0(
+
+    "person",
+
+    seq_len(
+        nrow(privacy_example_data)
+    ),
+
+    "@example.invalid"
+)
+
+privacy_example_data$comments = paste(
+
+    "This is an artificial example of free-text information.",
+
+    seq_len(
+        nrow(privacy_example_data)
+    )
+)
+
+privacy_example_data$constant = 10
+
+privacy_example_data$unknown = NA_real_
+
+
+###### 7.10. Detect Privacy Assessment Variable Types ####
+
+privacy_types = .anon_detect_types(
+    privacy_example_data
+)
+
+privacy_types$types %>%
+
+    select(
+
+        variable,
+
+        type,
+
+        ambiguous,
+
+        potential_identifier
+    )
+
+
+###### 7.11. Privacy Assessment with Preserved Identifiers ####
+
+privacy_selection = .anon_resolve_selection(
+
+    data = privacy_example_data,
+
+    preserve = c(
+
+        "id",
+
+        "email",
+
+        "comments",
+
+        "country",
+
+        "year"
+    ),
+
+    warn = FALSE
+)
+
+privacy_assessment = .anon_assess_preliminary_privacy(
+
+    selection = privacy_selection,
+
+    types = privacy_types,
+
+    warn = FALSE
+)
+
+privacy_assessment$table
+
+privacy_assessment$summary
+
+privacy_assessment$export_status
+
+
+###### 7.12. Inspect Critical Privacy Warnings ####
+
+.anon_filter_warnings(
+
+    warnings = privacy_assessment$warnings,
+
+    severity = "CRITICAL"
+)
+
+
+###### 7.13. Inspect Blocking Privacy Warnings ####
+
+.anon_filter_warnings(
+
+    warnings = privacy_assessment$warnings,
+
+    blocking = TRUE
+)
+
+
+###### 7.14. Explicit Privacy Warning Emission ####
+
+.anon_emit_warnings(
+
+    warnings = privacy_assessment$warnings,
+
+    emit = TRUE
+)
+
+
+###### 7.15. Revised Variable Selection ####
+
+privacy_selection_revised = .anon_resolve_selection(
+
+    data = privacy_example_data,
+
+    preserve = c(
+
+        "country",
+
+        "year"
+    ),
+
+    exclude = c(
+
+        "email",
+
+        "comments",
+
+        "unknown"
+    ),
+
+    transform = list(
+
+        id = "synthetic_id"
+    ),
+
+    warn = FALSE
+)
+
+privacy_assessment_revised =
+    .anon_assess_preliminary_privacy(
+
+        selection = privacy_selection_revised,
+
+        types = privacy_types,
+
+        warn = FALSE
+    )
+
+privacy_assessment_revised$table
+
+privacy_assessment_revised$summary
+
+privacy_assessment_revised$export_status
+
+
+###### 7.16. Compare Privacy Assessment Results ####
+
+data.frame(
+
+    Assessment = c(
+
+        "Original",
+
+        "Revised"
+    ),
+
+    Total = c(
+
+        privacy_assessment$summary$total,
+
+        privacy_assessment_revised$summary$total
+    ),
+
+    Critical = c(
+
+        privacy_assessment$summary$critical,
+
+        privacy_assessment_revised$summary$critical
+    ),
+
+    High = c(
+
+        privacy_assessment$summary$high,
+
+        privacy_assessment_revised$summary$high
+    ),
+
+    Medium = c(
+
+        privacy_assessment$summary$medium,
+
+        privacy_assessment_revised$summary$medium
+    ),
+
+    Low = c(
+
+        privacy_assessment$summary$low,
+
+        privacy_assessment_revised$summary$low
+    ),
+
+    Blocking = c(
+
+        privacy_assessment$summary$blocking,
+
+        privacy_assessment_revised$summary$blocking
+    ),
+
+    Export_Status = c(
+
+        privacy_assessment$export_status,
+
+        privacy_assessment_revised$export_status
+    )
+)
+
+
+###### 7.17. Automated Tests ####
+
+devtools::test(filter = "warnings")
+
+
 #### 8. Synthetic Data Generation ####
 
 #### 9. Statistical Utility ####
