@@ -1,6 +1,9 @@
 ######################################### AnonymiseR #########################################
 ##############################################################################################
 
+# Interactive execution, experimentation and manual validation
+
+
 # let us begin as usual by setting our wd
 rm(list = ls())
 gc()
@@ -111,53 +114,53 @@ summary(example_data)
 colSums(is.na(example_data))
 
 
-###### 6. Input Validation ####
+#### 2. Input Validation ####
 
 
 
-###### 7. Variable Selection ####
+#### 3. Variable Selection ####
 
 
 
-###### 8. Variable-Type Detection ####
+#### 4. Variable-Type Detection ####
 
 
 
-###### 9. Statistical Profiling ####
+#### 5. Statistical Profiling ####
 
 
 
-###### 10. Privacy Warnings ####
+#### 6. Privacy Warnings ####
 
 
 
-###### 11. Synthetic Data Generation ####
+#### 7. Synthetic Data Generation ####
 
 
 
-###### 12. Statistical Utility ####
+#### 8. Statistical Utility ####
 
 
 
-###### 13. Privacy Assessment ####
+#### 9. Privacy Assessment ####
 
 
 
-###### 14. Package Testing ####
+#### 10. Package Testing ####
 
 # devtools::test()
 
 
-###### 15. Package Documentation ####
+#### 11. Package Documentation ####
 
 # devtools::document()
 
 
-###### 16. Package Check ####
+#### 12. Package Check ####
 
 # devtools::check()
 
 
-###### 17. Package Installation ####
+#### 13. Package Installation ####
 
 # devtools::install()
