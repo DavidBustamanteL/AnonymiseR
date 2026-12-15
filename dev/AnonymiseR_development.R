@@ -148,19 +148,8 @@ colSums(is.na(example_data))
 
 #### 10. Package Testing ####
 
-# devtools::test()
-
-
-#### 11. Package Documentation ####
-
-# devtools::document()
-
-
-#### 12. Package Check ####
-
-# devtools::check()
-
-
-#### 13. Package Installation ####
-
-# devtools::install()
+devtools::load_all()
+devtools::test()
+devtools::document()
+devtools::check()
+devtools::install()
