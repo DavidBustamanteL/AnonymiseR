@@ -1198,6 +1198,354 @@ devtools::test(filter = "warnings")
 
 #### 8. Synthetic Data Generation ####
 
+devtools::load_all()
+
+
+###### 8.1. Public Anonymisation Interface ####
+
+result = anonymise(
+
+    data = example_data,
+
+    n = 250,
+
+    seed = 123,
+
+    warn = FALSE
+)
+
+class(result)
+
+names(result)
+
+
+###### 8.2. Anonymisation Specification ####
+
+result$specification
+
+
+###### 8.3. Variable Selection ####
+
+result$selection$selection
+
+result$selection$summary
+
+
+###### 8.4. Statistical Variable Types ####
+
+result$types$types %>%
+
+    select(
+
+        variable,
+
+        type,
+
+        source,
+
+        ambiguous,
+
+        potential_identifier
+    )
+
+
+###### 8.5. Generation Status ####
+
+result$generation
+
+result$data
+
+
+###### 8.6. Statistical Utility Status ####
+
+result$utility
+
+
+###### 8.7. Preliminary Privacy Assessment ####
+
+result$privacy$table
+
+result$privacy$summary
+
+result$privacy$export_status
+
+
+###### 8.8. Processing Metadata ####
+
+result$metadata
+
+result$version
+
+
+###### 8.9. Selective Anonymisation ####
+
+result_partial = anonymise(
+
+    data = example_data,
+
+    n = 250,
+
+    variables = c(
+
+        "age",
+
+        "income",
+
+        "height"
+    ),
+
+    exclude = "id",
+
+    seed = 123,
+
+    warn = FALSE
+)
+
+result_partial$selection$selection
+
+result_partial$privacy$table
+
+
+###### 8.10. Explicit Variable Preservation ####
+
+result_preserve = anonymise(
+
+    data = example_data,
+
+    n = 250,
+
+    preserve = c(
+
+        "country",
+
+        "year"
+    ),
+
+    exclude = "id",
+
+    seed = 123,
+
+    warn = FALSE
+)
+
+result_preserve$selection$selection
+
+result_preserve$metadata
+
+
+###### 8.11. Manual Statistical Type Overrides ####
+
+result_types = anonymise(
+
+    data = example_data,
+
+    n = 250,
+
+    types = list(
+
+        age = "continuous",
+
+        children = "count",
+
+        education = "ordinal"
+    ),
+
+    seed = 123,
+
+    warn = FALSE
+)
+
+result_types$types$types %>%
+
+    select(
+
+        variable,
+
+        type,
+
+        source
+    )
+
+
+###### 8.12. Variable-Specific Statistical Methods ####
+
+result_methods = anonymise(
+
+    data = example_data,
+
+    n = 250,
+
+    methods = list(
+
+        income = "lognormal",
+
+        height = "normal",
+
+        children = "poisson",
+
+        gender = list(
+
+            method = "dirichlet",
+
+            alpha = 1
+        ),
+
+        employed = "beta_bernoulli"
+    ),
+
+    seed = 123,
+
+    warn = FALSE
+)
+
+result_methods$selection$selection
+
+result_methods$specification$methods
+
+
+###### 8.13. Complete Anonymisation Specification ####
+
+result_complete = anonymise(
+
+    data = example_data,
+
+    n = 250,
+
+    preserve = c(
+
+        "country",
+
+        "year"
+    ),
+
+    transform = list(
+
+        id = "synthetic_id"
+    ),
+
+    types = list(
+
+        age = "discrete",
+
+        children = "count",
+
+        education = "ordinal"
+    ),
+
+    methods = list(
+
+        income = "lognormal",
+
+        height = "normal",
+
+        children = "poisson",
+
+        gender = "dirichlet"
+    ),
+
+    method = "conditional",
+
+    structure = "cross_sectional",
+
+    missing = "preserve",
+
+    privacy = "standard",
+
+    seed = 123,
+
+    warn = FALSE
+)
+
+result_complete$specification
+
+result_complete$selection$selection
+
+result_complete$types$types
+
+result_complete$privacy$table
+
+result_complete$metadata
+
+
+###### 8.14. Unsupported Differential Privacy ####
+
+tryCatch(
+
+    anonymise(
+
+        data = example_data,
+
+        privacy = "differential",
+
+        epsilon = 1,
+
+        delta = 0.00001
+    ),
+
+    anonymiser_error = function(e) {
+
+        print(e$message)
+
+        print(e$code)
+
+        print(e$details)
+
+    }
+
+)
+
+
+###### 8.15. Unsupported Panel Structure ####
+
+tryCatch(
+
+    anonymise(
+
+        data = example_data,
+
+        structure = "panel"
+    ),
+
+    anonymiser_error = function(e) {
+
+        print(e$message)
+
+        print(e$code)
+
+        print(e$details)
+
+    }
+
+)
+
+
+###### 8.16. Verify Result Integrity ####
+
+.anon_validate_anonymiser(
+
+    result_complete
+)
+
+.anon_validate_planned_result(
+
+    result_complete
+)
+
+is.null(
+
+    result_complete$data
+)
+
+result_complete$generation$performed
+
+result_complete$metadata$export_eligible
+
+
+###### 8.17. Automated Tests ####
+
+devtools::test(filter = "anonymise")
+
+
 #### 9. Statistical Utility ####
 
 #### 10. Privacy Assessment ####

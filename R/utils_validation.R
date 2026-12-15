@@ -579,3 +579,389 @@
         variables = names(data)
     )
 }
+
+
+#### 11. Supported Public Argument Choices ####
+
+###### 11.1. Generation Strategies ####
+
+.anon_supported_methods = function() {
+
+    c(
+        "auto",
+        "independent",
+        "conditional",
+        "copula"
+    )
+}
+
+
+###### 11.2. Dataset Structures ####
+
+.anon_supported_structures = function() {
+
+    c(
+        "auto",
+        "cross_sectional",
+        "panel",
+        "grouped",
+        "hierarchical"
+    )
+}
+
+
+###### 11.3. Missing-Value Strategies ####
+
+.anon_supported_missing = function() {
+
+    c(
+        "preserve",
+        "model",
+        "complete"
+    )
+}
+
+
+###### 11.4. Privacy Frameworks ####
+
+.anon_supported_privacy = function() {
+
+    c(
+        "standard",
+        "differential"
+    )
+}
+
+
+#### 12. Differential Privacy Argument Validation ####
+
+.anon_validate_dp_arguments = function(
+    privacy,
+    epsilon = NULL,
+    delta = NULL
+) {
+
+    privacy = .anon_validate_choice(
+        value = privacy,
+        choices = .anon_supported_privacy(),
+        argument = "privacy"
+    )
+
+    ###### 12.1. Standard Privacy Framework ####
+
+    if (privacy == "standard") {
+
+        if (
+            !is.null(epsilon) ||
+            !is.null(delta)
+        ) {
+
+            .anon_error(
+                message = paste0(
+                    "Arguments 'epsilon' and 'delta' ",
+                    "require privacy = 'differential'."
+                ),
+                code = "ANON-D701"
+            )
+
+        }
+
+        return(
+            list(
+                epsilon = NULL,
+                delta = NULL
+            )
+        )
+
+    }
+
+
+    ###### 12.2. Differential Privacy Framework ####
+
+    if (is.null(epsilon)) {
+
+        .anon_error(
+            message = paste0(
+                "Differential privacy requires ",
+                "a positive epsilon value."
+            ),
+            code = "ANON-D702"
+        )
+
+    }
+
+    epsilon = .anon_validate_numeric(
+        value = epsilon,
+        argument = "epsilon",
+        minimum = 0,
+        finite = TRUE
+    )
+
+    if (epsilon <= 0) {
+
+        .anon_error(
+            message = "'epsilon' must be strictly positive.",
+            code = "ANON-D702"
+        )
+
+    }
+
+    if (is.null(delta)) {
+
+        delta = 0
+
+    }
+
+    delta = .anon_validate_probability(
+        value = delta,
+        argument = "delta",
+        allow_zero = TRUE,
+        allow_one = FALSE
+    )
+
+    list(
+        epsilon = epsilon,
+        delta = delta
+    )
+}
+
+
+#### 13. Constraint Specification Validation ####
+
+.anon_validate_constraints = function(
+    constraints
+) {
+
+    if (is.null(constraints)) {
+
+        return(NULL)
+
+    }
+
+    if (
+        !is.list(constraints) ||
+        is.data.frame(constraints) ||
+        !is.null(dim(constraints))
+    ) {
+
+        .anon_error(
+            message = paste0(
+                "Argument 'constraints' must be ",
+                "NULL or a list."
+            ),
+            code = "ANON-C501"
+        )
+
+    }
+
+    constraints
+}
+
+
+#### 14. Development Feature Availability ####
+
+###### 14.1. Unsupported Feature Error ####
+
+.anon_feature_unavailable = function(
+    feature
+) {
+
+    .anon_error(
+        message = paste0(
+            "Feature '",
+            feature,
+            "' is not yet implemented."
+        ),
+        code = "ANON-G013",
+        details = list(
+            feature = feature
+        )
+    )
+}
+
+
+###### 14.2. Validate Available Features ####
+
+.anon_validate_feature_availability = function(
+    structure,
+    missing,
+    constraints,
+    privacy
+) {
+
+    if (
+        !(structure %in% c(
+            "auto",
+            "cross_sectional"
+        ))
+    ) {
+
+        .anon_feature_unavailable(
+            feature = paste0(
+                "structure:",
+                structure
+            )
+        )
+
+    }
+
+    if (missing != "preserve") {
+
+        .anon_feature_unavailable(
+            feature = paste0(
+                "missing:",
+                missing
+            )
+        )
+
+    }
+
+    if (
+        !is.null(constraints) &&
+        length(constraints) > 0L
+    ) {
+
+        .anon_feature_unavailable(
+            feature = "constraints"
+        )
+
+    }
+
+    if (privacy == "differential") {
+
+        .anon_feature_unavailable(
+            feature = "differential_privacy"
+        )
+
+    }
+
+    invisible(TRUE)
+}
+
+
+#### 15. Public Argument Validation ####
+
+.anon_validate_public_arguments = function(
+    data,
+    n = NULL,
+    method = "auto",
+    structure = "auto",
+    missing = "preserve",
+    constraints = NULL,
+    privacy = "standard",
+    epsilon = NULL,
+    delta = NULL,
+    seed = NULL,
+    warn = TRUE
+) {
+
+    ###### 15.1. Basic Input Validation ####
+
+    inputs = .anon_validate_inputs(
+        data = data,
+        n = n,
+        seed = seed
+    )
+
+
+    ###### 15.2. Generation Strategy ####
+
+    method = .anon_validate_choice(
+        value = method,
+        choices = .anon_supported_methods(),
+        argument = "method"
+    )
+
+
+    ###### 15.3. Dataset Structure ####
+
+    structure = .anon_validate_choice(
+        value = structure,
+        choices = .anon_supported_structures(),
+        argument = "structure"
+    )
+
+
+    ###### 15.4. Missing-Value Strategy ####
+
+    missing = .anon_validate_choice(
+        value = missing,
+        choices = .anon_supported_missing(),
+        argument = "missing"
+    )
+
+
+    ###### 15.5. Constraint Specification ####
+
+    constraints = .anon_validate_constraints(
+        constraints
+    )
+
+
+    ###### 15.6. Privacy Framework ####
+
+    privacy = .anon_validate_choice(
+        value = privacy,
+        choices = .anon_supported_privacy(),
+        argument = "privacy"
+    )
+
+
+    ###### 15.7. Differential Privacy Parameters ####
+
+    dp = .anon_validate_dp_arguments(
+        privacy = privacy,
+        epsilon = epsilon,
+        delta = delta
+    )
+
+
+    ###### 15.8. Warning Controls ####
+
+    warn = .anon_validate_logical(
+        value = warn,
+        argument = "warn"
+    )
+
+
+    ###### 15.9. Feature Availability ####
+
+    .anon_validate_feature_availability(
+        structure = structure,
+        missing = missing,
+        constraints = constraints,
+        privacy = privacy
+    )
+
+
+    ###### 15.10. Validated Arguments ####
+
+    list(
+
+        n = inputs$n,
+
+        seed = inputs$seed,
+
+        n_original = inputs$n_original,
+
+        p_original = inputs$p_original,
+
+        variables = inputs$variables,
+
+        method = method,
+
+        structure = structure,
+
+        missing = missing,
+
+        constraints = constraints,
+
+        privacy = privacy,
+
+        epsilon = dp$epsilon,
+
+        delta = dp$delta,
+
+        warn = warn
+    )
+}

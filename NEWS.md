@@ -181,3 +181,52 @@
 * Cumulative test results: 689 PASS, 0 FAIL, 0 WARN, 0 SKIP.
 
 
+## Stage 6 — Main Public Function and S3 Object
+
+* Introduced the public anonymise() function.
+* Established the initial public API with 17 arguments.
+* Introduced the anonymiser S3 result class.
+* Established a unified result structure with ten components.
+* Integrated input validation into the public processing pipeline.
+* Integrated selective variable handling.
+* Integrated automatic statistical type detection.
+* Integrated manual statistical type overrides.
+* Integrated preliminary privacy assessment.
+* Integrated centralised structured privacy warnings.
+* Implemented public argument validation.
+* Established supported generation strategy specifications.
+* Established supported dataset structure specifications.
+* Established supported missing-value strategy specifications.
+* Established supported privacy framework specifications.
+* Implemented preliminary differential privacy argument validation.
+* Implemented structural constraint specification validation.
+* Implemented feature availability validation.
+* Established explicit errors for unavailable functionality.
+* Implemented anonymisation specification construction.
+* Implemented generation status metadata.
+* Implemented statistical utility status metadata.
+* Implemented processing and dataset dimension metadata.
+* Implemented S3 result construction and validation.
+* Implemented planned-result integrity validation.
+* Added fully synthetic and partial synthetic request indicators.
+* Added package version metadata to returned objects.
+* Implemented consolidated diagnostic emission.
+* Prevented duplicate warning emission across processing stages.
+* Preserved structured diagnostics when warning emission is suppressed.
+* Prevented original records from being returned as synthetic records.
+* Prevented planned results from being classified as export eligible.
+* Ensured preliminary privacy assessments remain explicitly incomplete.
+* Ensured statistical utility assessments remain explicitly incomplete.
+* Ensured the public planning function does not modify original data.
+* Ensured the public planning function does not alter the random-number generator state.
+* Established condition codes ANON-G013 to ANON-G015.
+* Established constraint condition code ANON-C501.
+* Established differential privacy condition codes ANON-D701 and ANON-D702.
+* Added public function documentation using roxygen2.
+* Added anonymise() to the package namespace.
+* Introduced no additional runtime dependencies.
+* Strengthened warning duplication and integration tests.
+* Added 190 passing test assertions.
+* Cumulative test results: 879 PASS, 0 FAIL, 0 WARN, 0 SKIP.
+
+

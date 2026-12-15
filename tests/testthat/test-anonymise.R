@@ -1,0 +1,2359 @@
+#### 1. Test Data ####
+
+anonymise_test_data = function() {
+
+    data.frame(
+
+        id = 1:100,
+
+        age = rep(
+            20:39,
+            5
+        ),
+
+        income = seq(
+            20000.5,
+            60000.5,
+            length.out = 100
+        ),
+
+        height = seq(
+            150.1,
+            190.1,
+            length.out = 100
+        ),
+
+        children = rep(
+            0:4,
+            20
+        ),
+
+        gender = factor(
+            rep(
+                c("A", "B"),
+                50
+            )
+        ),
+
+        education = ordered(
+            rep(
+                c("Low", "Medium", "High", "High"),
+                25
+            ),
+            levels = c(
+                "Low",
+                "Medium",
+                "High"
+            )
+        ),
+
+        employed = rep(
+            c(TRUE, FALSE),
+            50
+        ),
+
+        country = factor(
+            rep(
+                c("Germany", "France"),
+                50
+            )
+        ),
+
+        year = rep(
+            2020:2024,
+            20
+        )
+    )
+}
+
+
+#### 2. Supported Public Arguments ####
+
+###### 2.1. Generation Strategies ####
+
+test_that("Supported generation strategies are defined", {
+
+    expect_identical(
+
+        .anon_supported_methods(),
+
+        c(
+            "auto",
+            "independent",
+            "conditional",
+            "copula"
+        )
+    )
+
+})
+
+
+###### 2.2. Dataset Structures ####
+
+test_that("Supported dataset structures are defined", {
+
+    expect_identical(
+
+        .anon_supported_structures(),
+
+        c(
+            "auto",
+            "cross_sectional",
+            "panel",
+            "grouped",
+            "hierarchical"
+        )
+    )
+
+})
+
+
+###### 2.3. Missing-Value Strategies ####
+
+test_that("Supported missing-value strategies are defined", {
+
+    expect_identical(
+
+        .anon_supported_missing(),
+
+        c(
+            "preserve",
+            "model",
+            "complete"
+        )
+    )
+
+})
+
+
+###### 2.4. Privacy Frameworks ####
+
+test_that("Supported privacy frameworks are defined", {
+
+    expect_identical(
+
+        .anon_supported_privacy(),
+
+        c(
+            "standard",
+            "differential"
+        )
+    )
+
+})
+
+
+#### 3. Public Function Availability ####
+
+test_that("The public anonymise function is available", {
+
+    expect_true(
+        is.function(anonymise)
+    )
+
+    expect_identical(
+
+        anonymise,
+
+        AnonymiseR::anonymise
+    )
+
+})
+
+
+test_that("The public function has the expected arguments", {
+
+    expect_identical(
+
+        names(formals(anonymise)),
+
+        c(
+            "data",
+            "n",
+            "variables",
+            "preserve",
+            "exclude",
+            "transform",
+            "types",
+            "methods",
+            "method",
+            "structure",
+            "missing",
+            "constraints",
+            "privacy",
+            "epsilon",
+            "delta",
+            "seed",
+            "warn"
+        )
+    )
+
+})
+
+
+#### 4. Basic Public Function Behaviour ####
+
+test_that("Anonymise returns the expected S3 class", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_s3_class(
+
+        result,
+
+        "anonymiser"
+    )
+
+    expect_true(
+        is.list(result)
+    )
+
+})
+
+
+test_that("The result contains the expected components", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        names(result),
+
+        c(
+            "data",
+            "specification",
+            "selection",
+            "types",
+            "generation",
+            "utility",
+            "privacy",
+            "warnings",
+            "metadata",
+            "version"
+        )
+    )
+
+})
+
+
+test_that("Valid result objects pass internal validation", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_true(
+
+        .anon_validate_anonymiser(
+            result
+        )
+    )
+
+    expect_true(
+
+        .anon_validate_planned_result(
+            result
+        )
+    )
+
+})
+
+
+#### 5. Default Arguments ####
+
+test_that("Default arguments are correctly resolved", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_identical(
+        result$specification$n,
+        100L
+    )
+
+    expect_identical(
+        result$specification$method,
+        "auto"
+    )
+
+    expect_identical(
+        result$specification$structure,
+        "auto"
+    )
+
+    expect_identical(
+        result$specification$missing,
+        "preserve"
+    )
+
+    expect_identical(
+        result$specification$privacy,
+        "standard"
+    )
+
+    expect_null(
+        result$specification$seed
+    )
+
+    expect_null(
+        result$specification$epsilon
+    )
+
+    expect_null(
+        result$specification$delta
+    )
+
+    expect_null(
+        result$specification$constraints
+    )
+
+})
+
+
+#### 6. Sample Size ####
+
+test_that("Smaller sample sizes are retained", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        n = 25,
+
+        warn = FALSE
+    )
+
+    expect_identical(
+        result$specification$n,
+        25L
+    )
+
+    expect_identical(
+        result$metadata$n_requested,
+        25L
+    )
+
+    expect_identical(
+        result$generation$n_requested,
+        25L
+    )
+
+})
+
+
+test_that("Larger sample sizes are retained", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        n = 1000,
+
+        warn = FALSE
+    )
+
+    expect_identical(
+        result$specification$n,
+        1000L
+    )
+
+    expect_identical(
+        result$metadata$n_requested,
+        1000L
+    )
+
+})
+
+
+test_that("Invalid sample sizes are rejected", {
+
+    for (
+        value in list(
+            0,
+            -10,
+            1.5,
+            NA,
+            Inf,
+            "100"
+        )
+    ) {
+
+        expect_error(
+
+            anonymise(
+
+                data = anonymise_test_data(),
+
+                n = value,
+
+                warn = FALSE
+            ),
+
+            "ANON-S310"
+        )
+
+    }
+
+})
+
+
+#### 7. Random Seed ####
+
+test_that("Random seeds are retained in the specification", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        seed = 123,
+
+        warn = FALSE
+    )
+
+    expect_identical(
+        result$specification$seed,
+        123L
+    )
+
+})
+
+
+test_that("Invalid random seeds are rejected", {
+
+    expect_error(
+
+        anonymise(
+
+            data = anonymise_test_data(),
+
+            seed = -1,
+
+            warn = FALSE
+        ),
+
+        "ANON-S311"
+    )
+
+})
+
+
+#### 8. Global Generation Strategy ####
+
+test_that("Recognised generation strategies are retained", {
+
+    for (method in .anon_supported_methods()) {
+
+        result = anonymise(
+
+            data = anonymise_test_data(),
+
+            method = method,
+
+            warn = FALSE
+        )
+
+        expect_identical(
+
+            result$specification$method,
+
+            method
+        )
+
+        expect_identical(
+
+            result$generation$method,
+
+            method
+        )
+
+        expect_false(
+            result$generation$performed
+        )
+
+    }
+
+})
+
+
+test_that("Unknown generation strategies are rejected", {
+
+    expect_error(
+
+        anonymise(
+
+            data = anonymise_test_data(),
+
+            method = "invalid",
+
+            warn = FALSE
+        ),
+
+        "ANON-S312"
+    )
+
+})
+
+
+#### 9. Dataset Structure ####
+
+test_that("Cross-sectional structure can be specified", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        structure = "cross_sectional",
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$specification$structure,
+
+        "cross_sectional"
+    )
+
+})
+
+
+test_that("Invalid dataset structures are rejected", {
+
+    expect_error(
+
+        anonymise(
+
+            data = anonymise_test_data(),
+
+            structure = "invalid",
+
+            warn = FALSE
+        ),
+
+        "ANON-S312"
+    )
+
+})
+
+
+test_that("Unimplemented dataset structures produce errors", {
+
+    for (
+        value in c(
+            "panel",
+            "grouped",
+            "hierarchical"
+        )
+    ) {
+
+        expect_error(
+
+            anonymise(
+
+                data = anonymise_test_data(),
+
+                structure = value,
+
+                warn = FALSE
+            ),
+
+            "ANON-G013"
+        )
+
+    }
+
+})
+
+
+#### 10. Missing-Value Strategies ####
+
+test_that("The default missingness strategy is retained", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        missing = "preserve",
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$specification$missing,
+
+        "preserve"
+    )
+
+})
+
+
+test_that("Unknown missingness strategies are rejected", {
+
+    expect_error(
+
+        anonymise(
+
+            data = anonymise_test_data(),
+
+            missing = "invalid",
+
+            warn = FALSE
+        ),
+
+        "ANON-S312"
+    )
+
+})
+
+
+test_that("Unimplemented missingness strategies produce errors", {
+
+    for (
+        value in c(
+            "model",
+            "complete"
+        )
+    ) {
+
+        expect_error(
+
+            anonymise(
+
+                data = anonymise_test_data(),
+
+                missing = value,
+
+                warn = FALSE
+            ),
+
+            "ANON-G013"
+        )
+
+    }
+
+})
+
+
+#### 11. Constraint Specifications ####
+
+test_that("NULL constraints are accepted", {
+
+    expect_null(
+
+        .anon_validate_constraints(NULL)
+    )
+
+})
+
+
+test_that("List constraints are structurally accepted", {
+
+    constraints = list(
+
+        list(
+            variable = "age",
+            minimum = 18
+        )
+    )
+
+    expect_identical(
+
+        .anon_validate_constraints(
+            constraints
+        ),
+
+        constraints
+    )
+
+})
+
+
+test_that("Invalid constraint specifications are rejected", {
+
+    for (
+        value in list(
+            1,
+            TRUE,
+            "age > 18",
+            data.frame(x = 1)
+        )
+    ) {
+
+        expect_error(
+
+            .anon_validate_constraints(
+                value
+            ),
+
+            "ANON-C501"
+        )
+
+    }
+
+})
+
+
+test_that("Unimplemented constraints produce errors", {
+
+    expect_error(
+
+        anonymise(
+
+            data = anonymise_test_data(),
+
+            constraints = list(
+
+                list(
+                    variable = "age",
+                    minimum = 18
+                )
+            ),
+
+            warn = FALSE
+        ),
+
+        "ANON-G013"
+    )
+
+})
+
+
+test_that("Empty constraint lists are accepted", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        constraints = list(),
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$specification$constraints,
+
+        list()
+    )
+
+})
+
+
+#### 12. Differential Privacy Arguments ####
+
+test_that("Standard privacy does not require privacy parameters", {
+
+    result = .anon_validate_dp_arguments(
+
+        privacy = "standard"
+    )
+
+    expect_null(
+        result$epsilon
+    )
+
+    expect_null(
+        result$delta
+    )
+
+})
+
+
+test_that("Standard privacy rejects differential privacy parameters", {
+
+    expect_error(
+
+        anonymise(
+
+            data = anonymise_test_data(),
+
+            epsilon = 1,
+
+            warn = FALSE
+        ),
+
+        "ANON-D701"
+    )
+
+    expect_error(
+
+        anonymise(
+
+            data = anonymise_test_data(),
+
+            delta = 0.00001,
+
+            warn = FALSE
+        ),
+
+        "ANON-D701"
+    )
+
+})
+
+
+test_that("Differential privacy requires epsilon", {
+
+    expect_error(
+
+        .anon_validate_dp_arguments(
+
+            privacy = "differential"
+        ),
+
+        "ANON-D702"
+    )
+
+})
+
+
+test_that("Valid differential privacy parameters are accepted structurally", {
+
+    result = .anon_validate_dp_arguments(
+
+        privacy = "differential",
+
+        epsilon = 1,
+
+        delta = 0.00001
+    )
+
+    expect_equal(
+        result$epsilon,
+        1
+    )
+
+    expect_equal(
+        result$delta,
+        0.00001
+    )
+
+})
+
+
+test_that("NULL delta defaults to zero", {
+
+    result = .anon_validate_dp_arguments(
+
+        privacy = "differential",
+
+        epsilon = 1
+    )
+
+    expect_equal(
+        result$delta,
+        0
+    )
+
+})
+
+
+test_that("Zero epsilon is rejected", {
+
+    expect_error(
+
+        .anon_validate_dp_arguments(
+
+            privacy = "differential",
+
+            epsilon = 0
+        ),
+
+        "ANON-D702"
+    )
+
+})
+
+
+test_that("Invalid epsilon values are rejected", {
+
+    for (
+        value in list(
+            -1,
+            Inf,
+            NA,
+            "1",
+            TRUE
+        )
+    ) {
+
+        expect_error(
+
+            .anon_validate_dp_arguments(
+
+                privacy = "differential",
+
+                epsilon = value
+            ),
+
+            "ANON-S314"
+        )
+
+    }
+
+})
+
+
+test_that("Invalid delta values are rejected", {
+
+    for (
+        value in list(
+            -0.1,
+            1,
+            1.1,
+            Inf,
+            NA,
+            "0.1"
+        )
+    ) {
+
+        expect_error(
+
+            .anon_validate_dp_arguments(
+
+                privacy = "differential",
+
+                epsilon = 1,
+
+                delta = value
+            ),
+
+            "ANON-S315"
+        )
+
+    }
+
+})
+
+
+test_that("Unimplemented differential privacy cannot be requested", {
+
+    expect_error(
+
+        anonymise(
+
+            data = anonymise_test_data(),
+
+            privacy = "differential",
+
+            epsilon = 1,
+
+            delta = 0.00001,
+
+            warn = FALSE
+        ),
+
+        "ANON-G013"
+    )
+
+})
+
+
+test_that("Unknown privacy frameworks are rejected", {
+
+    expect_error(
+
+        anonymise(
+
+            data = anonymise_test_data(),
+
+            privacy = "invalid",
+
+            warn = FALSE
+        ),
+
+        "ANON-S312"
+    )
+
+})
+
+
+#### 13. Variable Selection Integration ####
+
+test_that("All variables are selected by default", {
+
+    data = anonymise_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$selection$anonymise,
+
+        names(data)
+    )
+
+    expect_length(
+        result$selection$preserve,
+        0
+    )
+
+    expect_true(
+
+        result$metadata$fully_synthetic_requested
+    )
+
+})
+
+
+test_that("Explicit preservation is correctly integrated", {
+
+    data = anonymise_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = c(
+            "country",
+            "year"
+        ),
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$selection$preserve,
+
+        c(
+            "country",
+            "year"
+        )
+    )
+
+    expect_identical(
+
+        result$selection$anonymise,
+
+        setdiff(
+            names(data),
+            c("country", "year")
+        )
+    )
+
+    expect_false(
+
+        result$metadata$fully_synthetic_requested
+    )
+
+    expect_true(
+
+        result$metadata$original_values_requested
+    )
+
+})
+
+
+test_that("Implicit preservation is correctly integrated", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        variables = "income",
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$selection$anonymise,
+
+        "income"
+    )
+
+    expect_length(
+
+        result$selection$implicit_preserve,
+
+        9
+    )
+
+    expect_true(
+
+        "ANON-P103" %in%
+            result$privacy$table$code
+    )
+
+})
+
+
+test_that("Variable exclusion is correctly integrated", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        exclude = "id",
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$selection$exclude,
+
+        "id"
+    )
+
+    expect_equal(
+
+        result$metadata$p_requested,
+
+        9
+    )
+
+    expect_false(
+
+        "id" %in%
+            result$metadata$output_variables
+    )
+
+})
+
+
+test_that("Transformations are retained as specifications", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        transform = list(
+
+            id = "synthetic_id"
+        ),
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$selection$transform,
+
+        "id"
+    )
+
+    expect_identical(
+
+        result$specification$transformations$id$method,
+
+        "synthetic_id"
+    )
+
+    expect_true(
+
+        "ANON-P112" %in%
+            result$privacy$table$code
+    )
+
+    expect_false(
+
+        result$metadata$fully_synthetic_requested
+    )
+
+})
+
+
+test_that("Conflicting selections remain prohibited", {
+
+    expect_error(
+
+        anonymise(
+
+            data = anonymise_test_data(),
+
+            variables = "income",
+
+            preserve = "income",
+
+            warn = FALSE
+        ),
+
+        "ANON-S324"
+    )
+
+})
+
+
+#### 14. Statistical Type Integration ####
+
+test_that("Automatic statistical types are retained", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$types$details$id$type,
+
+        "identifier"
+    )
+
+    expect_identical(
+
+        result$types$details$income$type,
+
+        "continuous"
+    )
+
+    expect_identical(
+
+        result$types$details$children$type,
+
+        "count"
+    )
+
+})
+
+
+test_that("Manual statistical types are applied", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        types = list(
+
+            age = "continuous",
+
+            children = "ordinal"
+        ),
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$types$details$age$type,
+
+        "continuous"
+    )
+
+    expect_identical(
+
+        result$types$details$children$type,
+
+        "ordinal"
+    )
+
+    expect_equal(
+
+        result$types$summary$manual,
+
+        2
+    )
+
+    expect_identical(
+
+        result$specification$types$age,
+
+        "continuous"
+    )
+
+})
+
+
+test_that("Invalid statistical overrides remain prohibited", {
+
+    expect_error(
+
+        anonymise(
+
+            data = anonymise_test_data(),
+
+            types = list(
+
+                income = "invalid"
+            ),
+
+            warn = FALSE
+        ),
+
+        "ANON-T801"
+    )
+
+})
+
+
+#### 15. Variable-Specific Generation Methods ####
+
+test_that("Variable-specific generation methods are retained", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        methods = list(
+
+            income = "lognormal",
+
+            height = "normal"
+        ),
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$specification$methods$income$method,
+
+        "lognormal"
+    )
+
+    expect_identical(
+
+        result$specification$methods$height$method,
+
+        "normal"
+    )
+
+})
+
+
+test_that("Generation method arguments are retained", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        methods = list(
+
+            gender = list(
+
+                method = "dirichlet",
+
+                alpha = 1
+            )
+        ),
+
+        warn = FALSE
+    )
+
+    expect_equal(
+
+        result$specification$methods$gender$arguments$alpha,
+
+        1
+    )
+
+})
+
+
+#### 16. Generation Status ####
+
+test_that("Synthetic generation is explicitly marked as unavailable", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "not_implemented"
+    )
+
+    expect_false(
+
+        result$generation$performed
+    )
+
+    expect_identical(
+
+        result$generation$n_generated,
+
+        0L
+    )
+
+    expect_null(
+
+        result$generation$models
+    )
+
+    expect_null(
+
+        result$generation$diagnostics
+    )
+
+})
+
+
+test_that("Original records are not returned as synthetic records", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        preserve = "country",
+
+        warn = FALSE
+    )
+
+    expect_null(
+
+        result$data
+    )
+
+    expect_false(
+
+        result$metadata$generation_performed
+    )
+
+    expect_identical(
+
+        result$metadata$n_generated,
+
+        0L
+    )
+
+    expect_identical(
+
+        result$metadata$p_generated,
+
+        0L
+    )
+
+})
+
+
+#### 17. Utility Assessment Status ####
+
+test_that("Utility assessment remains incomplete", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$utility$status,
+
+        "not_assessed"
+    )
+
+    expect_false(
+
+        result$utility$assessment_complete
+    )
+
+    expect_null(
+
+        result$utility$univariate
+    )
+
+    expect_null(
+
+        result$utility$multivariate
+    )
+
+    expect_null(
+
+        result$utility$overall
+    )
+
+})
+
+
+#### 18. Privacy Assessment Integration ####
+
+test_that("Preliminary privacy assessment is correctly integrated", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_s3_class(
+
+        result$privacy,
+
+        "anonymiser_privacy_assessment"
+    )
+
+    expect_false(
+
+        result$privacy$assessment_complete
+    )
+
+    expect_identical(
+
+        result$privacy$assessment,
+
+        "preliminary"
+    )
+
+})
+
+
+test_that("Preserved direct identifier candidates block export", {
+
+    data = anonymise_test_data()
+
+    data$email = paste0(
+
+        "person",
+
+        seq_len(nrow(data)),
+
+        "@example.invalid"
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = "email",
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$privacy$export_status,
+
+        "BLOCKED"
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+    )
+
+    expect_true(
+
+        "ANON-P101" %in%
+            result$privacy$table$code
+    )
+
+})
+
+
+test_that("Absence of warnings does not permit export", {
+
+    data = data.frame(
+
+        height = c(
+            150.2,
+            162.8,
+            171.3,
+            182.4
+        )
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        warn = FALSE
+    )
+
+    expect_length(
+
+        result$warnings,
+
+        0
+    )
+
+    expect_identical(
+
+        result$privacy$export_status,
+
+        "NOT_ASSESSED"
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+    )
+
+})
+
+
+#### 19. Warning Integration ####
+
+test_that("Warning suppression preserves diagnostics", {
+
+    expect_silent(
+        {
+            result = anonymise(
+
+                data = anonymise_test_data(),
+
+                preserve = "id",
+
+                warn = FALSE
+            )
+        }
+    )
+
+    expect_true(
+
+        length(result$warnings) > 0L
+    )
+
+    expect_true(
+
+        "ANON-P105" %in%
+            result$privacy$table$code
+    )
+
+})
+
+
+test_that("Public warnings are emitted without duplication", {
+
+    data = data.frame(
+
+        income = c(
+            1.2,
+            2.5,
+            3.7
+        ),
+
+        country = factor(
+            c("A", "B", "C")
+        )
+    )
+
+    captured = character(0)
+
+    result = withCallingHandlers(
+
+        anonymise(
+
+            data = data,
+
+            variables = "income",
+
+            warn = TRUE
+        ),
+
+        anonymiser_warning = function(w) {
+
+            captured <<- c(
+                captured,
+                w$code
+            )
+
+            invokeRestart(
+                "muffleWarning"
+            )
+        }
+    )
+
+    expected = c(
+        "ANON-P103",
+        "ANON-P111"
+    )
+
+    expect_identical(
+        captured,
+        expected
+    )
+
+    expect_length(
+        result$warnings,
+        2
+    )
+
+    expect_equal(
+        anyDuplicated(captured),
+        0
+    )
+
+    stored_codes = vapply(
+        result$warnings,
+        function(x) x$code,
+        character(1)
+    )
+
+    expect_identical(
+        captured,
+        stored_codes
+    )
+
+    expect_identical(
+        result$warnings,
+        result$privacy$warnings
+    )
+
+})
+
+
+test_that("Result warnings match privacy assessment warnings", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        preserve = "id",
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$warnings,
+
+        result$privacy$warnings
+    )
+
+})
+
+
+test_that("Invalid warning controls are rejected", {
+
+    expect_error(
+
+        anonymise(
+
+            data = anonymise_test_data(),
+
+            warn = "FALSE"
+        ),
+
+        "ANON-S313"
+    )
+
+})
+
+
+#### 20. Processing Metadata ####
+
+test_that("Processing metadata correctly describe the original dimensions", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        n = 25,
+
+        warn = FALSE
+    )
+
+    expect_equal(
+
+        result$metadata$n_original,
+
+        100
+    )
+
+    expect_equal(
+
+        result$metadata$p_original,
+
+        10
+    )
+
+    expect_equal(
+
+        result$metadata$n_requested,
+
+        25
+    )
+
+    expect_equal(
+
+        result$metadata$p_requested,
+
+        10
+    )
+
+})
+
+
+test_that("Processing status is explicitly planned", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$metadata$status,
+
+        "planned"
+    )
+
+    expect_false(
+
+        result$metadata$generation_performed
+    )
+
+    expect_false(
+
+        result$metadata$privacy_assessment_complete
+    )
+
+    expect_false(
+
+        result$metadata$utility_assessment_complete
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+    )
+
+})
+
+
+test_that("Package version metadata are retained", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$version,
+
+        as.character(
+            utils::packageVersion(
+                "AnonymiseR"
+            )
+        )
+    )
+
+})
+
+
+#### 21. Result Object Validation ####
+
+test_that("Malformed result objects are rejected", {
+
+    expect_error(
+
+        .anon_validate_anonymiser(
+            list()
+        ),
+
+        "ANON-G014"
+    )
+
+})
+
+
+test_that("Missing result components are rejected", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    result$privacy = NULL
+
+    expect_error(
+
+        .anon_validate_anonymiser(
+            result
+        ),
+
+        "ANON-G014"
+    )
+
+})
+
+
+test_that("Invalid result components are rejected", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    result$selection = "invalid"
+
+    expect_error(
+
+        .anon_validate_anonymiser(
+            result
+        ),
+
+        "ANON-G014"
+    )
+
+})
+
+
+test_that("Invalid version metadata are rejected", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    result$version = NA_character_
+
+    expect_error(
+
+        .anon_validate_anonymiser(
+            result
+        ),
+
+        "ANON-G014"
+    )
+
+})
+
+
+#### 22. Planned Result Integrity ####
+
+test_that("Planned results cannot contain data records", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    result$data = data.frame(
+        x = 1:10
+    )
+
+    expect_error(
+
+        .anon_validate_planned_result(
+            result
+        ),
+
+        "ANON-G015"
+    )
+
+})
+
+
+test_that("Planned results cannot indicate completed generation", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    result$generation$performed = TRUE
+
+    expect_error(
+
+        .anon_validate_planned_result(
+            result
+        ),
+
+        "ANON-G015"
+    )
+
+})
+
+
+test_that("Planned results cannot be export eligible", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    result$metadata$export_eligible = TRUE
+
+    expect_error(
+
+        .anon_validate_planned_result(
+            result
+        ),
+
+        "ANON-G015"
+    )
+
+})
+
+
+test_that("Planned results cannot contain completed privacy assessments", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    result$privacy$assessment_complete = TRUE
+
+    expect_error(
+
+        .anon_validate_planned_result(
+            result
+        ),
+
+        "ANON-G015"
+    )
+
+})
+
+
+test_that("Planned results cannot contain completed utility assessments", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    result$utility$assessment_complete = TRUE
+
+    expect_error(
+
+        .anon_validate_planned_result(
+            result
+        ),
+
+        "ANON-G015"
+    )
+
+})
+
+
+#### 23. Input Integrity ####
+
+test_that("The public function does not modify the original data", {
+
+    data = anonymise_test_data()
+
+    original = data
+
+    anonymise(
+
+        data = data,
+
+        preserve = "country",
+
+        exclude = "id",
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+    )
+
+})
+
+
+test_that("Planning does not alter the random seed", {
+
+    set.seed(123)
+
+    original_seed = .Random.seed
+
+    anonymise(
+
+        data = anonymise_test_data(),
+
+        seed = 456,
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_seed
+    )
+
+})
+
+
+test_that("Planning does not create an original-data component", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        warn = FALSE
+    )
+
+    expect_false(
+
+        "original_data" %in%
+            names(result)
+    )
+
+    expect_false(
+
+        "original_data" %in%
+            names(result$metadata)
+    )
+
+    expect_null(
+
+        result$data
+    )
+
+})
+
+
+test_that("Datasets with missing values remain valid", {
+
+    data = anonymise_test_data()
+
+    data$income[1:10] = NA_real_
+
+    result = anonymise(
+
+        data = data,
+
+        warn = FALSE
+    )
+
+    expect_equal(
+
+        result$types$details$income$
+            characteristics$n_missing,
+
+        10
+    )
+
+    expect_equal(
+
+        result$metadata$n_original,
+
+        100
+    )
+
+})
+
+
+test_that("Non-standard variable names remain supported", {
+
+    data = data.frame(
+
+        "Annual Income" = c(
+            1.2,
+            2.5,
+            3.7
+        ),
+
+        check.names = FALSE
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        warn = FALSE
+    )
+
+    expect_identical(
+
+        result$metadata$output_variables,
+
+        "Annual Income"
+    )
+
+    expect_identical(
+
+        result$types$types$variable,
+
+        "Annual Income"
+    )
+
+})
+
+
+#### 24. Complete Pipeline Integration ####
+
+test_that("The complete public pipeline integrates all existing stages", {
+
+    data = anonymise_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 250,
+
+        preserve = c(
+            "country",
+            "year"
+        ),
+
+        transform = list(
+
+            id = "synthetic_id"
+        ),
+
+        types = list(
+
+            age = "continuous"
+        ),
+
+        methods = list(
+
+            income = "lognormal",
+
+            height = "normal",
+
+            children = "poisson"
+        ),
+
+        method = "conditional",
+
+        structure = "cross_sectional",
+
+        missing = "preserve",
+
+        privacy = "standard",
+
+        seed = 123,
+
+        warn = FALSE
+    )
+
+    expect_s3_class(
+
+        result,
+
+        "anonymiser"
+    )
+
+    expect_equal(
+
+        result$metadata$n_requested,
+
+        250
+    )
+
+    expect_equal(
+
+        result$metadata$p_requested,
+
+        10
+    )
+
+    expect_identical(
+
+        result$selection$preserve,
+
+        c("country", "year")
+    )
+
+    expect_identical(
+
+        result$selection$transform,
+
+        "id"
+    )
+
+    expect_identical(
+
+        result$types$details$age$type,
+
+        "continuous"
+    )
+
+    expect_identical(
+
+        result$specification$method,
+
+        "conditional"
+    )
+
+    expect_identical(
+
+        result$specification$methods$income$method,
+
+        "lognormal"
+    )
+
+    expect_identical(
+
+        result$specification$seed,
+
+        123L
+    )
+
+    expect_true(
+
+        "ANON-P112" %in%
+            result$privacy$table$code
+    )
+
+    expect_false(
+
+        result$generation$performed
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+    )
+
+    expect_null(
+
+        result$data
+    )
+
+    expect_true(
+
+        .anon_validate_planned_result(
+            result
+        )
+    )
+
+})

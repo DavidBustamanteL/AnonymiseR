@@ -1,2 +1,703 @@
-###### 1. Public Function ####
+#### 1. Anonymisation Specification ####
 
+.anon_create_specification = function(
+    arguments,
+    selection,
+    types
+) {
+
+    list(
+
+        n = arguments$n,
+
+        method = arguments$method,
+
+        structure = arguments$structure,
+
+        missing = arguments$missing,
+
+        privacy = arguments$privacy,
+
+        epsilon = arguments$epsilon,
+
+        delta = arguments$delta,
+
+        seed = arguments$seed,
+
+        warn = arguments$warn,
+
+        variables = selection$anonymise,
+
+        preserve = selection$preserve,
+
+        exclude = selection$exclude,
+
+        transform = selection$transform,
+
+        types = types$overrides,
+
+        methods = selection$methods,
+
+        transformations = selection$transforms,
+
+        constraints = arguments$constraints
+    )
+}
+
+
+#### 2. Generation Information ####
+
+.anon_create_generation = function(
+    arguments
+) {
+
+    list(
+
+        status = "not_implemented",
+
+        performed = FALSE,
+
+        method = arguments$method,
+
+        structure = arguments$structure,
+
+        n_requested = arguments$n,
+
+        n_generated = 0L,
+
+        models = NULL,
+
+        diagnostics = NULL
+    )
+}
+
+
+#### 3. Utility Assessment Information ####
+
+.anon_create_utility = function() {
+
+    list(
+
+        status = "not_assessed",
+
+        assessment_complete = FALSE,
+
+        univariate = NULL,
+
+        multivariate = NULL,
+
+        dependence = NULL,
+
+        missingness = NULL,
+
+        overall = NULL
+    )
+}
+
+
+#### 4. Anonymisation Metadata ####
+
+.anon_create_metadata = function(
+    arguments,
+    selection
+) {
+
+    list(
+
+        n_original = arguments$n_original,
+
+        p_original = arguments$p_original,
+
+        n_requested = arguments$n,
+
+        n_generated = 0L,
+
+        p_requested = length(
+            selection$output
+        ),
+
+        p_generated = 0L,
+
+        variables = arguments$variables,
+
+        output_variables = selection$output,
+
+        anonymised_variables = selection$anonymise,
+
+        preserved_variables = selection$preserve,
+
+        excluded_variables = selection$exclude,
+
+        transformed_variables = selection$transform,
+
+        fully_synthetic_requested = (
+            length(selection$preserve) == 0L &&
+            length(selection$transform) == 0L &&
+            length(selection$anonymise) > 0L
+        ),
+
+        original_values_requested = (
+            length(selection$preserve) > 0L
+        ),
+
+        generation_performed = FALSE,
+
+        privacy_assessment_complete = FALSE,
+
+        utility_assessment_complete = FALSE,
+
+        export_eligible = FALSE,
+
+        status = "planned"
+    )
+}
+
+
+#### 5. S3 Result Construction ####
+
+###### 5.1. Construct Anonymiser Object ####
+
+.anon_new_anonymiser = function(
+    data,
+    specification,
+    selection,
+    types,
+    generation,
+    utility,
+    privacy,
+    warnings,
+    metadata
+) {
+
+    result = structure(
+
+        list(
+
+            data = data,
+
+            specification = specification,
+
+            selection = selection,
+
+            types = types,
+
+            generation = generation,
+
+            utility = utility,
+
+            privacy = privacy,
+
+            warnings = warnings,
+
+            metadata = metadata,
+
+            version = as.character(
+                utils::packageVersion(
+                    "AnonymiseR"
+                )
+            )
+        ),
+
+        class = "anonymiser"
+    )
+
+    .anon_validate_anonymiser(result)
+
+    result
+}
+
+
+###### 5.2. Validate Anonymiser Object ####
+
+.anon_validate_anonymiser = function(
+    object
+) {
+
+    required = c(
+
+        "data",
+
+        "specification",
+
+        "selection",
+
+        "types",
+
+        "generation",
+
+        "utility",
+
+        "privacy",
+
+        "warnings",
+
+        "metadata",
+
+        "version"
+    )
+
+    if (
+        !inherits(object, "anonymiser") ||
+        !is.list(object) ||
+        is.null(names(object)) ||
+        anyDuplicated(names(object)) > 0L ||
+        !all(required %in% names(object))
+    ) {
+
+        .anon_error(
+            message = "Invalid AnonymiseR result object.",
+            code = "ANON-G014"
+        )
+
+    }
+
+    components = c(
+        "specification",
+        "selection",
+        "types",
+        "generation",
+        "utility",
+        "metadata"
+    )
+
+    if (
+        !all(
+            vapply(
+                object[components],
+                is.list,
+                logical(1)
+            )
+        )
+    ) {
+
+        .anon_error(
+            message = paste0(
+                "AnonymiseR result contains ",
+                "invalid components."
+            ),
+            code = "ANON-G014"
+        )
+
+    }
+
+    if (
+        !inherits(
+            object$privacy,
+            "anonymiser_privacy_assessment"
+        )
+    ) {
+
+        .anon_error(
+            message = "Invalid privacy assessment component.",
+            code = "ANON-G014"
+        )
+
+    }
+
+    .anon_validate_warning_collection(
+        object$warnings
+    )
+
+    if (
+        !is.character(object$version) ||
+        length(object$version) != 1L ||
+        is.na(object$version) ||
+        !nzchar(object$version)
+    ) {
+
+        .anon_error(
+            message = "Invalid AnonymiseR version metadata.",
+            code = "ANON-G014"
+        )
+
+    }
+
+    invisible(TRUE)
+}
+
+
+#### 6. Result Integrity Validation ####
+
+###### 6.1. Planned Result Validation ####
+
+.anon_validate_planned_result = function(
+    object
+) {
+
+    .anon_validate_anonymiser(
+        object
+    )
+
+    if (!is.null(object$data)) {
+
+        .anon_error(
+            message = paste0(
+                "A planned anonymisation result ",
+                "must not contain data records."
+            ),
+            code = "ANON-G015"
+        )
+
+    }
+
+    if (
+        !identical(
+            object$generation$performed,
+            FALSE
+        ) ||
+        !identical(
+            object$metadata$generation_performed,
+            FALSE
+        )
+    ) {
+
+        .anon_error(
+            message = paste0(
+                "Planned anonymisation results cannot ",
+                "indicate completed generation."
+            ),
+            code = "ANON-G015"
+        )
+
+    }
+
+    if (
+        !identical(
+            object$metadata$export_eligible,
+            FALSE
+        )
+    ) {
+
+        .anon_error(
+            message = paste0(
+                "Planned anonymisation results ",
+                "cannot be eligible for export."
+            ),
+            code = "ANON-G015"
+        )
+
+    }
+
+    if (
+        !identical(
+            object$privacy$assessment_complete,
+            FALSE
+        )
+    ) {
+
+        .anon_error(
+            message = paste0(
+                "Planned anonymisation results cannot ",
+                "contain completed privacy assessments."
+            ),
+            code = "ANON-G015"
+        )
+
+    }
+
+    if (
+        !identical(
+            object$utility$assessment_complete,
+            FALSE
+        )
+    ) {
+
+        .anon_error(
+            message = paste0(
+                "Planned anonymisation results cannot ",
+                "contain completed utility assessments."
+            ),
+            code = "ANON-G015"
+        )
+
+    }
+
+    invisible(TRUE)
+}
+
+
+#### 7. Public Anonymisation Function ####
+
+#' Anonymise a Dataset
+#'
+#' Prepare a dataset for privacy-preserving synthetic data
+#' generation through input validation, selective variable
+#' handling, statistical type detection and preliminary
+#' privacy diagnostics.
+#'
+#' @param data A data frame containing the original data.
+#'
+#' @param n Positive integer specifying the requested number
+#'   of synthetic observations. If NULL, the original sample
+#'   size is used.
+#'
+#' @param variables Character vector containing variables
+#'   selected for anonymisation.
+#'
+#' @param preserve Character vector containing variables
+#'   whose original values are intended to be preserved.
+#'
+#' @param exclude Character vector containing variables
+#'   to exclude from the output.
+#'
+#' @param transform Named list containing variable-specific
+#'   transformation specifications.
+#'
+#' @param types Named list containing manual statistical
+#'   type overrides.
+#'
+#' @param methods Named list containing variable-specific
+#'   statistical generation specifications.
+#'
+#' @param method Character string specifying the requested
+#'   global synthetic generation strategy.
+#'
+#' @param structure Character string specifying the dataset
+#'   structure.
+#'
+#' @param missing Character string specifying the requested
+#'   missing-value handling strategy.
+#'
+#' @param constraints Optional list containing data
+#'   constraints.
+#'
+#' @param privacy Character string specifying the requested
+#'   privacy framework.
+#'
+#' @param epsilon Positive numerical privacy-budget parameter
+#'   for differential privacy. Differential privacy is not
+#'   yet implemented.
+#'
+#' @param delta Numerical differential privacy parameter
+#'   satisfying zero less than or equal to delta and delta
+#'   strictly less than one.
+#'
+#' @param seed Optional non-negative integer random seed.
+#'
+#' @param warn Logical indicating whether preliminary
+#'   privacy diagnostics should be emitted.
+#'
+#' @details
+#' The current development version validates an anonymisation
+#' specification and constructs a preliminary privacy
+#' assessment.
+#'
+#' Synthetic data generation has not yet been implemented.
+#' Consequently, the data component of the returned object
+#' is NULL.
+#'
+#' If variables is NULL, all variables are selected for
+#' anonymisation unless explicitly preserved, excluded or
+#' transformed.
+#'
+#' If variables is supplied, unspecified variables are
+#' implicitly preserved unless another explicit action
+#' is assigned.
+#'
+#' Recognised generation strategies and transformation names
+#' are specifications only and do not imply that the
+#' corresponding statistical engines are available.
+#'
+#' Preliminary privacy warnings do not constitute a formal
+#' anonymity guarantee or approval for external disclosure.
+#' Returned diagnostic objects should remain local.
+#'
+#' @return An object of class anonymiser containing the
+#'   validated specification, variable selection,
+#'   statistical type classifications, generation status,
+#'   utility assessment status, preliminary privacy
+#'   assessment, structured warnings and processing metadata.
+#'
+#' @examples
+#' data <- data.frame(
+#'     age = c(25, 30, 45),
+#'     income = c(20000, 30000, 45000),
+#'     country = c("Germany", "France", "Spain")
+#' )
+#'
+#' result <- anonymise(
+#'     data = data,
+#'     n = 100,
+#'     preserve = "country",
+#'     types = list(income = "continuous"),
+#'     seed = 123,
+#'     warn = FALSE
+#' )
+#'
+#' result$selection$selection
+#' result$privacy$summary
+#' result$generation$status
+#'
+#' @export
+
+anonymise = function(
+    data,
+    n = NULL,
+    variables = NULL,
+    preserve = NULL,
+    exclude = NULL,
+    transform = NULL,
+    types = NULL,
+    methods = NULL,
+    method = "auto",
+    structure = "auto",
+    missing = "preserve",
+    constraints = NULL,
+    privacy = "standard",
+    epsilon = NULL,
+    delta = NULL,
+    seed = NULL,
+    warn = TRUE
+) {
+
+    ###### 7.1. Input Validation ####
+
+    arguments = .anon_validate_public_arguments(
+
+        data = data,
+
+        n = n,
+
+        method = method,
+
+        structure = structure,
+
+        missing = missing,
+
+        constraints = constraints,
+
+        privacy = privacy,
+
+        epsilon = epsilon,
+
+        delta = delta,
+
+        seed = seed,
+
+        warn = warn
+    )
+
+
+    ###### 7.2. Variable Selection ####
+
+    selection = .anon_resolve_selection(
+
+        data = data,
+
+        variables = variables,
+
+        preserve = preserve,
+
+        exclude = exclude,
+
+        transform = transform,
+
+        methods = methods,
+
+        warn = FALSE
+    )
+
+
+    ###### 7.3. Statistical Type Detection ####
+
+    type_classification = .anon_detect_types(
+
+        data = data,
+
+        types = types
+    )
+
+
+    ###### 7.4. Preliminary Privacy Assessment ####
+
+    privacy_assessment =
+        .anon_assess_preliminary_privacy(
+
+            selection = selection,
+
+            types = type_classification,
+
+            warn = FALSE
+        )
+
+
+    ###### 7.5. Construct Anonymisation Specification ####
+
+    specification = .anon_create_specification(
+
+        arguments = arguments,
+
+        selection = selection,
+
+        types = type_classification
+    )
+
+
+    ###### 7.6. Generation Status ####
+
+    generation = .anon_create_generation(
+
+        arguments = arguments
+    )
+
+
+    ###### 7.7. Statistical Utility Status ####
+
+    utility = .anon_create_utility()
+
+
+    ###### 7.8. Processing Metadata ####
+
+    metadata = .anon_create_metadata(
+
+        arguments = arguments,
+
+        selection = selection
+    )
+
+
+    ###### 7.9. Construct Result Object ####
+
+    result = .anon_new_anonymiser(
+
+        data = NULL,
+
+        specification = specification,
+
+        selection = selection,
+
+        types = type_classification,
+
+        generation = generation,
+
+        utility = utility,
+
+        privacy = privacy_assessment,
+
+        warnings = privacy_assessment$warnings,
+
+        metadata = metadata
+    )
+
+
+    ###### 7.10. Validate Result Integrity ####
+
+    .anon_validate_planned_result(
+        result
+    )
+
+
+    ###### 7.11. Emit Consolidated Diagnostics ####
+
+    .anon_emit_warnings(
+
+        warnings = result$warnings,
+
+        emit = arguments$warn
+    )
+
+
+    ###### 7.12. Return Result ####
+
+    result
+}
