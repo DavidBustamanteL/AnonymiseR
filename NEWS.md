@@ -72,3 +72,28 @@
 * Ensured validated metadata does not retain original data records.
 * Added 144 passing test assertions.
 * Cumulative test results: 185 PASS, 0 FAIL, 0 WARN, 0 SKIP.
+
+## Stage 3 — Selective Variable Handling
+
+* Implemented selective variable anonymisation.
+* Implemented explicit variable preservation, exclusion and transformation.
+* Established default variable-handling rules.
+* Added distinction between explicit and implicit variable selections.
+* Implemented variable-selection validation and normalisation.
+* Implemented pairwise selection conflict detection.
+* Added variable-specific statistical method specifications.
+* Added variable-specific transformation specifications.
+* Added support for method-specific and transformation-specific arguments.
+* Implemented unified variable-selection tables.
+* Implemented comprehensive selection summaries.
+* Preserved original variable names and column ordering.
+* Introduced preliminary privacy warnings for implicitly preserved variables.
+* Introduced preliminary privacy warnings when no variables are anonymised.
+* Ensured warning suppression does not remove internal diagnostics.
+* Established structural condition codes ANON-S317 to ANON-S326.
+* Established privacy warning codes ANON-P103 and ANON-P104.
+* Ensured selection resolution does not modify original data.
+* Ensured selection resolution does not alter the random-number generator state.
+* Introduced no additional runtime dependencies.
+* Added 144 passing test assertions.
+* Cumulative test results: 329 PASS, 0 FAIL, 0 WARN, 0 SKIP.

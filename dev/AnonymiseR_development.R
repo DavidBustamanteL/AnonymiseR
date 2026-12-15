@@ -3,8 +3,6 @@
 
 # Interactive execution, experimentation and manual validation
 
-
-# let us begin as usual by setting our wd
 rm(list = ls())
 gc()
 
@@ -335,7 +333,239 @@ tryCatch(
 
 devtools::test(filter = "validation")
 
+
 #### 4. Variable Selection ####
+
+devtools::load_all()
+
+
+###### 4.1. Default Anonymisation ####
+
+selection_all = .anon_resolve_selection(
+    data = example_data
+)
+
+selection_all$selection
+
+selection_all$summary
+
+
+###### 4.2. Selective Anonymisation ####
+
+selection_partial = .anon_resolve_selection(
+    data = example_data,
+
+    variables = c(
+        "age",
+        "income",
+        "height"
+    )
+)
+
+selection_partial$selection
+
+selection_partial$summary
+
+selection_partial$warnings
+
+
+###### 4.3. Explicit Variable Preservation ####
+
+selection_preserve = .anon_resolve_selection(
+    data = example_data,
+
+    preserve = c(
+        "country",
+        "year"
+    )
+)
+
+selection_preserve$selection
+
+selection_preserve$summary
+
+
+###### 4.4. Variable Exclusion ####
+
+selection_exclude = .anon_resolve_selection(
+    data = example_data,
+
+    exclude = "id"
+)
+
+selection_exclude$selection
+
+selection_exclude$output
+
+
+###### 4.5. Variable Transformation ####
+
+selection_transform = .anon_resolve_selection(
+    data = example_data,
+
+    transform = list(
+        id = "synthetic_id",
+
+        age = list(
+            method = "generalise",
+            width = 5
+        )
+    )
+)
+
+selection_transform$selection
+
+selection_transform$transforms
+
+
+###### 4.6. Variable-Specific Statistical Methods ####
+
+selection_methods = .anon_resolve_selection(
+    data = example_data,
+
+    methods = list(
+
+        income = "lognormal",
+
+        height = "normal",
+
+        children = "poisson",
+
+        gender = list(
+            method = "dirichlet",
+            alpha = 1
+        ),
+
+        employed = "beta_bernoulli",
+
+        education = "ordinal"
+    )
+)
+
+selection_methods$selection
+
+selection_methods$methods
+
+
+###### 4.7. Complete Variable Selection ####
+
+selection_complete = .anon_resolve_selection(
+    data = example_data,
+
+    variables = c(
+        "age",
+        "income",
+        "height",
+        "children",
+        "gender",
+        "education",
+        "employed"
+    ),
+
+    preserve = c(
+        "country",
+        "year"
+    ),
+
+    transform = list(
+        id = "synthetic_id"
+    ),
+
+    methods = list(
+        income = "lognormal",
+        height = "normal",
+        children = "poisson",
+        gender = "dirichlet"
+    )
+)
+
+selection_complete$selection
+
+selection_complete$summary
+
+selection_complete$warnings
+
+
+###### 4.8. Conflicting Variable Selections ####
+
+tryCatch(
+
+    .anon_resolve_selection(
+        data = example_data,
+
+        variables = c(
+            "income",
+            "age"
+        ),
+
+        preserve = "income"
+    ),
+
+    anonymiser_error = function(e) {
+
+        print(e$message)
+
+        print(e$code)
+
+        print(e$details)
+
+    }
+
+)
+
+
+###### 4.9. Unknown Variable Selection ####
+
+tryCatch(
+
+    .anon_resolve_selection(
+        data = example_data,
+
+        variables = "unknown_variable"
+    ),
+
+    anonymiser_error = function(e) {
+
+        print(e$message)
+
+        print(e$code)
+
+        print(e$details)
+
+    }
+
+)
+
+
+###### 4.10. No Anonymisation ####
+
+selection_none = .anon_resolve_selection(
+    data = example_data,
+
+    preserve = names(example_data)
+)
+
+selection_none$selection
+
+selection_none$warnings
+
+
+###### 4.11. Suppressed Warning Emission ####
+
+selection_silent = .anon_resolve_selection(
+    data = example_data,
+
+    variables = "income",
+
+    warn = FALSE
+)
+
+selection_silent$warnings
+
+
+###### 4.12. Automated Tests ####
+
+devtools::test(filter = "selection")
 
 #### 5. Variable-Type Detection ####
 
