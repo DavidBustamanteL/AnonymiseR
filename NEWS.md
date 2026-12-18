@@ -499,7 +499,7 @@
 * Cumulative test results: 2052 PASS, 0 FAIL, 0 WARN, 0 SKIP.
 
 
-### Stage 11: Multivariate Dependence Profiling
+## Stage 11: Multivariate Dependence Profiling
 
 - Implemented automatic association measure selection based on
   numerical, binary, nominal and ordinal variable types.
@@ -521,6 +521,44 @@
   anonymisation generation metadata.
 - Extended automated testing for multivariate statistical associations,
   matrix diagnostics, missingness and privacy safeguards.
-  - Added 235 passing test assertions.
+- Added 235 passing test assertions.
 - Successfully completed the full test suite with 2,287 passing
   assertions, zero failures, zero warnings and zero skipped tests.
+
+
+## Stage 12: Distribution Fitting and Model Estimation
+
+- Implemented closed-form and numerical maximum likelihood estimation.
+- Added distribution fitting for normal, log-normal, exponential,
+  gamma, Weibull, logistic and beta distributions.
+- Added Poisson, negative binomial, geometric, binomial and
+  Bernoulli distribution fitting.
+- Implemented discretised normal distribution fitting for
+  integer-valued observations.
+- Added deterministic modelling of constant variables.
+- Implemented distribution-specific support validation.
+- Added log-likelihood, AIC and BIC calculations.
+- Implemented automatic model comparison and selection using
+  AIC or BIC.
+- Added empirical and fitted cumulative distribution diagnostics.
+- Implemented numerical optimisation, convergence checks and
+  parameter validation safeguards.
+- Prevented comparison of incompatible continuous and discrete
+  likelihoods.
+- Added support for explicitly supplied binomial trial counts.
+- Implemented explicit handling of insufficient observations,
+  incompatible distribution support and unsuccessful model fitting.
+- Added privacy-aware exclusion of potential identifiers from
+  distribution fitting.
+- Implemented dataset-level model fitting summaries and local-only
+  fitted model objects.
+- Ensured deterministic model estimation without modifying original
+  observations or consuming random numbers.
+- Integrated model fitting availability into the public
+  anonymisation generation metadata.
+- Extended automated testing for parameter estimation, model
+  selection, distribution support, numerical robustness and
+  privacy safeguards.
+- Added 220 passing test assertions.
+- Successfully completed the full test suite with 2,507 passing
+  assertions.

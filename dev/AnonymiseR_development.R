@@ -3233,6 +3233,251 @@ devtools::test(
 )
 
 
+###### 6.118. Model Fitting Configuration ####
+
+fitting_config = AnonymiseR:::.anon_fitting_config()
+
+fitting_config
+
+
+###### 6.119. Supported Distribution Models ####
+
+AnonymiseR:::.anon_fitting_supported_models()
+
+
+###### 6.120. Normal Distribution Fitting ####
+
+normal_fit = AnonymiseR:::.anon_fit_model(
+    x = example_data$height,
+    model = "normal"
+)
+
+normal_fit
+
+
+###### 6.121. Log-Normal Distribution Fitting ####
+
+lognormal_fit = AnonymiseR:::.anon_fit_model(
+    x = example_data$income,
+    model = "lognormal"
+)
+
+lognormal_fit
+
+
+###### 6.122. Gamma Distribution Fitting ####
+
+gamma_fit = AnonymiseR:::.anon_fit_model(
+    x = example_data$income,
+    model = "gamma"
+)
+
+gamma_fit
+
+
+###### 6.123. Weibull Distribution Fitting ####
+
+weibull_fit = AnonymiseR:::.anon_fit_model(
+    x = example_data$income,
+    model = "weibull"
+)
+
+weibull_fit
+
+
+###### 6.124. Poisson Distribution Fitting ####
+
+poisson_fit = AnonymiseR:::.anon_fit_model(
+    x = example_data$children,
+    model = "poisson"
+)
+
+poisson_fit
+
+
+###### 6.125. Negative Binomial Distribution Fitting ####
+
+negative_binomial_fit = AnonymiseR:::.anon_fit_model(
+    x = example_data$children,
+    model = "negative_binomial"
+)
+
+negative_binomial_fit
+
+
+###### 6.126. Bernoulli Distribution Fitting ####
+
+bernoulli_fit = AnonymiseR:::.anon_fit_variable(
+    x = example_data$employed,
+    variable = "employed",
+    type = "binary"
+)
+
+bernoulli_fit$selected
+
+
+###### 6.127. Discretised Normal Distribution Fitting ####
+
+discrete_fit = AnonymiseR:::.anon_fit_model(
+    x = example_data$age,
+    model = "discretised_normal"
+)
+
+discrete_fit
+
+
+###### 6.128. Complete Dataset Model Fitting ####
+
+fitted_models = AnonymiseR:::.anon_fit_data(
+    data = example_data,
+    config = fitting_config
+)
+
+names(fitted_models)
+
+fitted_models$counts
+
+
+###### 6.129. Model Fitting Summary ####
+
+fitted_models$summary
+
+
+###### 6.130. Income Model Comparison ####
+
+fitted_models$models$income$comparison
+
+
+###### 6.131. Income Selected Model ####
+
+fitted_models$models$income$selected
+
+
+###### 6.132. Height Model Comparison ####
+
+fitted_models$models$height$comparison
+
+
+###### 6.133. Height Selected Model ####
+
+fitted_models$models$height$selected
+
+
+###### 6.134. Children Model Comparison ####
+
+fitted_models$models$children$comparison
+
+
+###### 6.135. Age Model Comparison ####
+
+fitted_models$models$age$comparison
+
+
+###### 6.136. Excluded and Deferred Models ####
+
+subset(
+    fitted_models$summary,
+    !fitted
+)
+
+
+###### 6.137. Model Selection Using BIC ####
+
+fitted_models_bic = AnonymiseR:::.anon_fit_data(
+    data = example_data,
+    config = AnonymiseR:::.anon_fitting_config(
+        criterion = "BIC"
+    )
+)
+
+fitted_models_bic$summary
+
+
+###### 6.138. Comparing AIC and BIC Selection ####
+
+model_selection_comparison = data.frame(
+    variable = fitted_models$summary$variable,
+
+    AIC = fitted_models$summary$selected_model,
+
+    BIC = fitted_models_bic$summary$selected_model
+)
+
+model_selection_comparison
+
+
+###### 6.139. Income Fitted Distribution Visualisation ####
+
+income_model = fitted_models$models$income$selected
+
+income_grid = seq(
+    min(example_data$income, na.rm = TRUE),
+    max(example_data$income, na.rm = TRUE),
+    length.out = 500
+)
+
+if (!is.null(income_model)) {
+
+    fitted_density = data.frame(
+        income = income_grid,
+
+        density = exp(
+            AnonymiseR:::.anon_fitting_log_density(
+                x = income_grid,
+                model = income_model$model,
+                parameters = income_model$parameters
+            )
+        )
+    )
+
+    ggplot(
+        example_data,
+        aes(x = income)
+    ) +
+        geom_histogram(
+            aes(y = after_stat(density)),
+            bins = 40,
+            fill = "steelblue",
+            colour = "white",
+            alpha = 0.65,
+            na.rm = TRUE
+        ) +
+        geom_line(
+            data = fitted_density,
+            aes(
+                x = income,
+                y = density
+            ),
+            colour = "firebrick",
+            linewidth = 1.2
+        ) +
+        labs(
+            title = "Observed and Fitted Income Distribution",
+
+            subtitle = paste(
+                "Selected model:",
+                income_model$model
+            ),
+
+            x = "Income",
+            y = "Density"
+        ) +
+        theme_minimal()
+}
+
+
+###### 6.140. Model Fitting Privacy Metadata ####
+
+fitted_models$privacy
+
+
+###### 6.141. Automated Model Fitting Tests ####
+
+devtools::test(
+    filter = "model-fitting"
+)
+
+
 #### 7. Privacy Warnings ####
 
 devtools::load_all()

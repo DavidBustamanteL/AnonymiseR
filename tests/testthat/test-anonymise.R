@@ -2672,3 +2672,52 @@ test_that("Dependence profiling is available in generation metadata", {
         result$generation$dependence$dependence_preserved
     )
 })
+
+
+#### 29. Distribution Model Fitting Integration ####
+
+test_that("Model fitting is available in generation metadata", {
+
+    result = anonymise(
+        data = anonymise_test_data(),
+        warn = FALSE
+    )
+
+    expect_true(
+        is.list(
+            result$generation$model_fitting
+        )
+    )
+
+    expect_true(
+        result$generation$model_fitting$available
+    )
+
+    expect_false(
+        result$generation$model_fitting$performed
+    )
+
+    expect_identical(
+        result$generation$model_fitting$status,
+        "not_performed"
+    )
+
+    expect_true(
+        result$generation$model_fitting$local_only
+    )
+
+    expect_identical(
+        result$generation$model_fitting$criterion,
+        "AIC"
+    )
+
+    expect_false(
+        result$generation$model_fitting$
+            distributions_fitted
+    )
+
+    expect_false(
+        result$generation$model_fitting$
+            models_selected
+    )
+})

@@ -99,6 +99,16 @@
             dependence_preserved = FALSE
         ),
 
+        model_fitting = list(
+            available = TRUE,
+            performed = FALSE,
+            status = "not_performed",
+            local_only = TRUE,
+            criterion = "AIC",
+            distributions_fitted = FALSE,
+            models_selected = FALSE
+        ),
+
         models = NULL,
 
         diagnostics = NULL
