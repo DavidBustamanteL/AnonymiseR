@@ -5194,6 +5194,535 @@ devtools::test(
 )
 
 
+###### 8.79. Gaussian Copula Configuration ####
+
+copula_config =
+    AnonymiseR:::.anon_copula_config()
+
+copula_config
+
+
+###### 8.80. Example Data with Statistical Dependence ####
+
+set.seed(123)
+
+n_dependent = 1000
+
+latent_income = rnorm(
+    n_dependent
+)
+
+latent_height =
+    0.8 * latent_income +
+    sqrt(1 - 0.8^2) *
+    rnorm(n_dependent)
+
+dependent_data = data.frame(
+
+    id = seq_len(
+        n_dependent
+    ),
+
+    income = 50000 +
+        10000 * latent_income,
+
+    height = 170 +
+        10 * latent_height,
+
+    age = sample(
+        18:80,
+        n_dependent,
+        replace = TRUE
+    ),
+
+    employed = latent_income >
+        -0.25,
+
+    education = ordered(
+
+        cut(
+            latent_income,
+
+            breaks = c(
+                -Inf,
+                -1,
+                -0.25,
+                0.5,
+                1.25,
+                Inf
+            ),
+
+            labels = c(
+                "Primary",
+                "Secondary",
+                "Bachelor",
+                "Master",
+                "PhD"
+            )
+        ),
+
+        levels = c(
+            "Primary",
+            "Secondary",
+            "Bachelor",
+            "Master",
+            "PhD"
+        )
+    )
+)
+
+head(dependent_data)
+
+str(dependent_data)
+
+
+###### 8.81. Original Numerical Dependence ####
+
+cor(
+    dependent_data[
+        ,
+        c(
+            "income",
+            "height",
+            "age"
+        )
+    ]
+)
+
+
+###### 8.82. Rank-Based Pseudo-Observations ####
+
+income_pseudo =
+    AnonymiseR:::.anon_copula_pseudo_observations(
+        dependent_data$income
+    )
+
+summary(income_pseudo)
+
+head(income_pseudo)
+
+
+###### 8.83. Gaussian Rank Transformation ####
+
+income_scores =
+    AnonymiseR:::.anon_copula_normal_scores(
+        dependent_data$income
+    )
+
+summary(income_scores)
+
+
+###### 8.84. Numerical Gaussian Copula Fitting ####
+
+numerical_copula =
+    AnonymiseR:::.anon_fit_copula(
+        data = dependent_data[
+            ,
+            c(
+                "income",
+                "height",
+                "age"
+            )
+        ]
+    )
+
+numerical_copula$status
+
+
+###### 8.85. Estimated Latent Correlation Matrix ####
+
+round(
+    numerical_copula$correlation_raw,
+    4
+)
+
+
+###### 8.86. Regularised Correlation Matrix ####
+
+round(
+    numerical_copula$correlation,
+    4
+)
+
+numerical_copula$regularisation
+
+
+###### 8.87. Pairwise Sample-Size Matrix ####
+
+numerical_copula$sample_sizes
+
+
+###### 8.88. Joint Latent Probability Generation ####
+
+copula_probabilities =
+    AnonymiseR:::.anon_generate_copula(
+        fitted = numerical_copula,
+        n = 500,
+        seed = 123
+    )
+
+head(
+    copula_probabilities$probabilities
+)
+
+summary(
+    copula_probabilities$probabilities
+)
+
+
+###### 8.89. Independent Synthetic Benchmark ####
+
+independent_benchmark =
+    AnonymiseR:::.anon_generate_independent(
+        data = dependent_data,
+        n = 1000,
+        seed = 123
+    )
+
+head(
+    independent_benchmark$data
+)
+
+
+###### 8.90. Multivariate Synthetic Generation ####
+
+multivariate_result =
+    AnonymiseR:::.anon_generate_multivariate(
+        data = dependent_data,
+        n = 1000,
+        seed = 123
+    )
+
+multivariate_result$status
+
+multivariate_result$counts
+
+multivariate_result$summary
+
+
+###### 8.91. Extract Multivariate Synthetic Data ####
+
+multivariate_data =
+    multivariate_result$data
+
+head(multivariate_data)
+
+str(multivariate_data)
+
+dim(multivariate_data)
+
+
+###### 8.92. Original Independent and Multivariate Correlations ####
+
+correlation_comparison = data.frame(
+
+    Dataset = c(
+        "Original",
+        "Independent",
+        "Gaussian Copula"
+    ),
+
+    Correlation = c(
+
+        cor(
+            dependent_data$income,
+            dependent_data$height
+        ),
+
+        cor(
+            independent_benchmark$data$income,
+            independent_benchmark$data$height
+        ),
+
+        cor(
+            multivariate_data$income,
+            multivariate_data$height
+        )
+    )
+)
+
+correlation_comparison
+
+
+###### 8.93. Original and Synthetic Dependence Visualisation ####
+
+dependence_comparison = bind_rows(
+
+    dependent_data %>%
+        select(
+            income,
+            height
+        ) %>%
+        mutate(
+            Dataset = "Original"
+        ),
+
+    independent_benchmark$data %>%
+        select(
+            income,
+            height
+        ) %>%
+        mutate(
+            Dataset = "Independent"
+        ),
+
+    multivariate_data %>%
+        select(
+            income,
+            height
+        ) %>%
+        mutate(
+            Dataset = "Gaussian Copula"
+        )
+)
+
+dependence_comparison$Dataset = factor(
+    dependence_comparison$Dataset,
+
+    levels = c(
+        "Original",
+        "Independent",
+        "Gaussian Copula"
+    )
+)
+
+ggplot(
+    dependence_comparison,
+    aes(
+        x = income,
+        y = height,
+        colour = Dataset
+    )
+) +
+    geom_point(
+        alpha = 0.35,
+        size = 1.5
+    ) +
+    geom_smooth(
+        method = "lm",
+        formula = y ~ x,
+        se = FALSE,
+        colour = "black"
+    ) +
+    facet_wrap(
+        ~ Dataset,
+        nrow = 1
+    ) +
+    scale_colour_manual(
+        values = c(
+            "Original" = "steelblue",
+            "Independent" = "grey50",
+            "Gaussian Copula" = "firebrick"
+        )
+    ) +
+    labs(
+        title = "Preservation of Numerical Dependence",
+        x = "Income",
+        y = "Height"
+    ) +
+    theme_minimal() +
+    theme(
+        legend.position = "none"
+    )
+
+
+###### 8.94. Binary Dependence Comparison ####
+
+binary_dependence = data.frame(
+
+    Dataset = c(
+        "Original",
+        "Independent",
+        "Gaussian Copula"
+    ),
+
+    Correlation = c(
+
+        cor(
+            dependent_data$income,
+            as.numeric(
+                dependent_data$employed
+            )
+        ),
+
+        cor(
+            independent_benchmark$data$income,
+            as.numeric(
+                independent_benchmark$data$employed
+            )
+        ),
+
+        cor(
+            multivariate_data$income,
+            as.numeric(
+                multivariate_data$employed
+            )
+        )
+    )
+)
+
+binary_dependence
+
+
+###### 8.95. Ordinal Dependence Comparison ####
+
+ordinal_dependence = data.frame(
+
+    Dataset = c(
+        "Original",
+        "Independent",
+        "Gaussian Copula"
+    ),
+
+    Correlation = c(
+
+        cor(
+            dependent_data$income,
+            as.numeric(
+                dependent_data$education
+            ),
+            method = "spearman"
+        ),
+
+        cor(
+            independent_benchmark$data$income,
+            as.numeric(
+                independent_benchmark$data$education
+            ),
+            method = "spearman"
+        ),
+
+        cor(
+            multivariate_data$income,
+            as.numeric(
+                multivariate_data$education
+            ),
+            method = "spearman"
+        )
+    )
+)
+
+ordinal_dependence
+
+
+###### 8.96. Ordinal Dependence Visualisation ####
+
+education_comparison = bind_rows(
+
+    dependent_data %>%
+        select(
+            income,
+            education
+        ) %>%
+        mutate(
+            Dataset = "Original"
+        ),
+
+    independent_benchmark$data %>%
+        select(
+            income,
+            education
+        ) %>%
+        mutate(
+            Dataset = "Independent"
+        ),
+
+    multivariate_data %>%
+        select(
+            income,
+            education
+        ) %>%
+        mutate(
+            Dataset = "Gaussian Copula"
+        )
+)
+
+education_comparison$Dataset = factor(
+    education_comparison$Dataset,
+    levels = c(
+        "Original",
+        "Independent",
+        "Gaussian Copula"
+    )
+)
+
+ggplot(
+    education_comparison,
+
+    aes(
+        x = education,
+        y = income,
+        fill = Dataset
+    )
+) +
+    geom_boxplot(
+        alpha = 0.6,
+        outlier.alpha = 0.3
+    ) +
+    facet_wrap(
+        ~ Dataset,
+        nrow = 1
+    ) +
+    scale_fill_manual(
+        values = c(
+            "Original" = "steelblue",
+            "Independent" = "grey50",
+            "Gaussian Copula" = "firebrick"
+        )
+    ) +
+    labs(
+        title = "Preservation of Ordinal Dependence",
+        x = "Education",
+        y = "Income"
+    ) +
+    theme_minimal() +
+    theme(
+        legend.position = "none",
+        axis.text.x = element_text(
+            angle = 45,
+            hjust = 1
+        )
+    )
+
+
+###### 8.97. Multivariate Generation Reproducibility ####
+
+multivariate_repeated =
+    AnonymiseR:::.anon_generate_multivariate(
+        data = dependent_data,
+        n = 1000,
+        seed = 123
+    )
+
+identical(
+    multivariate_data,
+    multivariate_repeated$data
+)
+
+
+###### 8.98. Multivariate Generation Diagnostics ####
+
+multivariate_result$copula$regularisation
+
+multivariate_result$generation
+
+multivariate_result$privacy
+
+
+###### 8.99. Automated Gaussian Copula Tests ####
+
+devtools::test(
+    filter = "^copula$"
+)
+
+
+###### 8.100. Automated Multivariate Generation Tests ####
+
+devtools::test(
+    filter = "^multivariate$"
+)
+
+
 #### 9. Statistical Utility ####
 
 #### 10. Privacy Assessment ####

@@ -143,6 +143,18 @@
             composition_totals_preserved = FALSE
         ),
 
+        multivariate = list(
+            available = TRUE,
+            performed = FALSE,
+            status = "not_performed",
+            local_only = TRUE,
+            method = "gaussian_copula",
+            copula_fitted = FALSE,
+            observations_generated = FALSE,
+            dependence_modelled = FALSE,
+            dependence_preservation_assessed = FALSE
+        ),
+
         models = NULL,
 
         diagnostics = NULL

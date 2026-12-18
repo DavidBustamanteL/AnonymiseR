@@ -641,3 +641,39 @@
   Stage 13 integration assertions.
 - Successfully completed the full test suite with 3,009 passing
   assertions, zero failures, zero warnings and zero skipped tests.
+
+
+## Stage 15A: Gaussian Copula and Multivariate Synthetic Data Generation
+
+- Implemented rank-based Gaussian copula estimation using
+  normally transformed pseudo-observations.
+- Added average-rank handling for tied discrete and ordinal
+  observations.
+- Added pairwise-complete and complete-case latent correlation
+  estimation.
+- Implemented positive-definite correlation matrix regularisation
+  through controlled shrinkage towards the identity matrix.
+- Added regularisation diagnostics and explicit handling of
+  undefined dependence estimates.
+- Implemented joint multivariate Gaussian and copula probability
+  generation.
+- Added inverse marginal transformations for supported continuous
+  and discrete statistical distributions.
+- Implemented Bayesian binary and ordinal marginal transformations
+  using categorical probability thresholds.
+- Integrated numerical, binary and ordinal marginal models with
+  the Gaussian copula generation engine.
+- Maintained privacy-aware exclusion of potential identifiers and
+  rare-category safeguards.
+- Added selective multivariate generation and reproducible
+  joint random sampling.
+- Prevented retention of original latent observations in fitted
+  copula generation results.
+- Integrated multivariate generation availability into the public
+  anonymisation generation metadata.
+- Extended automated testing for copula estimation, matrix
+  regularisation, marginal transformations, numerical dependence,
+  binary and ordinal associations, and privacy safeguards.
+- Added 176 passing test assertions.
+- Successfully completed the full test suite with 3,185 passing
+  assertions, zero failures, zero warnings and zero skipped tests.  

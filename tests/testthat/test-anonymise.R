@@ -2881,3 +2881,61 @@ test_that("Compositional generation is available in generation metadata", {
             composition_totals_preserved
     )
 })
+
+
+#### 33. Multivariate Synthetic Generation Integration ####
+
+test_that("Multivariate generation is available in generation metadata", {
+
+    result = anonymise(
+        data = anonymise_test_data(),
+        warn = FALSE
+    )
+
+    expect_true(
+        is.list(
+            result$generation$multivariate
+        )
+    )
+
+    expect_true(
+        result$generation$multivariate$available
+    )
+
+    expect_false(
+        result$generation$multivariate$performed
+    )
+
+    expect_identical(
+        result$generation$multivariate$status,
+        "not_performed"
+    )
+
+    expect_true(
+        result$generation$multivariate$local_only
+    )
+
+    expect_identical(
+        result$generation$multivariate$method,
+        "gaussian_copula"
+    )
+
+    expect_false(
+        result$generation$multivariate$copula_fitted
+    )
+
+    expect_false(
+        result$generation$multivariate$
+            observations_generated
+    )
+
+    expect_false(
+        result$generation$multivariate$
+            dependence_modelled
+    )
+
+    expect_false(
+        result$generation$multivariate$
+            dependence_preservation_assessed
+    )
+})
