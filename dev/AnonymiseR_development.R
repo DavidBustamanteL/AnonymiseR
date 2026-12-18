@@ -5723,6 +5723,335 @@ devtools::test(
 )
 
 
+###### 8.101. Conditional Generation Configuration ####
+
+conditional_config =
+    AnonymiseR:::.anon_conditional_config()
+
+conditional_config
+
+
+###### 8.102. Dependent Nominal Example Variable ####
+
+dependent_data$country = factor(
+
+    ifelse(
+        dependent_data$income < 45000,
+
+        "France",
+
+        ifelse(
+            dependent_data$income < 55000,
+            "Spain",
+            "Germany"
+        )
+    )
+)
+
+table(dependent_data$country)
+
+
+###### 8.103. Conditional Nominal Model Fitting ####
+
+conditional_country =
+    AnonymiseR:::.anon_fit_conditional(
+        data = dependent_data,
+        variable = "country",
+
+        predictors = c(
+            "income",
+            "height",
+            "education",
+            "employed"
+        )
+    )
+
+conditional_country$status
+
+conditional_country$predictor
+
+conditional_country$association
+
+conditional_country$coverage
+
+conditional_country$score
+
+
+###### 8.104. Conditional Predictor Specification ####
+
+conditional_country$specification
+
+
+###### 8.105. Conditional Dirichlet Posteriors ####
+
+conditional_country$posteriors
+
+
+###### 8.106. Conditional Posterior Expected Probabilities ####
+
+lapply(
+    conditional_country$posteriors,
+
+    AnonymiseR:::.anon_dirichlet_mean
+)
+
+
+###### 8.107. Conditional Nominal Generation ####
+
+conditional_country_result =
+    AnonymiseR:::.anon_generate_conditional(
+        fitted = conditional_country,
+
+        predictor = multivariate_data[[conditional_country$predictor]],
+
+        n = nrow(multivariate_data),
+
+        seed = 123
+    )
+
+conditional_country_result$status
+
+conditional_country_result$n_conditional
+
+conditional_country_result$n_fallback
+
+
+###### 8.108. Extended Dependent Example Dataset ####
+
+dependent_data_extended = cbind(
+    dependent_data,
+    expenditure_shares
+)
+
+str(dependent_data_extended)
+
+
+###### 8.109. Complete Multivariate Synthetic Generation ####
+
+complete_multivariate =
+    AnonymiseR:::.anon_generate_multivariate_complete(
+        data = dependent_data_extended,
+
+        n = 1000,
+
+        compositions = list(
+            expenditure = c(
+                "housing",
+                "food",
+                "transport",
+                "other"
+            )
+        ),
+
+        seed = 123
+    )
+
+complete_multivariate$status
+
+complete_multivariate$counts
+
+complete_multivariate$omitted
+
+
+###### 8.110. Extract Complete Multivariate Synthetic Dataset ####
+
+synthetic_multivariate =
+    complete_multivariate$data
+
+head(synthetic_multivariate)
+
+str(synthetic_multivariate)
+
+summary(synthetic_multivariate)
+
+dim(synthetic_multivariate)
+
+
+###### 8.111. Conditional Generation Summary ####
+
+complete_multivariate$components$nominal
+
+
+###### 8.112. Compositional Generation Summary ####
+
+complete_multivariate$components$compositional
+
+
+###### 8.113. Complete Composition Validation ####
+
+summary(
+
+    rowSums(
+
+        synthetic_multivariate[
+            ,
+            c(
+                "housing",
+                "food",
+                "transport",
+                "other"
+            )
+        ]
+    )
+)
+
+
+###### 8.114. Dependence Preservation Assessment ####
+
+dependence_utility =
+    complete_multivariate$dependence_utility
+
+dependence_utility$status
+
+dependence_utility$summary
+
+
+###### 8.115. Individual Association Comparisons ####
+
+dependence_utility$comparison
+
+
+###### 8.116. Measure-Specific Dependence Utility ####
+
+dependence_utility$by_measure
+
+
+###### 8.117. Primary Association Comparisons ####
+
+primary_associations = subset(
+    dependence_utility$comparison,
+
+    primary &
+        status == "compared"
+)
+
+primary_associations
+
+
+###### 8.118. Largest Association Discrepancies ####
+
+primary_associations[
+    order(
+        primary_associations$absolute_difference,
+        decreasing = TRUE
+    ),
+    ,
+    drop = FALSE
+]
+
+
+###### 8.119. Dependence Preservation Visualisation ####
+
+ggplot(
+    primary_associations,
+
+    aes(
+        x = original,
+        y = synthetic,
+        colour = measure
+    )
+) +
+    geom_point(
+        size = 3,
+        alpha = 0.75
+    ) +
+    geom_abline(
+        intercept = 0,
+        slope = 1,
+        linetype = "dashed",
+        colour = "grey40"
+    ) +
+    coord_equal(
+        xlim = c(-1, 1),
+        ylim = c(-1, 1)
+    ) +
+    labs(
+        title = "Original and Synthetic Statistical Associations",
+        x = "Original association",
+        y = "Synthetic association",
+        colour = "Measure"
+    ) +
+    theme_minimal()
+
+
+###### 8.120. Original and Synthetic Income by Country ####
+
+country_income_comparison = bind_rows(
+
+    dependent_data_extended %>%
+        select(
+            income,
+            country
+        ) %>%
+        mutate(
+            Dataset = "Original"
+        ),
+
+    synthetic_multivariate %>%
+        select(
+            income,
+            country
+        ) %>%
+        mutate(
+            Dataset = "Synthetic"
+        )
+)
+
+ggplot(
+    country_income_comparison,
+
+    aes(
+        x = country,
+        y = income,
+        fill = Dataset
+    )
+) +
+    geom_boxplot(
+        alpha = 0.6
+    ) +
+    facet_wrap(
+        ~ Dataset
+    ) +
+    scale_fill_manual(
+        values = c(
+            Original = "steelblue",
+            Synthetic = "firebrick"
+        )
+    ) +
+    labs(
+        title = "Preservation of Conditional Income Distributions",
+        x = "Country",
+        y = "Income"
+    ) +
+    theme_minimal()
+
+
+###### 8.121. Complete Multivariate Privacy Metadata ####
+
+complete_multivariate$privacy
+
+
+###### 8.122. Automated Conditional Generation Tests ####
+
+devtools::test(
+    filter = "^conditional$"
+)
+
+
+###### 8.123. Automated Dependence Utility Tests ####
+
+devtools::test(
+    filter = "^dependence-utility$"
+)
+
+
+###### 8.124. Automated Complete Multivariate Generation Tests ####
+
+devtools::test(
+    filter = "^multivariate$"
+)
+
+
 #### 9. Statistical Utility ####
 
 #### 10. Privacy Assessment ####

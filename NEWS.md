@@ -677,3 +677,37 @@
 - Added 176 passing test assertions.
 - Successfully completed the full test suite with 3,185 passing
   assertions, zero failures, zero warnings and zero skipped tests.  
+
+
+### Stage 15B: Conditional Generation and Dependence Preservation Diagnostics
+
+- Implemented conditional Bayesian generation of nominal variables
+  using Dirichlet posterior distributions.
+- Added numerical and categorical conditioning variable preparation.
+- Implemented quantile-based stratification of numerical predictors.
+- Added automatic predictor selection using bias-corrected Cramer's V
+  and supported conditional-group coverage.
+- Implemented minimum conditional group sizes and minimum positive
+  contingency cell frequency safeguards.
+- Added explicit global posterior fallback for unsupported, sparse
+  and unavailable conditional groups.
+- Implemented sequential nominal generation using previously
+  generated synthetic variables as conditioning predictors.
+- Integrated Gaussian copula, conditional nominal and compositional
+  generation within a complete multivariate generation engine.
+- Maintained privacy-aware exclusion of potential identifiers.
+- Implemented automatic comparison of original and synthetic
+  statistical associations.
+- Added dependence preservation bias, MAE, RMSE and maximum
+  absolute discrepancy diagnostics.
+- Implemented measure-specific and primary-association utility
+  summaries.
+- Added optional dependence utility assessment.
+- Extended multivariate generation metadata and public integration
+  tests.
+- Extended automated testing for conditional posterior estimation,
+  predictor selection, sparse-group handling, joint generation,
+  compositional constraints and dependence preservation diagnostics.
+- Added 135 passing test assertions.
+- Successfully completed the full test suite with 3,320 passing
+  assertions, zero failures, zero warnings and zero skipped tests.

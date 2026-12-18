@@ -1052,3 +1052,418 @@
         class = "anonymiser_multivariate_generation"
     )
 }
+
+
+#### 10. Complete Multivariate Component Selection ####
+
+.anon_multivariate_complete_components = function(
+    requested,
+    classification,
+    compositions
+) {
+
+    independent = .anon_independent_components(
+        requested = requested,
+        classification = classification,
+        compositions = compositions
+    )
+
+    composition_variables = unlist(
+        independent$compositions,
+        use.names = FALSE
+    )
+
+    remaining = setdiff(
+        requested,
+        composition_variables
+    )
+
+    nominal = remaining[
+        vapply(
+            remaining,
+
+            function(variable) {
+
+                identical(
+                    classification$details[[variable]]$type,
+                    "nominal"
+                )
+            },
+
+            logical(1)
+        )
+    ]
+
+    list(
+        copula = setdiff(
+            remaining,
+            nominal
+        ),
+
+        nominal = nominal,
+
+        compositions =
+            independent$compositions
+    )
+}
+
+
+#### 11. Sequential Conditional Nominal Generation ####
+
+.anon_multivariate_generate_nominal = function(
+    original,
+    synthetic,
+    targets,
+    classification,
+    n,
+    config,
+    categorical_config
+) {
+
+    results = list()
+
+    for (variable in targets) {
+
+        fitted = .anon_fit_conditional(
+            data = original,
+            variable = variable,
+            predictors = names(synthetic),
+            classification = classification,
+            config = config,
+            categorical_config = categorical_config
+        )
+
+        predictor = NULL
+
+        if (
+            !is.null(fitted$predictor) &&
+            fitted$predictor %in%
+                names(synthetic)
+        ) {
+
+            predictor =
+                synthetic[[fitted$predictor]]
+        }
+
+        generated = .anon_generate_conditional(
+            fitted = fitted,
+            predictor = predictor,
+            n = n,
+            categorical_config =
+                categorical_config
+        )
+
+        results[[variable]] =
+            generated
+
+        if (generated$generated) {
+
+            synthetic[[variable]] =
+                generated$values
+
+        } else if (
+            config$on_failure == "error"
+        ) {
+
+            stop(
+                paste0(
+                    "Conditional generation failed for: ",
+                    variable,
+                    "."
+                ),
+                call. = FALSE
+            )
+        }
+    }
+
+    list(
+        data = synthetic,
+
+        summary = .anon_conditional_summary(
+            results
+        )
+    )
+}
+
+
+#### 12. Complete Multivariate Generation Engine ####
+
+.anon_generate_multivariate_complete = function(
+    data,
+    n = nrow(data),
+    variables = NULL,
+    types = NULL,
+    trials = NULL,
+    compositions = list(),
+    totals = 1,
+    seed = NULL,
+    assess_dependence = TRUE,
+
+    copula_config =
+        .anon_copula_config(),
+
+    fitting_config =
+        .anon_fitting_config(),
+
+    categorical_config =
+        .anon_categorical_config(),
+
+    compositional_config =
+        .anon_compositional_config(),
+
+    conditional_config =
+        .anon_conditional_config(),
+
+    dependence_config =
+        .anon_dependence_config()
+) {
+
+    .anon_validate_data(data)
+
+    .anon_univariate_validate_n(n)
+
+    .anon_validate_seed(seed)
+
+    .anon_validate_logical(
+        value = assess_dependence,
+        argument = "assess_dependence"
+    )
+
+    conditional_config = do.call(
+        .anon_conditional_config,
+        conditional_config
+    )
+
+    data = as.data.frame(data)
+
+    requested = .anon_univariate_selection(
+        data = data,
+        variables = variables
+    )
+
+    compositions =
+        .anon_compositional_validate_groups(
+            compositions = compositions,
+            available = names(data)
+        )
+
+    totals = .anon_compositional_totals(
+        totals = totals,
+        groups = names(compositions)
+    )
+
+    classification = .anon_detect_types(
+        data = data,
+        types = types
+    )
+
+    components =
+        .anon_multivariate_complete_components(
+            requested = requested,
+            classification = classification,
+            compositions = compositions
+        )
+
+    generated = .anon_univariate_with_seed(
+        seed = seed,
+
+        fun = function() {
+
+            multivariate =
+                .anon_generate_multivariate(
+                    data = data,
+                    n = n,
+                    variables = components$copula,
+                    types = types,
+                    trials = trials,
+                    seed = NULL,
+                    config = copula_config,
+                    fitting_config = fitting_config,
+                    categorical_config =
+                        categorical_config
+                )
+
+            compositional =
+                .anon_generate_compositional(
+                    data = data,
+
+                    compositions =
+                        components$compositions,
+
+                    n = n,
+
+                    totals = totals[
+                        names(components$compositions)
+                    ],
+
+                    types = types,
+
+                    seed = NULL,
+
+                    config = compositional_config
+                )
+
+            synthetic = data.frame(
+                row.names = seq_len(n)
+            )
+
+            for (
+                variable in names(
+                    multivariate$data
+                )
+            ) {
+
+                synthetic[[variable]] =
+                    multivariate$data[[variable]]
+            }
+
+            for (
+                variable in names(
+                    compositional$data
+                )
+            ) {
+
+                synthetic[[variable]] =
+                    compositional$data[[variable]]
+            }
+
+            nominal =
+                .anon_multivariate_generate_nominal(
+                    original = data,
+                    synthetic = synthetic,
+                    targets = components$nominal,
+                    classification = classification,
+                    n = n,
+                    config = conditional_config,
+                    categorical_config =
+                        categorical_config
+                )
+
+            list(
+                multivariate = multivariate,
+                compositional = compositional,
+                nominal = nominal
+            )
+        }
+    )
+
+    synthetic = generated$nominal$data
+
+    if (ncol(synthetic) > 0L) {
+
+        synthetic = synthetic[
+            ,
+            names(data)[
+                names(data) %in% names(synthetic)
+            ],
+            drop = FALSE
+        ]
+
+        rownames(synthetic) = NULL
+
+    } else {
+
+        synthetic = data.frame()
+    }
+
+    utility = NULL
+
+    if (assess_dependence) {
+
+        utility =
+            .anon_assess_dependence_utility(
+                original = data,
+                synthetic = synthetic,
+                classification = classification,
+                config = dependence_config
+            )
+    }
+
+    omitted = setdiff(
+        requested,
+        names(synthetic)
+    )
+
+    structure(
+
+        list(
+            status = .anon_univariate_status(
+                n_requested = length(requested),
+                n_generated = ncol(synthetic)
+            ),
+
+            data = synthetic,
+
+            components = list(
+                multivariate =
+                    generated$multivariate$summary,
+
+                nominal =
+                    generated$nominal$summary,
+
+                compositional =
+                    generated$compositional$summary
+            ),
+
+            counts = list(
+                n_original = nrow(data),
+                n_requested = n,
+                n_generated = nrow(synthetic),
+                n_variables_requested = length(requested),
+                n_variables_generated = ncol(synthetic),
+                n_variables_omitted = length(omitted)
+            ),
+
+            omitted = omitted,
+
+            copula =
+                generated$multivariate$copula,
+
+            dependence_utility =
+                utility,
+
+            generation = list(
+                method = "gaussian_copula_conditional",
+
+                structure =
+                    "multivariate_with_compositional_groups",
+
+                dependence_modelled =
+                    generated$multivariate$generation$
+                        dependence_modelled,
+
+                nominal_conditioning_used = any(
+                    generated$nominal$summary$
+                        n_conditional > 0L
+                ),
+
+                compositional_constraints_enforced =
+                    generated$compositional$counts$
+                        n_groups_generated > 0L,
+
+                dependence_preservation_assessed =
+                    !is.null(utility) &&
+                        isTRUE(utility$assessed),
+
+                missingness_generated = FALSE,
+
+                general_constraints_enforced = FALSE,
+
+                seed = seed
+            ),
+
+            privacy = list(
+                local_only = TRUE,
+                potential_identifiers_excluded = TRUE,
+                original_columns_copied = FALSE,
+                raw_observations_retained = FALSE,
+                differential_privacy = FALSE,
+                guaranteed_anonymous = FALSE,
+                disclosure_risk_assessed = FALSE,
+                safe_for_external_release = FALSE
+            )
+        ),
+
+        class = "anonymiser_complete_generation"
+    )
+}

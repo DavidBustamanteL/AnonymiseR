@@ -152,7 +152,12 @@
             copula_fitted = FALSE,
             observations_generated = FALSE,
             dependence_modelled = FALSE,
-            dependence_preservation_assessed = FALSE
+            dependence_preservation_assessed = FALSE,
+            conditional_nominal_available = TRUE,
+            conditional_nominal_performed = FALSE,
+            compositional_integration_available = TRUE,
+            compositional_integration_performed = FALSE,
+            dependence_diagnostics_available = TRUE
         ),
 
         models = NULL,

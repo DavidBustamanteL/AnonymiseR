@@ -1012,3 +1012,385 @@ test_that("Multivariate results retain privacy safeguards", {
         result$privacy$safe_for_external_release
     )
 })
+
+
+#### 8. Complete Multivariate Generation ####
+
+###### 8.1. Complete Multivariate Test Data ####
+
+complete_multivariate_test_data = function() {
+
+    data = multivariate_test_data(
+        n = 1000
+    )
+
+    shares = .anon_dirichlet_draw(
+        n = 1000,
+        alpha = c(4, 3, 2, 1),
+        seed = 456
+    )
+
+    shares = as.data.frame(shares)
+
+    names(shares) = c(
+        "housing",
+        "food",
+        "transport",
+        "other"
+    )
+
+    cbind(
+        data,
+        shares
+    )
+}
+
+
+###### 8.2. Complete Generation Structure ####
+
+test_that("The complete engine generates all supported variable types", {
+
+    data = complete_multivariate_test_data()
+
+    result =
+        .anon_generate_multivariate_complete(
+            data = data,
+            n = 500,
+
+            compositions = list(
+                expenditure = c(
+                    "housing",
+                    "food",
+                    "transport",
+                    "other"
+                )
+            ),
+
+            seed = 123
+        )
+
+    expect_s3_class(
+        result,
+        "anonymiser_complete_generation"
+    )
+
+    expect_equal(
+        nrow(result$data),
+        500
+    )
+
+    expect_true(
+        "income" %in% names(result$data)
+    )
+
+    expect_true(
+        "employed" %in% names(result$data)
+    )
+
+    expect_true(
+        "education" %in% names(result$data)
+    )
+
+    expect_true(
+        "country" %in% names(result$data)
+    )
+
+    expect_false(
+        "id" %in% names(result$data)
+    )
+
+    expect_true(
+        is.factor(result$data$country)
+    )
+
+    expect_true(
+        is.ordered(result$data$education)
+    )
+})
+
+
+###### 8.3. Preservation of Composition Totals ####
+
+test_that("Complete multivariate generation preserves composition totals", {
+
+    data = complete_multivariate_test_data()
+
+    variables = c(
+        "housing",
+        "food",
+        "transport",
+        "other"
+    )
+
+    result =
+        .anon_generate_multivariate_complete(
+            data = data,
+            n = 100,
+
+            compositions = list(
+                expenditure = variables
+            ),
+
+            seed = 123
+        )
+
+    expect_equal(
+
+        unname(
+            rowSums(
+                result$data[
+                    ,
+                    variables
+                ]
+            )
+        ),
+
+        rep(1, 100),
+
+        tolerance = 1e-12
+    )
+
+    expect_true(
+        result$generation$
+            compositional_constraints_enforced
+    )
+})
+
+
+###### 8.4. Dependence Utility Integration ####
+
+test_that("Complete generation includes dependence utility diagnostics", {
+
+    result =
+        .anon_generate_multivariate_complete(
+            data = complete_multivariate_test_data(),
+
+            variables = c(
+                "income",
+                "height",
+                "employed",
+                "education"
+            ),
+
+            n = 500,
+
+            seed = 123
+        )
+
+    expect_s3_class(
+        result$dependence_utility,
+        "anonymiser_dependence_utility"
+    )
+
+    expect_true(
+        result$generation$
+            dependence_preservation_assessed
+    )
+
+    expect_gt(
+        nrow(
+            result$dependence_utility$comparison
+        ),
+        0
+    )
+
+    expect_true(
+        is.finite(
+            result$dependence_utility$
+                summary$primary_mae
+        )
+    )
+})
+
+
+###### 8.5. Optional Dependence Utility Assessment ####
+
+test_that("Dependence utility assessment can be disabled", {
+
+    result =
+        .anon_generate_multivariate_complete(
+            data = complete_multivariate_test_data(),
+
+            variables = c(
+                "income",
+                "height"
+            ),
+
+            n = 100,
+
+            seed = 123,
+
+            assess_dependence = FALSE
+        )
+
+    expect_null(
+        result$dependence_utility
+    )
+
+    expect_false(
+        result$generation$
+            dependence_preservation_assessed
+    )
+})
+
+
+###### 8.6. Nominal-Only Generation ####
+
+test_that("Nominal-only datasets remain supported", {
+
+    data = data.frame(
+
+        group = factor(
+            rep(
+                c("Low", "Medium", "High"),
+                each = 100
+            )
+        ),
+
+        country = factor(
+            rep(
+                c("A", "B", "C"),
+                each = 100
+            )
+        )
+    )
+
+    result =
+        .anon_generate_multivariate_complete(
+            data = data,
+            n = 500,
+            seed = 123
+        )
+
+    expect_equal(
+        dim(result$data),
+        c(500, 2)
+    )
+
+    expect_false(
+        result$generation$dependence_modelled
+    )
+
+    expect_true(
+        result$generation$
+            nominal_conditioning_used
+    )
+
+    expect_true(
+        result$generation$
+            dependence_preservation_assessed
+    )
+})
+
+
+###### 8.7. Reproducibility ####
+
+test_that("Complete multivariate generation is reproducible", {
+
+    data = complete_multivariate_test_data()
+
+    variables = c(
+        "income",
+        "height",
+        "country"
+    )
+
+    first =
+        .anon_generate_multivariate_complete(
+            data = data,
+            variables = variables,
+            n = 100,
+            seed = 123
+        )
+
+    second =
+        .anon_generate_multivariate_complete(
+            data = data,
+            variables = variables,
+            n = 100,
+            seed = 123
+        )
+
+    expect_identical(
+        first$data,
+        second$data
+    )
+})
+
+
+###### 8.8. Partial Composition Selection ####
+
+test_that("Complete generation rejects partially selected compositions", {
+
+    expect_error(
+
+        .anon_generate_multivariate_complete(
+            data = complete_multivariate_test_data(),
+
+            variables = c(
+                "income",
+                "housing"
+            ),
+
+            compositions = list(
+                expenditure = c(
+                    "housing",
+                    "food",
+                    "transport",
+                    "other"
+                )
+            ),
+
+            n = 100,
+
+            seed = 123
+        ),
+
+        "must be selected together"
+    )
+})
+
+
+###### 8.9. Privacy Safeguards ####
+
+test_that("Complete generation remains subject to disclosure assessment", {
+
+    result =
+        .anon_generate_multivariate_complete(
+            data = complete_multivariate_test_data(),
+
+            variables = c(
+                "income",
+                "height",
+                "country"
+            ),
+
+            n = 100,
+
+            seed = 123
+        )
+
+    expect_true(
+        result$privacy$local_only
+    )
+
+    expect_false(
+        result$privacy$original_columns_copied
+    )
+
+    expect_false(
+        result$privacy$raw_observations_retained
+    )
+
+    expect_false(
+        result$privacy$guaranteed_anonymous
+    )
+
+    expect_false(
+        result$privacy$disclosure_risk_assessed
+    )
+
+    expect_false(
+        result$privacy$safe_for_external_release
+    )
+})

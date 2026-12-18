@@ -2939,3 +2939,39 @@ test_that("Multivariate generation is available in generation metadata", {
             dependence_preservation_assessed
     )
 })
+
+
+#### 34. Complete Multivariate Generation Integration ####
+
+test_that("Complete multivariate generation capabilities are registered", {
+
+    result = anonymise(
+        data = anonymise_test_data(),
+        warn = FALSE
+    )
+
+    expect_true(
+        result$generation$multivariate$
+            conditional_nominal_available
+    )
+
+    expect_false(
+        result$generation$multivariate$
+            conditional_nominal_performed
+    )
+
+    expect_true(
+        result$generation$multivariate$
+            compositional_integration_available
+    )
+
+    expect_false(
+        result$generation$multivariate$
+            compositional_integration_performed
+    )
+
+    expect_true(
+        result$generation$multivariate$
+            dependence_diagnostics_available
+    )
+})
