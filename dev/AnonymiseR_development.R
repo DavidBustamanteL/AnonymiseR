@@ -4664,6 +4664,536 @@ devtools::test(
 )
 
 
+###### 8.47. Bayesian Categorical Configuration ####
+
+categorical_config =
+    AnonymiseR:::.anon_categorical_config()
+
+categorical_config
+
+
+###### 8.48. Dirichlet Prior Specification ####
+
+dirichlet_prior =
+    AnonymiseR:::.anon_dirichlet_prior(
+        prior = 1,
+        k = 3
+    )
+
+dirichlet_prior
+
+
+###### 8.49. Dirichlet Posterior Updating ####
+
+category_counts = c(
+    Germany = 500,
+    France = 300,
+    Spain = 200
+)
+
+dirichlet_posterior =
+    AnonymiseR:::.anon_dirichlet_posterior(
+        counts = category_counts,
+        prior = 1
+    )
+
+dirichlet_posterior
+
+
+###### 8.50. Posterior Expected Probabilities ####
+
+AnonymiseR:::.anon_dirichlet_mean(
+    dirichlet_posterior
+)
+
+
+###### 8.51. Posterior Probability Draw ####
+
+AnonymiseR:::.anon_dirichlet_draw(
+    n = 1,
+    alpha = dirichlet_posterior,
+    seed = 123
+)
+
+
+###### 8.52. Dirichlet-Multinomial Counts ####
+
+AnonymiseR:::.anon_dirichlet_multinomial_draw(
+    n = 500,
+    alpha = dirichlet_posterior,
+    seed = 123
+)
+
+
+###### 8.53. Nominal Categorical Model Fitting ####
+
+country_model =
+    AnonymiseR:::.anon_fit_categorical(
+        x = example_data$country,
+        variable = "country",
+        type = "nominal"
+    )
+
+country_model
+
+
+###### 8.54. Nominal Categorical Generation ####
+
+synthetic_country =
+    AnonymiseR:::.anon_generate_categorical_variable(
+        fitted = country_model,
+        n = 500,
+        seed = 123
+    )
+
+table(synthetic_country$values)
+
+prop.table(
+    table(synthetic_country$values)
+)
+
+
+###### 8.55. Ordinal Categorical Model Fitting ####
+
+education_model =
+    AnonymiseR:::.anon_fit_categorical(
+        x = example_data$education,
+        variable = "education",
+        type = "ordinal"
+    )
+
+education_model
+
+
+###### 8.56. Ordinal Categorical Generation ####
+
+synthetic_education =
+    AnonymiseR:::.anon_generate_categorical_variable(
+        fitted = education_model,
+        n = 500,
+        seed = 123
+    )
+
+table(synthetic_education$values)
+
+is.ordered(
+    synthetic_education$values
+)
+
+levels(
+    synthetic_education$values
+)
+
+
+###### 8.57. Beta-Bernoulli Model Fitting ####
+
+employed_model =
+    AnonymiseR:::.anon_fit_categorical(
+        x = example_data$employed,
+        variable = "employed",
+        type = "binary"
+    )
+
+employed_model
+
+
+###### 8.58. Beta-Bernoulli Generation ####
+
+synthetic_employed =
+    AnonymiseR:::.anon_generate_categorical_variable(
+        fitted = employed_model,
+        n = 500,
+        seed = 123
+    )
+
+prop.table(
+    table(synthetic_employed$values)
+)
+
+
+###### 8.59. Complete Categorical Generation ####
+
+categorical_result =
+    AnonymiseR:::.anon_generate_categorical(
+        data = example_data,
+        n = 500,
+        seed = 123
+    )
+
+categorical_result$summary
+
+head(categorical_result$data)
+
+str(categorical_result$data)
+
+
+###### 8.60. Original and Synthetic Categorical Shares ####
+
+country_comparison = data.frame(
+
+    Category = levels(
+        example_data$country
+    ),
+
+    Original = as.numeric(
+        prop.table(
+            table(example_data$country)
+        )
+    ),
+
+    Synthetic = as.numeric(
+        prop.table(
+            table(
+                factor(
+                    categorical_result$data$country,
+                    levels = levels(
+                        example_data$country
+                    )
+                )
+            )
+        )
+    )
+)
+
+country_comparison
+
+
+###### 8.61. Categorical Distribution Visualisation ####
+
+country_comparison_long =
+    country_comparison %>%
+    pivot_longer(
+        cols = c(
+            Original,
+            Synthetic
+        ),
+        names_to = "Dataset",
+        values_to = "Share"
+    )
+
+ggplot(
+    country_comparison_long,
+    aes(
+        x = Category,
+        y = Share,
+        fill = Dataset
+    )
+) +
+    geom_col(
+        position = "dodge"
+    ) +
+    scale_fill_manual(
+        values = c(
+            Original = "steelblue",
+            Synthetic = "firebrick"
+        )
+    ) +
+    scale_y_continuous(
+        labels = scales::label_percent()
+    ) +
+    labs(
+        title = "Original and Synthetic Category Shares",
+        x = NULL,
+        y = "Share"
+    ) +
+    theme_minimal()
+
+
+###### 8.62. Example Compositional Data ####
+
+expenditure_shares = data.frame(
+
+    AnonymiseR:::.anon_dirichlet_draw(
+        n = 1000,
+        alpha = c(4, 3, 2, 1),
+        seed = 123
+    )
+)
+
+names(expenditure_shares) = c(
+    "housing",
+    "food",
+    "transport",
+    "other"
+)
+
+head(expenditure_shares)
+
+summary(expenditure_shares)
+
+summary(
+    rowSums(expenditure_shares)
+)
+
+
+###### 8.63. Compositional Configuration ####
+
+compositional_config =
+    AnonymiseR:::.anon_compositional_config()
+
+compositional_config
+
+
+###### 8.64. Dirichlet Composition Model Fitting ####
+
+expenditure_model =
+    AnonymiseR:::.anon_fit_composition(
+        data = expenditure_shares,
+        variables = names(expenditure_shares),
+        group = "expenditure",
+        total = 1
+    )
+
+expenditure_model
+
+
+###### 8.65. Estimated Dirichlet Concentration Parameters ####
+
+expenditure_model$alpha
+
+expenditure_model$concentration
+
+expenditure_model$expected_shares
+
+
+###### 8.66. Composition Covariance Matrix ####
+
+expenditure_model$covariance
+
+
+###### 8.67. Synthetic Composition Generation ####
+
+synthetic_expenditure =
+    AnonymiseR:::.anon_generate_composition(
+        fitted = expenditure_model,
+        n = 500,
+        seed = 123
+    )
+
+head(
+    synthetic_expenditure$data
+)
+
+summary(
+    synthetic_expenditure$data
+)
+
+
+###### 8.68. Sum-to-One Validation ####
+
+summary(
+    rowSums(
+        synthetic_expenditure$data
+    )
+)
+
+all(
+    abs(
+        rowSums(
+            synthetic_expenditure$data
+        ) - 1
+    ) < 1e-8
+)
+
+
+###### 8.69. Percentage Composition Generation ####
+
+expenditure_percentages =
+    expenditure_shares * 100
+
+percentage_result =
+    AnonymiseR:::.anon_generate_compositional(
+        data = expenditure_percentages,
+
+        compositions = list(
+            expenditure = names(
+                expenditure_percentages
+            )
+        ),
+
+        totals = 100,
+
+        n = 500,
+
+        seed = 123
+    )
+
+head(percentage_result$data)
+
+summary(
+    rowSums(percentage_result$data)
+)
+
+
+###### 8.70. Original and Synthetic Composition Means ####
+
+expenditure_comparison = rbind(
+
+    Original = colMeans(
+        expenditure_shares
+    ),
+
+    Synthetic = colMeans(
+        synthetic_expenditure$data
+    )
+)
+
+round(
+    expenditure_comparison,
+    4
+)
+
+
+###### 8.71. Composition Distribution Visualisation ####
+
+expenditure_comparison_long =
+
+    bind_rows(
+
+        expenditure_shares %>%
+            mutate(
+                Dataset = "Original"
+            ),
+
+        synthetic_expenditure$data %>%
+            mutate(
+                Dataset = "Synthetic"
+            )
+    ) %>%
+
+    pivot_longer(
+        cols = -Dataset,
+        names_to = "Component",
+        values_to = "Share"
+    )
+
+ggplot(
+    expenditure_comparison_long,
+    aes(
+        x = Share,
+        colour = Dataset,
+        fill = Dataset
+    )
+) +
+    geom_density(
+        alpha = 0.2
+    ) +
+    facet_wrap(
+        ~ Component,
+        scales = "free",
+        ncol = 2
+    ) +
+    scale_colour_manual(
+        values = c(
+            Original = "steelblue",
+            Synthetic = "firebrick"
+        )
+    ) +
+    scale_fill_manual(
+        values = c(
+            Original = "steelblue",
+            Synthetic = "firebrick"
+        )
+    ) +
+    labs(
+        title = "Original and Synthetic Composition Distributions",
+        x = "Share",
+        y = "Density"
+    ) +
+    theme_minimal()
+
+
+###### 8.72. Extended Example Dataset ####
+
+example_data_extended = cbind(
+    example_data,
+    expenditure_shares
+)
+
+str(example_data_extended)
+
+
+###### 8.73. Unified Synthetic Generation ####
+
+synthetic_complete =
+    AnonymiseR:::.anon_generate_independent(
+        data = example_data_extended,
+
+        n = 500,
+
+        compositions = list(
+            expenditure = c(
+                "housing",
+                "food",
+                "transport",
+                "other"
+            )
+        ),
+
+        seed = 123
+    )
+
+synthetic_complete$status
+
+synthetic_complete$counts
+
+synthetic_complete$omitted
+
+head(synthetic_complete$data)
+
+str(synthetic_complete$data)
+
+
+###### 8.74. Extract Complete Synthetic Dataset ####
+
+synthetic_data_complete =
+    synthetic_complete$data
+
+dim(synthetic_data_complete)
+
+summary(synthetic_data_complete)
+
+
+###### 8.75. Unified Composition Validation ####
+
+row_totals = rowSums(
+    synthetic_data_complete[
+        ,
+        c(
+            "housing",
+            "food",
+            "transport",
+            "other"
+        )
+    ]
+)
+
+summary(row_totals)
+
+all(
+    abs(row_totals - 1) < 1e-8
+)
+
+
+###### 8.76. Unified Generation Privacy Metadata ####
+
+synthetic_complete$privacy
+
+
+###### 8.77. Automated Categorical Generation Tests ####
+
+devtools::test(
+    filter = "categorical"
+)
+
+
+###### 8.78. Automated Compositional Generation Tests ####
+
+devtools::test(
+    filter = "^compositional$"
+)
+
+
 #### 9. Statistical Utility ####
 
 #### 10. Privacy Assessment ####

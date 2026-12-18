@@ -2721,3 +2721,163 @@ test_that("Model fitting is available in generation metadata", {
             models_selected
     )
 })
+
+#### 30. Univariate Synthetic Generation Integration ####
+
+test_that("Univariate generation is available in generation metadata", {
+
+    result = anonymise(
+        data = anonymise_test_data(),
+        warn = FALSE
+    )
+
+    expect_true(
+        is.list(
+            result$generation$univariate
+        )
+    )
+
+    expect_true(
+        result$generation$univariate$available
+    )
+
+    expect_false(
+        result$generation$univariate$performed
+    )
+
+    expect_identical(
+        result$generation$univariate$status,
+        "not_performed"
+    )
+
+    expect_true(
+        result$generation$univariate$local_only
+    )
+
+    expect_false(
+        result$generation$univariate$
+            observations_generated
+    )
+
+    expect_false(
+        result$generation$univariate$
+            dependence_preserved
+    )
+
+    expect_false(
+        result$generation$univariate$
+            missingness_generated
+    )
+
+    expect_false(
+        result$generation$univariate$
+            constraints_enforced
+    )
+})
+
+
+#### 31. Bayesian Categorical Generation Integration ####
+
+test_that("Categorical generation is available in generation metadata", {
+
+    result = anonymise(
+        data = anonymise_test_data(),
+        warn = FALSE
+    )
+
+    expect_true(
+        is.list(
+            result$generation$categorical
+        )
+    )
+
+    expect_true(
+        result$generation$categorical$available
+    )
+
+    expect_false(
+        result$generation$categorical$performed
+    )
+
+    expect_identical(
+        result$generation$categorical$status,
+        "not_performed"
+    )
+
+    expect_true(
+        result$generation$categorical$local_only
+    )
+
+    expect_identical(
+        result$generation$categorical$method,
+        "dirichlet_categorical"
+    )
+
+    expect_false(
+        result$generation$categorical$prior_specified
+    )
+
+    expect_false(
+        result$generation$categorical$posterior_estimated
+    )
+
+    expect_false(
+        result$generation$categorical$observations_generated
+    )
+})
+
+
+#### 32. Compositional Generation Integration ####
+
+test_that("Compositional generation is available in generation metadata", {
+
+    result = anonymise(
+        data = anonymise_test_data(),
+        warn = FALSE
+    )
+
+    expect_true(
+        is.list(
+            result$generation$compositional
+        )
+    )
+
+    expect_true(
+        result$generation$compositional$available
+    )
+
+    expect_false(
+        result$generation$compositional$performed
+    )
+
+    expect_identical(
+        result$generation$compositional$status,
+        "not_performed"
+    )
+
+    expect_true(
+        result$generation$compositional$local_only
+    )
+
+    expect_identical(
+        result$generation$compositional$method,
+        "dirichlet"
+    )
+
+    expect_false(
+        result$generation$compositional$groups_specified
+    )
+
+    expect_false(
+        result$generation$compositional$model_fitted
+    )
+
+    expect_false(
+        result$generation$compositional$observations_generated
+    )
+
+    expect_false(
+        result$generation$compositional$
+            composition_totals_preserved
+    )
+})

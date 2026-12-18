@@ -120,6 +120,29 @@
             constraints_enforced = FALSE
         ),
 
+        categorical = list(
+            available = TRUE,
+            performed = FALSE,
+            status = "not_performed",
+            local_only = TRUE,
+            method = "dirichlet_categorical",
+            prior_specified = FALSE,
+            posterior_estimated = FALSE,
+            observations_generated = FALSE
+        ),
+
+        compositional = list(
+            available = TRUE,
+            performed = FALSE,
+            status = "not_performed",
+            local_only = TRUE,
+            method = "dirichlet",
+            groups_specified = FALSE,
+            model_fitted = FALSE,
+            observations_generated = FALSE,
+            composition_totals_preserved = FALSE
+        ),
+
         models = NULL,
 
         diagnostics = NULL

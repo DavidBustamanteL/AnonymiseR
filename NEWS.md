@@ -600,3 +600,44 @@
 - Added 265 passing test assertions.
 - Successfully completed the full test suite with 2,772 passing
   assertions, zero failures, zero warnings and zero skipped tests.
+
+
+  ## Stage 14: Bayesian Categorical and Compositional Data Generation
+
+- Implemented Dirichlet prior specification and Bayesian posterior
+  updating for categorical probability distributions.
+- Added Dirichlet expected values, variances, covariance matrices
+  and random generation utilities.
+- Implemented Beta-Bernoulli generation for binary variables.
+- Added Bayesian Dirichlet-Categorical generation for nominal
+  and ordinal variables.
+- Implemented Dirichlet-Multinomial synthetic category count generation.
+- Added configurable prior concentration and posterior probability
+  generation using posterior draws or posterior means.
+- Implemented rare-category suppression and protection against
+  unauthorised constant-category reproduction.
+- Preserved supported categorical variable classes and declared
+  ordinal factor ordering.
+- Implemented numerical maximum likelihood estimation of Dirichlet
+  concentration parameters for compositional observations.
+- Added joint synthetic generation of compositional share variables.
+- Implemented configurable composition totals, including sum-to-one
+  and sum-to-100 constraints.
+- Added explicit composition group specification and validation.
+- Prevented overlapping composition groups and partially selected
+  composition variables.
+- Implemented detection of invalid, incomplete, constant and
+  boundary-valued compositions.
+- Added a unified generation engine combining numerical, Bayesian
+  categorical and joint compositional generation.
+- Integrated categorical and compositional generation capabilities
+  into the public anonymisation generation metadata.
+- Completed the outstanding univariate generation integration tests
+  from Stage 13.
+- Extended automated testing for Bayesian posterior estimation,
+  Dirichlet parameter recovery, compositional constraints,
+  reproducibility, categorical ordering and privacy safeguards.
+- Added 228 Stage 14 passing test assertions and 9 outstanding
+  Stage 13 integration assertions.
+- Successfully completed the full test suite with 3,009 passing
+  assertions, zero failures, zero warnings and zero skipped tests.
