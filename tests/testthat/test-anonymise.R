@@ -2630,3 +2630,45 @@ test_that("Public results do not automatically retain missingness profiles", {
     expect_null(result$data)
 
 })
+
+
+#### 28. Multivariate Dependence Profiling Integration ####
+
+test_that("Dependence profiling is available in generation metadata", {
+
+    result = anonymise(
+        data = anonymise_test_data(),
+        warn = FALSE
+    )
+
+    expect_true(
+        is.list(
+            result$generation$dependence
+        )
+    )
+
+    expect_true(
+        result$generation$dependence$available
+    )
+
+    expect_false(
+        result$generation$dependence$performed
+    )
+
+    expect_identical(
+        result$generation$dependence$status,
+        "not_performed"
+    )
+
+    expect_true(
+        result$generation$dependence$local_only
+    )
+
+    expect_false(
+        result$generation$dependence$model_fitted
+    )
+
+    expect_false(
+        result$generation$dependence$dependence_preserved
+    )
+})

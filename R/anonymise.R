@@ -47,11 +47,10 @@
 
 #### 2. Generation Information ####
 
-.anon_create_generation = function(
-    arguments
-) {
+.anon_create_generation = function(arguments) {
 
     list(
+
         status = "not_implemented",
 
         performed = FALSE,
@@ -89,6 +88,15 @@
             mechanism_identified = FALSE,
             model_fitted = FALSE,
             missingness_generated = FALSE
+        ),
+
+        dependence = list(
+            available = TRUE,
+            performed = FALSE,
+            status = "not_performed",
+            local_only = TRUE,
+            model_fitted = FALSE,
+            dependence_preserved = FALSE
         ),
 
         models = NULL,

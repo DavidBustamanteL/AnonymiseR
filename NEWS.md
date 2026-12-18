@@ -497,3 +497,30 @@
 * Added ten passing public-interface integration assertions.
 * Added 311 passing test assertions in total.
 * Cumulative test results: 2052 PASS, 0 FAIL, 0 WARN, 0 SKIP.
+
+
+### Stage 11: Multivariate Dependence Profiling
+
+- Implemented automatic association measure selection based on
+  numerical, binary, nominal and ordinal variable types.
+- Added Pearson, Spearman and Kendall correlation coefficients.
+- Added Phi and point-biserial correlation coefficients.
+- Implemented Cramer's V and bias-corrected Cramer's V.
+- Implemented the correlation ratio (eta and eta-squared) for
+  categorical-numerical associations.
+- Added covariance and numerical correlation matrices.
+- Implemented pairwise sample-size matrices and complete-case
+  dependence profiling.
+- Added matrix diagnostics for positive semidefiniteness, positive
+  definiteness, rank, singularity, eigenvalues and condition numbers.
+- Implemented computational safeguards for categorical associations
+  and Kendall correlations.
+- Added privacy-aware exclusion of identifiers and potential identifiers
+  from dependence profiling.
+- Integrated dependence profiling availability into the public
+  anonymisation generation metadata.
+- Extended automated testing for multivariate statistical associations,
+  matrix diagnostics, missingness and privacy safeguards.
+  - Added 235 passing test assertions.
+- Successfully completed the full test suite with 2,287 passing
+  assertions, zero failures, zero warnings and zero skipped tests.

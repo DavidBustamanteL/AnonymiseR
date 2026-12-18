@@ -3029,6 +3029,210 @@ example_missingness_profile$
 devtools::test(filter = "missingness")
 
 
+###### 6.97. Multivariate Dependence Configuration ####
+
+dependence_config = AnonymiseR:::.anon_dependence_config()
+
+dependence_config
+
+
+###### 6.98. Multivariate Dependence Profiling ####
+
+dependence_profile = AnonymiseR:::.anon_profile_dependence(
+    data = example_data,
+    config = dependence_config
+)
+
+names(dependence_profile)
+
+dependence_profile$summary
+
+
+###### 6.99. Dependence Variable Selection ####
+
+dependence_profile$selection
+
+
+###### 6.100. Pairwise Statistical Associations ####
+
+dependence_profile$pairwise
+
+
+###### 6.101. Primary Association Measures ####
+
+dependence_profile$pairwise[
+    ,
+    c(
+        "variable_x",
+        "variable_y",
+        "primary_measure",
+        "primary_value",
+        "n_complete",
+        "status"
+    )
+]
+
+
+###### 6.102. Pearson Correlation Matrix ####
+
+round(
+    dependence_profile$matrices$pearson,
+    4
+)
+
+
+###### 6.103. Spearman Correlation Matrix ####
+
+round(
+    dependence_profile$matrices$spearman,
+    4
+)
+
+
+###### 6.104. Kendall Correlation Matrix ####
+
+round(
+    dependence_profile$matrices$kendall,
+    4
+)
+
+
+###### 6.105. Covariance Matrix ####
+
+round(
+    dependence_profile$matrices$covariance,
+    4
+)
+
+
+###### 6.106. Pairwise Sample-Size Matrix ####
+
+dependence_profile$matrices$sample_sizes
+
+
+###### 6.107. Complete-Case Sample Size ####
+
+dependence_profile$matrices$n_complete
+
+
+###### 6.108. Matrix Diagnostics ####
+
+dependence_profile$diagnostics
+
+
+###### 6.109. Pearson Matrix Diagnostics ####
+
+dependence_profile$diagnostics$pearson
+
+
+###### 6.110. Categorical Associations ####
+
+subset(
+    dependence_profile$pairwise,
+    primary_measure == "cramers_v"
+)
+
+
+###### 6.111. Mixed Associations ####
+
+subset(
+    dependence_profile$pairwise,
+    primary_measure %in% c(
+        "eta",
+        "point_biserial"
+    )
+)
+
+
+###### 6.112. Ordinal Associations ####
+
+subset(
+    dependence_profile$pairwise,
+    type_x == "ordinal" |
+        type_y == "ordinal"
+)
+
+
+###### 6.113. Excluded Variables ####
+
+subset(
+    dependence_profile$selection,
+    !included
+)
+
+
+###### 6.114. Complete-Case Dependence Profiling ####
+
+dependence_complete = AnonymiseR:::.anon_profile_dependence(
+    data = example_data,
+    config = AnonymiseR:::.anon_dependence_config(
+        matrix_use = "complete.obs"
+    )
+)
+
+dependence_complete$matrices$sample_sizes
+
+dependence_complete$matrices$pearson
+
+
+###### 6.115. Privacy Metadata ####
+
+dependence_profile$privacy
+
+
+###### 6.116. Correlation Matrix Visualisation ####
+
+dependence_correlation = as.data.frame(
+    as.table(
+        dependence_profile$matrices$pearson
+    )
+)
+
+names(dependence_correlation) = c(
+    "Variable_X",
+    "Variable_Y",
+    "Correlation"
+)
+
+ggplot(
+    dependence_correlation,
+    aes(
+        x = Variable_X,
+        y = Variable_Y,
+        fill = Correlation
+    )
+) +
+    geom_tile(
+        colour = "white"
+    ) +
+    geom_text(
+        aes(
+            label = round(Correlation, 2)
+        )
+    ) +
+    scale_fill_gradient2(
+        low = "steelblue",
+        mid = "white",
+        high = "firebrick",
+        midpoint = 0,
+        limits = c(-1, 1)
+    ) +
+    labs(
+        title = "Pearson Correlation Matrix",
+        x = NULL,
+        y = NULL
+    ) +
+    coord_equal() +
+    theme_minimal()
+
+
+###### 6.117. Automated Dependence Tests ####
+
+devtools::test(
+    filter = "dependence"
+)
+
+
 #### 7. Privacy Warnings ####
 
 devtools::load_all()
