@@ -109,6 +109,17 @@
             models_selected = FALSE
         ),
 
+        univariate = list(
+            available = TRUE,
+            performed = FALSE,
+            status = "not_performed",
+            local_only = TRUE,
+            observations_generated = FALSE,
+            dependence_preserved = FALSE,
+            missingness_generated = FALSE,
+            constraints_enforced = FALSE
+        ),
+
         models = NULL,
 
         diagnostics = NULL

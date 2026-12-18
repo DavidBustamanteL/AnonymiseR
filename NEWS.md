@@ -562,3 +562,41 @@
 - Added 220 passing test assertions.
 - Successfully completed the full test suite with 2,507 passing
   assertions.
+
+
+  ## Stage 13: Univariate Synthetic Data Generation
+
+- Implemented independent synthetic observation generation from
+  fitted statistical distribution models.
+- Added generation methods for normal, log-normal, exponential,
+  gamma, Weibull, logistic and beta distributions.
+- Added Poisson, negative binomial, geometric, binomial, Bernoulli
+  and discretised normal synthetic generation.
+- Implemented configurable synthetic sample sizes.
+- Added reproducible random generation and explicit seed management.
+- Implemented distribution parameter and generated observation
+  validation.
+- Added selective variable generation while retaining original
+  column ordering.
+- Maintained consistent variable selection behaviour, including
+  consolidation of duplicate selections.
+- Implemented restoration of supported numerical, integer, logical,
+  factor, character, date, datetime and duration variable classes.
+- Added safeguards against silent rounding and invalid integer
+  storage conversion.
+- Implemented explicit protection against unauthorised reproduction
+  of constant values.
+- Added generation failure diagnostics and configurable failure
+  handling.
+- Implemented dataset-level synthetic generation summaries.
+- Prevented automatic copying or empirical resampling of original
+  sensitive observations.
+- Maintained privacy-aware exclusion of potential identifiers.
+- Integrated univariate generation availability into the public
+  anonymisation generation metadata.
+- Extended automated testing for distribution generation,
+  statistical moment recovery, reproducibility, variable selection,
+  class restoration and privacy safeguards.
+- Added 265 passing test assertions.
+- Successfully completed the full test suite with 2,772 passing
+  assertions, zero failures, zero warnings and zero skipped tests.

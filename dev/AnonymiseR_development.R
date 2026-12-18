@@ -4374,6 +4374,296 @@ devtools::test(filter = "print")
 devtools::test(filter = "summary")
 
 
+###### 8.31. Univariate Generation Configuration ####
+
+univariate_config =
+    AnonymiseR:::.anon_univariate_config()
+
+univariate_config
+
+
+###### 8.32. Individual Normal Model Generation ####
+
+synthetic_height =
+    AnonymiseR:::.anon_generate_model(
+        fit = normal_fit,
+        n = 500,
+        seed = 123
+    )
+
+head(synthetic_height$values)
+
+summary(synthetic_height$values)
+
+
+###### 8.33. Individual Log-Normal Model Generation ####
+
+synthetic_income =
+    AnonymiseR:::.anon_generate_model(
+        fit = lognormal_fit,
+        n = 500,
+        seed = 123
+    )
+
+head(synthetic_income$values)
+
+summary(synthetic_income$values)
+
+
+###### 8.34. Individual Poisson Model Generation ####
+
+synthetic_children =
+    AnonymiseR:::.anon_generate_model(
+        fit = poisson_fit,
+        n = 500,
+        seed = 123
+    )
+
+table(synthetic_children$values)
+
+
+###### 8.35. Complete Univariate Generation ####
+
+synthetic_result =
+    AnonymiseR:::.anon_generate_univariate(
+        data = example_data,
+        n = 500,
+        seed = 123
+    )
+
+synthetic_result$status
+
+synthetic_result$counts
+
+synthetic_result$summary
+
+
+###### 8.36. Extract Synthetic Dataset ####
+
+synthetic_data = synthetic_result$data
+
+head(synthetic_data)
+
+str(synthetic_data)
+
+summary(synthetic_data)
+
+dim(synthetic_data)
+
+
+###### 8.37. Original and Synthetic Dimensions ####
+
+rbind(
+    Original = dim(example_data),
+    Synthetic = dim(synthetic_data)
+)
+
+
+###### 8.38. Selective Synthetic Generation ####
+
+synthetic_selected =
+    AnonymiseR:::.anon_generate_univariate(
+        data = example_data,
+        variables = c(
+            "income",
+            "height",
+            "children",
+            "employed"
+        ),
+        n = 250,
+        seed = 123
+    )
+
+head(synthetic_selected$data)
+
+synthetic_selected$summary
+
+
+###### 8.39. Larger Synthetic Dataset ####
+
+synthetic_large =
+    AnonymiseR:::.anon_generate_univariate(
+        data = example_data,
+        variables = c(
+            "income",
+            "height"
+        ),
+        n = 5000,
+        seed = 123
+    )
+
+dim(synthetic_large$data)
+
+
+###### 8.40. Original and Synthetic Income Statistics ####
+
+income_comparison = data.frame(
+
+    Dataset = c(
+        "Original",
+        "Synthetic"
+    ),
+
+    N = c(
+        sum(!is.na(example_data$income)),
+        nrow(synthetic_data)
+    ),
+
+    Mean = c(
+        mean(
+            example_data$income,
+            na.rm = TRUE
+        ),
+        mean(synthetic_data$income)
+    ),
+
+    Median = c(
+        median(
+            example_data$income,
+            na.rm = TRUE
+        ),
+        median(synthetic_data$income)
+    ),
+
+    SD = c(
+        sd(
+            example_data$income,
+            na.rm = TRUE
+        ),
+        sd(synthetic_data$income)
+    )
+)
+
+income_comparison
+
+
+###### 8.41. Original and Synthetic Distribution Comparison ####
+
+generated_numeric_variables = intersect(
+    c(
+        "age",
+        "income",
+        "height",
+        "children"
+    ),
+    names(synthetic_data)
+)
+
+original_long = example_data %>%
+    select(
+        all_of(generated_numeric_variables)
+    ) %>%
+    mutate(
+        Dataset = "Original"
+    ) %>%
+    pivot_longer(
+        cols = -Dataset,
+        names_to = "Variable",
+        values_to = "Value"
+    )
+
+synthetic_long = synthetic_data %>%
+    select(
+        all_of(generated_numeric_variables)
+    ) %>%
+    mutate(
+        Dataset = "Synthetic"
+    ) %>%
+    pivot_longer(
+        cols = -Dataset,
+        names_to = "Variable",
+        values_to = "Value"
+    )
+
+comparison_long = bind_rows(
+    original_long,
+    synthetic_long
+)
+
+ggplot(
+    comparison_long,
+    aes(
+        x = Value,
+        colour = Dataset,
+        fill = Dataset
+    )
+) +
+    geom_density(
+        alpha = 0.2,
+        na.rm = TRUE
+    ) +
+    facet_wrap(
+        ~ Variable,
+        scales = "free",
+        ncol = 2
+    ) +
+    scale_colour_manual(
+        values = c(
+            "Original" = "steelblue",
+            "Synthetic" = "firebrick"
+        )
+    ) +
+    scale_fill_manual(
+        values = c(
+            "Original" = "steelblue",
+            "Synthetic" = "firebrick"
+        )
+    ) +
+    labs(
+        title = "Original and Synthetic Distributions",
+        subtitle = "Independent parametric synthetic generation",
+        x = NULL,
+        y = "Density"
+    ) +
+    theme_minimal()
+
+
+###### 8.42. Generated Binary Variable Comparison ####
+
+prop.table(
+    table(example_data$employed)
+)
+
+prop.table(
+    table(synthetic_data$employed)
+)
+
+
+###### 8.43. Excluded and Deferred Variables ####
+
+subset(
+    synthetic_result$summary,
+    !generated
+)
+
+
+###### 8.44. Reproducibility Verification ####
+
+synthetic_repeated =
+    AnonymiseR:::.anon_generate_univariate(
+        data = example_data,
+        n = 500,
+        seed = 123
+    )
+
+identical(
+    synthetic_data,
+    synthetic_repeated$data
+)
+
+
+###### 8.45. Generation Privacy Metadata ####
+
+synthetic_result$privacy
+
+
+###### 8.46. Automated Univariate Generation Tests ####
+
+devtools::test(
+    filter = "univariate"
+)
+
+
 #### 9. Statistical Utility ####
 
 #### 10. Privacy Assessment ####
