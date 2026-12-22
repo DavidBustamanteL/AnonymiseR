@@ -1,5 +1,7 @@
 # AnonymiseR
 
+[![DOI](https://zenodo.org/records/25531656.svg)](https://zenodo.org/records/25531656)
+
 **Privacy-Preserving Synthetic Data for AI-Assisted Workflows**
 
 ![Development Status](https://img.shields.io/badge/status-under_development-orange)
