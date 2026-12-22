@@ -160,6 +160,19 @@
             dependence_diagnostics_available = TRUE
         ),
 
+        constraints = list(
+            available = TRUE,
+            performed = FALSE,
+            status = "not_performed",
+            local_only = TRUE,
+            constraints_validated = FALSE,
+            violations_assessed = FALSE,
+            deterministic_repair_performed = FALSE,
+            rejection_performed = FALSE,
+            regeneration_performed = FALSE,
+            constraints_satisfied = FALSE
+        ),
+
         models = NULL,
 
         diagnostics = NULL

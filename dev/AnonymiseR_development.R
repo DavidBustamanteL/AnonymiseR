@@ -6052,6 +6052,524 @@ devtools::test(
 )
 
 
+###### 8.125. Constraint Enforcement Configuration ####
+
+constraints_config =
+    AnonymiseR:::.anon_constraints_config()
+
+constraints_config
+
+
+###### 8.126. Variable-Specific Constraint Specification ####
+
+variable_constraints = list(
+
+    age = list(
+        min = 18,
+        max = 80,
+        integer = TRUE
+    ),
+
+    income = list(
+        min = 0
+    ),
+
+    children = list(
+        min = 0,
+        integer = TRUE
+    ),
+
+    year = list(
+        values = 2020:2026
+    )
+)
+
+variable_constraints
+
+
+###### 8.127. Original Data Constraint Validation ####
+
+original_constraint_assessment =
+    AnonymiseR:::.anon_check_constraints(
+        data = example_data,
+        constraints = variable_constraints
+    )
+
+original_constraint_assessment$summary
+
+original_constraint_assessment$counts
+
+
+###### 8.128. Unconstrained Synthetic Data Generation ####
+
+unconstrained_result =
+    AnonymiseR:::.anon_generate_multivariate_complete(
+        data = example_data,
+        n = 500,
+        seed = 123,
+
+        assess_dependence = FALSE
+    )
+
+unconstrained_data =
+    unconstrained_result$data
+
+
+###### 8.129. Synthetic Constraint Violations ####
+
+unconstrained_assessment =
+    AnonymiseR:::.anon_check_constraints(
+        data = unconstrained_data,
+
+        constraints =
+            variable_constraints
+    )
+
+unconstrained_assessment$summary
+
+unconstrained_assessment$counts
+
+
+###### 8.130. Identification of Invalid Synthetic Observations ####
+
+invalid_observations =
+    unconstrained_data[
+        !unconstrained_assessment$row_valid,
+        ,
+        drop = FALSE
+    ]
+
+head(invalid_observations)
+
+nrow(invalid_observations)
+
+
+###### 8.131. Constraint-Based Rejection ####
+
+rejected_result =
+    AnonymiseR:::.anon_reject_invalid(
+        data = unconstrained_data,
+
+        constraints =
+            variable_constraints
+    )
+
+rejected_result$n_accepted
+
+rejected_result$n_rejected
+
+
+###### 8.132. Constrained Multivariate Synthetic Generation ####
+
+constrained_result =
+    AnonymiseR:::.anon_generate_constrained(
+        data = example_data,
+
+        n = 500,
+
+        constraints =
+            variable_constraints,
+
+        seed = 123
+    )
+
+constrained_result$status
+
+constrained_result$counts
+
+constrained_result$attempts
+
+
+###### 8.133. Extract Constrained Synthetic Dataset ####
+
+constrained_data =
+    constrained_result$data
+
+head(constrained_data)
+
+str(constrained_data)
+
+summary(constrained_data)
+
+
+###### 8.134. Final Constraint Assessment ####
+
+constrained_result$assessment$summary
+
+constrained_result$assessment$satisfied
+
+
+###### 8.135. Synthetic Age Range Verification ####
+
+range(
+    constrained_data$age
+)
+
+all(
+    constrained_data$age >= 18 &
+        constrained_data$age <= 80
+)
+
+
+###### 8.136. Synthetic Income Constraint Verification ####
+
+min(
+    constrained_data$income
+)
+
+all(
+    constrained_data$income >= 0
+)
+
+
+###### 8.137. Synthetic Children Constraint Verification ####
+
+all(
+    constrained_data$children >= 0
+)
+
+all(
+    constrained_data$children ==
+        floor(constrained_data$children)
+)
+
+
+###### 8.138. Synthetic Year Constraint Verification ####
+
+sort(
+    unique(
+        constrained_data$year
+    )
+)
+
+all(
+    constrained_data$year %in%
+        2020:2026
+)
+
+
+###### 8.139. Accounting Identity Example ####
+
+set.seed(123)
+
+accounting_data = data.frame(
+
+    labour_income = rlnorm(
+        1000,
+        meanlog = 10,
+        sdlog = 0.5
+    ),
+
+    capital_income = rlnorm(
+        1000,
+        meanlog = 7,
+        sdlog = 0.8
+    )
+)
+
+accounting_data$total_income =
+    accounting_data$labour_income +
+    accounting_data$capital_income
+
+head(accounting_data)
+
+
+###### 8.140. Accounting Identity Specification ####
+
+accounting_rules = list(
+
+    total_income_identity = list(
+
+        type = "sum",
+
+        components = c(
+            "labour_income",
+            "capital_income"
+        ),
+
+        target = "total_income",
+
+        repair = TRUE
+    )
+)
+
+accounting_rules
+
+
+###### 8.141. Constrained Accounting Generation ####
+
+synthetic_accounting =
+    AnonymiseR:::.anon_generate_constrained(
+        data = accounting_data,
+
+        n = 500,
+
+        rules = accounting_rules,
+
+        seed = 123
+    )
+
+head(
+    synthetic_accounting$data
+)
+
+
+###### 8.142. Accounting Identity Verification ####
+
+accounting_difference =
+
+    synthetic_accounting$data$total_income -
+
+    (
+        synthetic_accounting$data$labour_income +
+        synthetic_accounting$data$capital_income
+    )
+
+summary(accounting_difference)
+
+all(
+    abs(accounting_difference) < 1e-8
+)
+
+
+###### 8.143. Conditional Structural Zero Example ####
+
+employment_data = example_data
+
+set.seed(123)
+
+employment_data$hours =
+    ifelse(
+
+        employment_data$employed,
+
+        pmax(
+            0,
+            rnorm(
+                nrow(employment_data),
+                mean = 35,
+                sd = 5
+            )
+        ),
+
+        0
+    )
+
+head(
+    employment_data[
+        ,
+        c(
+            "employed",
+            "hours"
+        )
+    ]
+)
+
+
+###### 8.144. Structural Zero Constraint Specification ####
+
+employment_rules = list(
+
+    unemployment_hours = list(
+        type = "conditional",
+        when = "employed",
+        equals = FALSE,
+        target = "hours",
+        value = 0,
+        repair = TRUE
+    )
+)
+
+employment_rules
+
+
+###### 8.145. Constrained Employment Generation ####
+
+synthetic_employment =
+    AnonymiseR:::.anon_generate_constrained(
+        data = employment_data,
+
+        variables = c(
+            "employed",
+            "hours",
+            "income"
+        ),
+
+        constraints = list(
+            hours = list(
+                min = 0
+            )
+        ),
+
+        rules =
+            employment_rules,
+
+        n = 500,
+
+        seed = 123
+    )
+
+
+###### 8.146. Structural Zero Verification ####
+
+all(
+
+    synthetic_employment$data$hours[
+        !synthetic_employment$data$employed
+    ] == 0
+)
+
+synthetic_employment$assessment$summary
+
+
+###### 8.147. Structural Zero Visualisation ####
+
+ggplot(
+
+    synthetic_employment$data,
+
+    aes(
+        x = factor(employed),
+        y = hours,
+        fill = factor(employed)
+    )
+) +
+    geom_boxplot(
+        alpha = 0.7
+    ) +
+    labs(
+        title = "Synthetic Employment and Working Hours",
+        x = "Employment status",
+        y = "Weekly working hours"
+    ) +
+    theme_minimal() +
+    theme(
+        legend.position = "none"
+    )
+
+
+###### 8.148. Compositional Constraint Specification ####
+
+composition_rules = list(
+
+    expenditure_total = list(
+        type = "sum",
+
+        components = c(
+            "housing",
+            "food",
+            "transport",
+            "other"
+        ),
+
+        total = 1,
+
+        tolerance = 1e-8
+    )
+)
+
+composition_rules
+
+
+###### 8.149. Constrained Compositional Generation ####
+
+constrained_composition =
+    AnonymiseR:::.anon_generate_constrained(
+        data = example_data_extended,
+
+        n = 500,
+
+        compositions = list(
+            expenditure = c(
+                "housing",
+                "food",
+                "transport",
+                "other"
+            )
+        ),
+
+        constraints =
+            variable_constraints,
+
+        rules =
+            composition_rules,
+
+        seed = 123
+    )
+
+constrained_composition$assessment$summary
+
+
+###### 8.150. Composition Total Verification ####
+
+composition_totals = rowSums(
+
+    constrained_composition$data[
+        ,
+        c(
+            "housing",
+            "food",
+            "transport",
+            "other"
+        )
+    ]
+)
+
+summary(composition_totals)
+
+all(
+    abs(composition_totals - 1) < 1e-8
+)
+
+
+###### 8.151. Dependence Utility After Constraint Enforcement ####
+
+constrained_result$dependence_utility$summary
+
+constrained_result$dependence_utility$by_measure
+
+
+###### 8.152. Constraint Enforcement Diagnostics ####
+
+constrained_result$attempts
+
+constrained_result$counts
+
+constrained_result$generation
+
+
+###### 8.153. Constraint Enforcement Reproducibility ####
+
+constrained_repeated =
+    AnonymiseR:::.anon_generate_constrained(
+        data = example_data,
+
+        n = 500,
+
+        constraints =
+            variable_constraints,
+
+        seed = 123
+    )
+
+identical(
+    constrained_result$data,
+    constrained_repeated$data
+)
+
+
+###### 8.154. Constraint Privacy Metadata ####
+
+constrained_result$privacy
+
+
+###### 8.155. Automated Constraint Enforcement Tests ####
+
+devtools::test(
+    filter = "^constraints$"
+)
+
+
 #### 9. Statistical Utility ####
 
 #### 10. Privacy Assessment ####

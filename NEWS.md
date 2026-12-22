@@ -711,3 +711,24 @@
 - Added 135 passing test assertions.
 - Successfully completed the full test suite with 3,320 passing
   assertions, zero failures, zero warnings and zero skipped tests.
+
+
+### Stage 16 — Constraints and Structural Consistency
+
+- Implemented variable-specific minimum, maximum, integer and allowed-value constraints.
+- Added cross-variable relational constraints for compatible numerical and temporal variables.
+- Implemented accounting identities and compositional total constraints.
+- Added conditional constraints and structural-zero enforcement.
+- Implemented dataset-specific constraint specification validation.
+- Added constraint diagnostics, violation rates and missing-value handling.
+- Implemented explicitly authorised deterministic constraint repairs.
+- Added simultaneous constraint assessment following deterministic repairs.
+- Implemented constraint-based rejection sampling and iterative synthetic batch regeneration.
+- Added generated batch schema consistency checks.
+- Implemented configurable regeneration limits and partial-generation handling.
+- Integrated constraint enforcement with multivariate synthetic data generation.
+- Added dependence utility assessment following constraint enforcement.
+- Extended generation metadata with structural consistency diagnostics.
+- Preserved privacy safeguards and explicit limitations concerning anonymity guarantees.
+- Added 110 passing test assertions.
+- Full test suite: 3,430 passed, 0 failures, 0 warnings, 0 skipped.

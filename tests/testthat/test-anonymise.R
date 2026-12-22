@@ -2975,3 +2975,66 @@ test_that("Complete multivariate generation capabilities are registered", {
             dependence_diagnostics_available
     )
 })
+
+#### 35. Constraint Enforcement Integration ####
+
+test_that("Constraint enforcement is available in generation metadata", {
+
+    result = anonymise(
+        data = anonymise_test_data(),
+        warn = FALSE
+    )
+
+    expect_true(
+        is.list(
+            result$generation$constraints
+        )
+    )
+
+    expect_true(
+        result$generation$constraints$available
+    )
+
+    expect_false(
+        result$generation$constraints$performed
+    )
+
+    expect_identical(
+        result$generation$constraints$status,
+        "not_performed"
+    )
+
+    expect_true(
+        result$generation$constraints$local_only
+    )
+
+    expect_false(
+        result$generation$constraints$
+            constraints_validated
+    )
+
+    expect_false(
+        result$generation$constraints$
+            violations_assessed
+    )
+
+    expect_false(
+        result$generation$constraints$
+            deterministic_repair_performed
+    )
+
+    expect_false(
+        result$generation$constraints$
+            rejection_performed
+    )
+
+    expect_false(
+        result$generation$constraints$
+            regeneration_performed
+    )
+
+    expect_false(
+        result$generation$constraints$
+            constraints_satisfied
+    )
+})
