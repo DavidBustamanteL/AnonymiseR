@@ -1,6 +1,6 @@
 # AnonymiseR
 
-[![DOI](https://zenodo.org/records/25531656.svg)](https://zenodo.org/records/25531656)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25531656.svg)](https://doi.org/10.5281/zenodo.25531656)
 
 **Privacy-Preserving Synthetic Data for AI-Assisted Workflows**
 
