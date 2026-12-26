@@ -3648,7 +3648,10 @@
     types = NULL,
     config = .anon_utility_config(),
     distribution_config =
-        .anon_utility_distribution_config()
+        .anon_utility_distribution_config(),
+    models = NULL,
+    analytical_config =
+        .anon_utility_analytical_config()
 ) {
 
     .anon_validate_data(original)
@@ -3743,6 +3746,21 @@
             config = distribution_config
         )
 
+    analytical =
+        NULL
+
+    if (!is.null(models)) {
+
+        analytical =
+
+            .anon_assess_analytical_utility(
+                original = original,
+                synthetic = synthetic,
+                models = models,
+                config = analytical_config
+            )
+    }
+
     distributional_summary = list(
 
         n_variables =
@@ -3808,6 +3826,20 @@
             "partially_assessed"
     }
 
+    if (
+        !is.null(analytical) &&
+        status == "assessed" &&
+        analytical$status %in%
+            c(
+                "partially_assessed",
+                "not_assessed"
+            )
+    ) {
+
+        status =
+            "partially_assessed"
+    }
+
     structure(
 
         list(
@@ -3827,6 +3859,9 @@
             missing_dependence =
                 missing_dependence,
 
+            analytical =
+                analytical,
+
             overall =
                 overall,
 
@@ -3841,6 +3876,17 @@
                 multivariate =
                     multivariate$summary,
 
+                analytical = if (
+                    !is.null(analytical)
+                ) {
+
+                    analytical$summary
+
+                } else {
+
+                    NULL
+                },
+
                 overall_score =
                     overall$score,
 
@@ -3854,7 +3900,11 @@
             assessment = list(
 
                 performed =
-                    univariate$assessment$performed,
+                    univariate$assessment$performed ||
+                    (
+                        !is.null(analytical) &&
+                        analytical$assessment$performed
+                    ),
 
                 univariate_assessed =
                     univariate$assessment$univariate_assessed,
@@ -3871,7 +3921,12 @@
                     ),
 
                 analytical_assessed =
-                    FALSE,
+
+                    !is.null(analytical) &&
+
+                    analytical$
+                        assessment$
+                        analytical_assessed,
 
                 overall_score_available =
                     is.finite(overall$score)
@@ -3883,7 +3938,18 @@
                     config,
 
                 distributional =
-                    distribution_config
+                    distribution_config,
+
+                analytical = if (
+                    !is.null(analytical)
+                ) {
+
+                    analytical$configuration
+
+                } else {
+
+                    NULL
+                }
             ),
 
             privacy = list(
@@ -3895,5 +3961,1944 @@
         ),
 
         class = "anonymiser_statistical_utility"
+    )
+}
+
+
+#### 21. Analytical Utility Configuration ####
+
+.anon_utility_analytical_config = function(
+    conf_level = 0.95,
+    min_complete = 30L,
+    sign_tolerance = 1e-8,
+    assess_prediction = TRUE
+) {
+
+    .anon_validate_numeric(
+        value = conf_level,
+        argument = "conf_level",
+        minimum = .Machine$double.eps,
+        maximum = 1 - .Machine$double.eps
+    )
+
+    .anon_validate_numeric(
+        value = min_complete,
+        argument = "min_complete",
+        minimum = 5,
+        integer = TRUE
+    )
+
+    .anon_validate_numeric(
+        value = sign_tolerance,
+        argument = "sign_tolerance",
+        minimum = 0
+    )
+
+    .anon_validate_logical(
+        value = assess_prediction,
+        argument = "assess_prediction"
+    )
+
+    list(
+        conf_level = conf_level,
+        min_complete = as.integer(min_complete),
+        sign_tolerance = sign_tolerance,
+        assess_prediction = assess_prediction
+    )
+}
+
+
+#### 22. EconR Backend Management ####
+
+###### 22.1. Supported Analytical Models ####
+
+.anon_utility_analytical_models = function() {
+
+    c(
+        "lm",
+        "logit",
+        "probit"
+    )
+}
+
+
+###### 22.2. EconR Availability ####
+
+.anon_utility_econr_available = function() {
+
+    requireNamespace(
+        "EconR",
+        quietly = TRUE
+    )
+}
+
+
+###### 22.3. EconR Backend Validation ####
+
+.anon_utility_require_econr = function() {
+
+    if (
+        !.anon_utility_econr_available()
+    ) {
+
+        stop(
+            paste0(
+                "Analytical utility assessment requires EconR. ",
+                "Install EconR before requesting econometric utility assessment."
+            ),
+            call. = FALSE
+        )
+    }
+
+    invisible(TRUE)
+}
+
+
+#### 23. Analytical Model Specification ####
+
+###### 23.1. Individual Model Validation ####
+
+.anon_utility_validate_analytical_model = function(
+    specification
+) {
+
+    allowed = c(
+        "formula",
+        "model",
+        "vcov",
+        "event"
+    )
+
+    .anon_constraints_named_list(
+        specification,
+        "model specification"
+    )
+
+    if (
+        !all(names(specification) %in% allowed)
+    ) {
+
+        stop(
+            "Unknown analytical model specification field.",
+            call. = FALSE
+        )
+    }
+
+    formula =
+        specification$formula
+
+    if (
+        !inherits(formula, "formula") ||
+        length(formula) != 3L ||
+        !is.name(formula[[2L]])
+    ) {
+
+        stop(
+            "Analytical models require a two-sided formula with a single response variable.",
+            call. = FALSE
+        )
+    }
+
+    .anon_validate_choice(
+        value = specification$model,
+        choices = .anon_utility_analytical_models(),
+        argument = "model"
+    )
+
+    if (!is.null(specification$vcov)) {
+
+        if (
+            !is.character(specification$vcov) ||
+            length(specification$vcov) != 1L ||
+            is.na(specification$vcov)
+        ) {
+
+            stop(
+                "vcov must be a single covariance specification.",
+                call. = FALSE
+            )
+        }
+    }
+
+    if (!is.null(specification$event)) {
+
+        if (
+            !is.character(specification$event) ||
+            length(specification$event) != 1L ||
+            is.na(specification$event)
+        ) {
+
+            stop(
+                "event must identify one response category.",
+                call. = FALSE
+            )
+        }
+    }
+
+    invisible(TRUE)
+}
+
+
+###### 23.2. Complete Analytical Model Validation ####
+
+.anon_utility_validate_analytical_models = function(
+    models
+) {
+
+    .anon_constraints_named_list(
+        models,
+        "models"
+    )
+
+    for (specification in models) {
+
+        .anon_utility_validate_analytical_model(
+            specification
+        )
+    }
+
+    invisible(TRUE)
+}
+
+
+#### 24. Analytical Data Preparation ####
+
+###### 24.1. Formula Variable Validation ####
+
+.anon_utility_analytical_variables = function(
+    formula,
+    original,
+    synthetic
+) {
+
+    variables =
+        all.vars(formula)
+
+    unavailable = setdiff(
+
+        variables,
+
+        intersect(
+            names(original),
+            names(synthetic)
+        )
+    )
+
+    if (length(unavailable) > 0L) {
+
+        stop(
+            paste0(
+                "Analytical model variables are unavailable: ",
+                paste(unavailable, collapse = ", "),
+                "."
+            ),
+            call. = FALSE
+        )
+    }
+
+    variables
+}
+
+
+###### 24.2. Binary Response Preparation ####
+
+.anon_utility_prepare_binary_response = function(
+    original,
+    synthetic,
+    event = NULL
+) {
+
+    if (
+        is.numeric(original) ||
+        is.logical(original)
+    ) {
+
+        if (
+            !is.numeric(synthetic) &&
+            !is.logical(synthetic)
+        ) {
+
+            stop(
+                "Incompatible binary response types.",
+                call. = FALSE
+            )
+        }
+
+        valid_original =
+            original[!is.na(original)]
+
+        valid_synthetic =
+            synthetic[!is.na(synthetic)]
+
+        if (
+            !all(valid_original %in% c(0, 1)) ||
+            !all(valid_synthetic %in% c(0, 1))
+        ) {
+
+            stop(
+                "Numerical binary responses must contain zero and one.",
+                call. = FALSE
+            )
+        }
+
+        return(
+
+            list(
+                original = as.integer(original),
+                synthetic = as.integer(synthetic),
+                event = "1"
+            )
+        )
+    }
+
+    if (
+        !(is.factor(original) || is.character(original)) ||
+        !(is.factor(synthetic) || is.character(synthetic))
+    ) {
+
+        stop(
+            "Unsupported binary response type.",
+            call. = FALSE
+        )
+    }
+
+    labels = unique(
+        as.character(
+            original[!is.na(original)]
+        )
+    )
+
+    if (
+        length(labels) != 2L ||
+        is.null(event) ||
+        !event %in% labels
+    ) {
+
+        stop(
+            "Categorical binary responses require two categories and an explicit event.",
+            call. = FALSE
+        )
+    }
+
+    if (
+        !all(
+
+            as.character(
+                synthetic[!is.na(synthetic)]
+            ) %in% labels
+        )
+    ) {
+
+        stop(
+            "Synthetic binary response contains unknown categories.",
+            call. = FALSE
+        )
+    }
+
+    list(
+
+        original =
+            as.integer(
+                as.character(original) == event
+            ),
+
+        synthetic =
+            as.integer(
+                as.character(synthetic) == event
+            ),
+
+        event =
+            event
+    )
+}
+
+
+###### 24.3. Categorical Predictor Harmonisation ####
+
+.anon_utility_harmonise_predictor = function(
+    original,
+    synthetic
+) {
+
+    if (
+        is.factor(original) ||
+        is.character(original)
+    ) {
+
+        if (
+            !is.factor(synthetic) &&
+            !is.character(synthetic)
+        ) {
+
+            stop(
+                "Incompatible categorical predictor types.",
+                call. = FALSE
+            )
+        }
+
+        observed =
+            unique(
+                as.character(
+                    original[!is.na(original)]
+                )
+            )
+
+        levels = if (is.factor(original)) {
+
+            intersect(
+                levels(original),
+                observed
+            )
+
+        } else {
+
+            sort(observed)
+        }
+
+        synthetic_observed =
+            unique(
+                as.character(
+                    synthetic[!is.na(synthetic)]
+                )
+            )
+
+        if (
+            !all(synthetic_observed %in% levels)
+        ) {
+
+            stop(
+                "Synthetic predictor contains unknown categories.",
+                call. = FALSE
+            )
+        }
+
+        return(
+
+            list(
+
+                original =
+                    factor(
+                        as.character(original),
+                        levels = levels,
+                        ordered = is.ordered(original)
+                    ),
+
+                synthetic =
+                    factor(
+                        as.character(synthetic),
+                        levels = levels,
+                        ordered = is.ordered(original)
+                    )
+            )
+        )
+    }
+
+    if (
+        is.logical(original) &&
+        is.logical(synthetic)
+    ) {
+
+        return(
+
+            list(
+                original = original,
+                synthetic = synthetic
+            )
+        )
+    }
+
+    if (
+        is.numeric(original) &&
+        is.numeric(synthetic) &&
+        !is.complex(original) &&
+        !is.complex(synthetic)
+    ) {
+
+        return(
+
+            list(
+                original = original,
+                synthetic = synthetic
+            )
+        )
+    }
+
+    stop(
+        "Incompatible analytical predictor types.",
+        call. = FALSE
+    )
+}
+
+
+###### 24.4. Complete Analytical Observation Selection ####
+
+.anon_utility_analytical_complete = function(
+    formula,
+    data
+) {
+
+    frame =
+        suppressWarnings(
+
+            stats::model.frame(
+                formula = formula,
+                data = data,
+                na.action = stats::na.pass,
+                drop.unused.levels = FALSE
+            )
+        )
+
+    valid =
+        stats::complete.cases(frame)
+
+    for (variable in names(frame)) {
+
+        x =
+            frame[[variable]]
+
+        if (is.numeric(x)) {
+
+            finite = is.finite(x)
+
+            if (is.matrix(finite)) {
+
+                finite =
+                    rowSums(!finite) == 0L
+            }
+
+            valid =
+                valid & finite
+        }
+    }
+
+    data[
+        valid,
+        ,
+        drop = FALSE
+    ]
+}
+
+
+###### 24.5. Complete Analytical Data Preparation ####
+
+.anon_utility_prepare_analytical_data = function(
+    original,
+    synthetic,
+    specification,
+    config = .anon_utility_analytical_config()
+) {
+
+    .anon_utility_validate_analytical_model(
+        specification
+    )
+
+    formula =
+        specification$formula
+
+    model =
+        specification$model
+
+    variables =
+        .anon_utility_analytical_variables(
+            formula,
+            original,
+            synthetic
+        )
+
+    response =
+        as.character(formula[[2L]])
+
+    original =
+        as.data.frame(
+            original[, variables, drop = FALSE]
+        )
+
+    synthetic =
+        as.data.frame(
+            synthetic[, variables, drop = FALSE]
+        )
+
+    n_original =
+        nrow(original)
+
+    n_synthetic =
+        nrow(synthetic)
+
+    event = NULL
+
+    if (model %in% c("logit", "probit")) {
+
+        binary =
+            .anon_utility_prepare_binary_response(
+                original = original[[response]],
+                synthetic = synthetic[[response]],
+                event = specification$event
+            )
+
+        original[[response]] =
+            binary$original
+
+        synthetic[[response]] =
+            binary$synthetic
+
+        event =
+            binary$event
+
+    } else {
+
+        if (
+            !is.numeric(original[[response]]) ||
+            !is.numeric(synthetic[[response]])
+        ) {
+
+            stop(
+                "Linear models require numerical response variables.",
+                call. = FALSE
+            )
+        }
+    }
+
+    predictors =
+        setdiff(
+            variables,
+            response
+        )
+
+    for (variable in predictors) {
+
+        harmonised =
+            .anon_utility_harmonise_predictor(
+                original[[variable]],
+                synthetic[[variable]]
+            )
+
+        original[[variable]] =
+            harmonised$original
+
+        synthetic[[variable]] =
+            harmonised$synthetic
+    }
+
+    original =
+        .anon_utility_analytical_complete(
+            formula,
+            original
+        )
+
+    synthetic =
+        .anon_utility_analytical_complete(
+            formula,
+            synthetic
+        )
+
+    if (
+        nrow(original) < config$min_complete ||
+        nrow(synthetic) < config$min_complete
+    ) {
+
+        stop(
+            "Insufficient complete observations for analytical utility assessment.",
+            call. = FALSE
+        )
+    }
+
+    # Require comparable categorical support and reference levels.
+
+    for (variable in predictors) {
+
+        if (is.factor(original[[variable]])) {
+
+            original_levels = levels(
+                droplevels(original[[variable]])
+            )
+
+            synthetic_levels = levels(
+                droplevels(synthetic[[variable]])
+            )
+
+            if (
+                !identical(
+                    original_levels,
+                    synthetic_levels
+                )
+            ) {
+
+                stop(
+                    paste0(
+                        "Categorical predictor support differs: ",
+                        variable,
+                        "."
+                    ),
+                    call. = FALSE
+                )
+            }
+
+            original[[variable]] =
+                droplevels(original[[variable]])
+
+            synthetic[[variable]] =
+                droplevels(synthetic[[variable]])
+        }
+    }
+
+    if (model %in% c("logit", "probit")) {
+
+        if (
+            length(unique(original[[response]])) != 2L ||
+            length(unique(synthetic[[response]])) != 2L
+        ) {
+
+            stop(
+                "Both binary outcomes must be observed in each estimation sample.",
+                call. = FALSE
+            )
+        }
+    }
+
+    list(
+        original = original,
+        synthetic = synthetic,
+        response = response,
+        event = event,
+        formula = formula,
+        model = model,
+
+        n_original =
+            n_original,
+
+        n_synthetic =
+            n_synthetic,
+
+        n_original_complete =
+            nrow(original),
+
+        n_synthetic_complete =
+            nrow(synthetic)
+    )
+}
+
+
+#### 25. EconR Analytical Model Estimation ####
+
+###### 25.1. Econometric Estimation Dispatch ####
+
+.anon_utility_fit_econr = function(
+    data,
+    specification
+) {
+
+    .anon_utility_require_econr()
+
+    arguments = list(
+        formula = specification$formula,
+        data = data
+    )
+
+    if (!is.null(specification$vcov)) {
+
+        arguments$vcov =
+            specification$vcov
+    }
+
+    model =
+        specification$model
+
+    if (model == "lm") {
+
+        estimator =
+            EconR::econ_lm
+
+    } else {
+
+        estimator =
+            EconR::econ_binary
+
+        arguments$link =
+            model
+    }
+
+    fit = withCallingHandlers(
+
+        do.call(
+            estimator,
+            arguments
+        ),
+
+        warning = function(w) {
+
+            stop(
+                paste0(
+                    "EconR estimation warning: ",
+                    conditionMessage(w)
+                ),
+                call. = FALSE
+            )
+        }
+    )
+
+    if (identical(fit$converged, FALSE)) {
+
+        stop(
+            "EconR model did not converge.",
+            call. = FALSE
+        )
+    }
+
+    fit
+}
+
+
+###### 25.2. Econometric Coefficient Extraction ####
+
+.anon_utility_extract_coefficients = function(
+    fit,
+    conf_level = 0.95
+) {
+
+    coefficients =
+        stats::coef(fit)
+
+    covariance =
+        stats::vcov(fit)
+
+    if (
+        !is.numeric(coefficients) ||
+        is.null(names(coefficients)) ||
+        anyDuplicated(names(coefficients)) > 0L ||
+        !is.matrix(covariance) ||
+        nrow(covariance) != ncol(covariance)
+    ) {
+
+        stop(
+            "Unsupported EconR coefficient or covariance structure.",
+            call. = FALSE
+        )
+    }
+
+    variances =
+        diag(covariance)
+
+    if (is.null(names(variances))) {
+
+        if (
+            length(variances) !=
+                length(coefficients)
+        ) {
+
+            stop(
+                "Coefficient and covariance dimensions differ.",
+                call. = FALSE
+            )
+        }
+
+        names(variances) =
+            names(coefficients)
+    }
+
+    variances =
+        variances[names(coefficients)]
+
+    variances[
+        !is.finite(variances) |
+        variances < 0
+    ] =
+        NA_real_
+
+    standard_errors =
+        sqrt(variances)
+
+    critical =
+        stats::qnorm(
+            (1 + conf_level) / 2
+        )
+
+    data.frame(
+
+        term =
+            names(coefficients),
+
+        estimate =
+            unname(coefficients),
+
+        std_error =
+            unname(standard_errors),
+
+        conf_low =
+            unname(
+                coefficients -
+                    critical * standard_errors
+            ),
+
+        conf_high =
+            unname(
+                coefficients +
+                    critical * standard_errors
+            ),
+
+        stringsAsFactors = FALSE
+    )
+}
+
+
+#### 26. Econometric Coefficient Utility ####
+
+###### 26.1. Sample Size Normalised Standard Errors ####
+
+.anon_utility_normalise_standard_error = function(
+    std_error,
+    n_original,
+    n_synthetic
+) {
+
+    if (
+        n_original <= 0 ||
+        n_synthetic <= 0
+    ) {
+
+        return(
+            rep(
+                NA_real_,
+                length(std_error)
+            )
+        )
+    }
+
+    std_error *
+        sqrt(
+            n_synthetic /
+                n_original
+        )
+}
+
+
+###### 26.2. Coefficient Direction ####
+
+.anon_utility_coefficient_direction = function(
+    x,
+    tolerance = 1e-8
+) {
+
+    result =
+        sign(x)
+
+    result[
+        !is.na(x) &
+            abs(x) <= tolerance
+    ] =
+        0
+
+    result
+}
+
+
+###### 26.3. Confidence Interval Overlap ####
+
+.anon_utility_interval_overlap = function(
+    lower_original,
+    upper_original,
+    lower_synthetic,
+    upper_synthetic
+) {
+
+    pmax(
+
+        0,
+
+        pmin(
+            upper_original,
+            upper_synthetic
+        ) -
+
+        pmax(
+            lower_original,
+            lower_synthetic
+        )
+    )
+}
+
+
+###### 26.4. Econometric Coefficient Comparison ####
+
+.anon_utility_compare_coefficients = function(
+    original,
+    synthetic,
+    n_original,
+    n_synthetic,
+    config = .anon_utility_analytical_config()
+) {
+
+    terms =
+        union(
+            original$term,
+            synthetic$term
+        )
+
+    i =
+        match(
+            terms,
+            original$term
+        )
+
+    j =
+        match(
+            terms,
+            synthetic$term
+        )
+
+    beta_original =
+        original$estimate[i]
+
+    beta_synthetic =
+        synthetic$estimate[j]
+
+    se_original =
+        original$std_error[i]
+
+    se_synthetic =
+        synthetic$std_error[j]
+
+    se_normalised =
+
+        .anon_utility_normalise_standard_error(
+            std_error = se_synthetic,
+            n_original = n_original,
+            n_synthetic = n_synthetic
+        )
+
+    difference =
+        beta_synthetic -
+        beta_original
+
+    comparable =
+        is.finite(beta_original) &
+        is.finite(beta_synthetic)
+
+    same_sign =
+
+        .anon_utility_coefficient_direction(
+            beta_original,
+            config$sign_tolerance
+        ) ==
+
+        .anon_utility_coefficient_direction(
+            beta_synthetic,
+            config$sign_tolerance
+        )
+
+    same_sign[!comparable] =
+        NA
+
+    conf_overlap =
+
+        .anon_utility_interval_overlap(
+            lower_original = original$conf_low[i],
+            upper_original = original$conf_high[i],
+            lower_synthetic = synthetic$conf_low[j],
+            upper_synthetic = synthetic$conf_high[j]
+        )
+
+    data.frame(
+
+        term =
+            terms,
+
+        original_estimate =
+            beta_original,
+
+        synthetic_estimate =
+            beta_synthetic,
+
+        difference =
+            difference,
+
+        absolute_difference =
+            abs(difference),
+
+        relative_difference =
+
+            .anon_utility_relative_difference(
+                beta_original,
+                beta_synthetic
+            ),
+
+        same_direction =
+            same_sign,
+
+        original_std_error =
+            se_original,
+
+        synthetic_std_error =
+            se_synthetic,
+
+        synthetic_std_error_normalised =
+            se_normalised,
+
+        standard_error_difference =
+            se_synthetic -
+            se_original,
+
+        normalised_standard_error_difference =
+            se_normalised -
+            se_original,
+
+        original_conf_low =
+            original$conf_low[i],
+
+        original_conf_high =
+            original$conf_high[i],
+
+        synthetic_conf_low =
+            synthetic$conf_low[j],
+
+        synthetic_conf_high =
+            synthetic$conf_high[j],
+
+        confidence_interval_overlap =
+            conf_overlap,
+
+        intervals_intersect =
+
+            pmin(
+                original$conf_high[i],
+                synthetic$conf_high[j]
+            ) >=
+
+            pmax(
+                original$conf_low[i],
+                synthetic$conf_low[j]
+            ),
+
+        status = ifelse(
+            comparable,
+            "compared",
+            "not_comparable"
+        ),
+
+        stringsAsFactors = FALSE
+    )
+}
+
+
+#### 27. Analytical Predictive Utility ####
+
+###### 27.1. EconR Prediction Dispatch ####
+
+.anon_utility_econr_predict = function(
+    fit,
+    data,
+    model
+) {
+
+    result = tryCatch(
+
+        {
+
+            if (model == "lm") {
+
+                stats::predict(
+                    fit,
+                    newdata = data
+                )
+
+            } else {
+
+                stats::predict(
+                    fit,
+                    newdata = data,
+                    type = "response"
+                )
+            }
+        },
+
+        error = function(e) {
+
+            NULL
+        }
+    )
+
+    if (
+        is.null(result) ||
+        !is.numeric(result) ||
+        length(result) != nrow(data)
+    ) {
+
+        return(
+            rep(
+                NA_real_,
+                nrow(data)
+            )
+        )
+    }
+
+    as.numeric(result)
+}
+
+
+###### 27.2. Linear Predictive Utility ####
+
+.anon_utility_linear_prediction_metrics = function(
+    observed,
+    predicted
+) {
+
+    valid =
+        is.finite(observed) &
+        is.finite(predicted)
+
+    observed =
+        observed[valid]
+
+    predicted =
+        predicted[valid]
+
+    if (length(observed) == 0L) {
+
+        return(
+
+            c(
+                n = 0,
+                rmse = NA_real_,
+                mae = NA_real_,
+                r_squared = NA_real_
+            )
+        )
+    }
+
+    residuals =
+        observed - predicted
+
+    total =
+        sum(
+            (observed - mean(observed))^2
+        )
+
+    residual_sum =
+        sum(residuals^2)
+
+    c(
+
+        n =
+            length(observed),
+
+        rmse =
+            sqrt(
+                mean(residuals^2)
+            ),
+
+        mae =
+            mean(
+                abs(residuals)
+            ),
+
+        r_squared = if (total > 0) {
+
+            1 -
+                residual_sum / total
+
+        } else {
+
+            NA_real_
+        }
+    )
+}
+
+
+###### 27.3. Binary Predictive Utility ####
+
+.anon_utility_binary_prediction_metrics = function(
+    observed,
+    predicted
+) {
+
+    valid =
+
+        !is.na(observed) &
+        observed %in% c(0, 1) &
+
+        is.finite(predicted) &
+        predicted >= 0 &
+        predicted <= 1
+
+    observed =
+        observed[valid]
+
+    predicted =
+        predicted[valid]
+
+    if (length(observed) == 0L) {
+
+        return(
+
+            c(
+                n = 0,
+                brier = NA_real_,
+                log_loss = NA_real_,
+                accuracy = NA_real_,
+                pseudo_r_squared = NA_real_
+            )
+        )
+    }
+
+    epsilon =
+        1e-15
+
+    probability =
+        pmin(
+            1 - epsilon,
+            pmax(epsilon, predicted)
+        )
+
+    log_loss = -mean(
+
+        observed * log(probability) +
+
+        (1 - observed) *
+            log(1 - probability)
+    )
+
+    baseline =
+        mean(observed)
+
+    null_loss = if (
+        baseline > 0 &&
+        baseline < 1
+    ) {
+
+        -(
+            baseline * log(baseline) +
+
+            (1 - baseline) *
+                log(1 - baseline)
+        )
+
+    } else {
+
+        NA_real_
+    }
+
+    c(
+
+        n =
+            length(observed),
+
+        brier =
+            mean(
+                (observed - predicted)^2
+            ),
+
+        log_loss =
+            log_loss,
+
+        accuracy =
+            mean(
+                (predicted >= 0.5) ==
+                    observed
+            ),
+
+        pseudo_r_squared = if (
+            is.finite(null_loss) &&
+            null_loss > 0
+        ) {
+
+            1 -
+                log_loss / null_loss
+
+        } else {
+
+            NA_real_
+        }
+    )
+}
+
+
+###### 27.4. Predictive Utility Metric Dispatch ####
+
+.anon_utility_prediction_metrics = function(
+    observed,
+    predicted,
+    model
+) {
+
+    if (model == "lm") {
+
+        return(
+
+            .anon_utility_linear_prediction_metrics(
+                observed,
+                predicted
+            )
+        )
+    }
+
+    .anon_utility_binary_prediction_metrics(
+        observed,
+        predicted
+    )
+}
+
+
+###### 27.5. Original and Synthetic Prediction Comparison ####
+
+.anon_utility_compare_predictions = function(
+    original_fit,
+    synthetic_fit,
+    prepared
+) {
+
+    original =
+        prepared$original
+
+    synthetic =
+        prepared$synthetic
+
+    response =
+        prepared$response
+
+    model =
+        prepared$model
+
+    original_predictions =
+
+        .anon_utility_econr_predict(
+            fit = original_fit,
+            data = original,
+            model = model
+        )
+
+    synthetic_predictions =
+
+        .anon_utility_econr_predict(
+            fit = synthetic_fit,
+            data = synthetic,
+            model = model
+        )
+
+    synthetic_on_original =
+
+        .anon_utility_econr_predict(
+            fit = synthetic_fit,
+            data = original,
+            model = model
+        )
+
+    original_metrics =
+
+        .anon_utility_prediction_metrics(
+            observed = original[[response]],
+            predicted = original_predictions,
+            model = model
+        )
+
+    synthetic_metrics =
+
+        .anon_utility_prediction_metrics(
+            observed = synthetic[[response]],
+            predicted = synthetic_predictions,
+            model = model
+        )
+
+    # Compare both models on the same evaluable original observations.
+
+    common =
+        is.finite(original_predictions) &
+        is.finite(synthetic_on_original)
+
+    if (model != "lm") {
+
+        common =
+
+            common &
+            original_predictions >= 0 &
+            original_predictions <= 1 &
+            synthetic_on_original >= 0 &
+            synthetic_on_original <= 1
+    }
+
+    original_common_metrics =
+
+        .anon_utility_prediction_metrics(
+            observed = original[[response]][common],
+            predicted = original_predictions[common],
+            model = model
+        )
+
+    transfer_metrics =
+
+        .anon_utility_prediction_metrics(
+            observed = original[[response]][common],
+            predicted = synthetic_on_original[common],
+            model = model
+        )
+
+    data.frame(
+
+        metric =
+            names(original_metrics),
+
+        original_in_sample =
+            unname(original_metrics),
+
+        synthetic_in_sample =
+            unname(synthetic_metrics),
+
+        original_on_common_sample =
+            unname(original_common_metrics),
+
+        synthetic_on_original =
+            unname(transfer_metrics),
+
+        transfer_difference =
+
+            unname(
+                transfer_metrics -
+                    original_common_metrics
+            ),
+
+        stringsAsFactors = FALSE
+    )
+}
+
+
+#### 28. Individual Analytical Utility Assessment ####
+
+.anon_utility_assess_analytical_model = function(
+    original,
+    synthetic,
+    specification,
+    config = .anon_utility_analytical_config()
+) {
+
+    prepared =
+
+        .anon_utility_prepare_analytical_data(
+            original = original,
+            synthetic = synthetic,
+            specification = specification,
+            config = config
+        )
+
+    original_fit =
+
+        .anon_utility_fit_econr(
+            data = prepared$original,
+            specification = specification
+        )
+
+    synthetic_fit =
+
+        .anon_utility_fit_econr(
+            data = prepared$synthetic,
+            specification = specification
+        )
+
+    n_original =
+        stats::nobs(original_fit)
+
+    n_synthetic =
+        stats::nobs(synthetic_fit)
+
+    if (
+        n_original != prepared$n_original_complete ||
+        n_synthetic != prepared$n_synthetic_complete
+    ) {
+
+        stop(
+            "EconR estimation sample differs from the prepared analytical sample.",
+            call. = FALSE
+        )
+    }
+
+    original_coefficients =
+
+        .anon_utility_extract_coefficients(
+            original_fit,
+            conf_level = config$conf_level
+        )
+
+    synthetic_coefficients =
+
+        .anon_utility_extract_coefficients(
+            synthetic_fit,
+            conf_level = config$conf_level
+        )
+
+    coefficients =
+
+        .anon_utility_compare_coefficients(
+            original = original_coefficients,
+            synthetic = synthetic_coefficients,
+            n_original = n_original,
+            n_synthetic = n_synthetic,
+            config = config
+        )
+
+    prediction = NULL
+
+    if (config$assess_prediction) {
+
+        prediction =
+
+            .anon_utility_compare_predictions(
+                original_fit = original_fit,
+                synthetic_fit = synthetic_fit,
+                prepared = prepared
+            )
+    }
+
+    comparable =
+        coefficients$status == "compared"
+
+    directions =
+        coefficients$same_direction[
+            comparable
+        ]
+
+    overlap =
+        coefficients$intervals_intersect
+
+    list(
+
+        status = if (any(comparable)) {
+
+            "assessed"
+
+        } else {
+
+            "not_assessed"
+        },
+
+        model =
+            specification$model,
+
+        formula =
+            paste(
+                deparse(specification$formula),
+                collapse = " "
+            ),
+
+        event =
+            prepared$event,
+
+        coefficients =
+            coefficients,
+
+        prediction =
+            prediction,
+
+        sample = list(
+
+            n_original =
+                prepared$n_original,
+
+            n_synthetic =
+                prepared$n_synthetic,
+
+            n_original_complete =
+                n_original,
+
+            n_synthetic_complete =
+                n_synthetic
+        ),
+
+        summary = list(
+
+            n_coefficients =
+                nrow(coefficients),
+
+            n_compared =
+                sum(comparable),
+
+            coefficient_mae =
+
+                .anon_utility_finite_mean(
+                    coefficients$absolute_difference
+                ),
+
+            direction_agreement =
+
+                .anon_utility_finite_mean(
+                    as.numeric(directions)
+                ),
+
+            confidence_interval_agreement =
+
+                .anon_utility_finite_mean(
+                    as.numeric(overlap)
+                ),
+
+            standard_error_mae =
+
+                .anon_utility_finite_mean(
+
+                    abs(
+                        coefficients$standard_error_difference
+                    )
+                ),
+
+            normalised_standard_error_mae =
+
+                .anon_utility_finite_mean(
+
+                    abs(
+                        coefficients$
+                            normalised_standard_error_difference
+                    )
+                )
+        )
+    )
+}
+
+
+#### 29. Analytical Utility Aggregation ####
+
+###### 29.1. Individual Analytical Assessment Handling ####
+
+.anon_utility_safe_analytical_assessment = function(
+    original,
+    synthetic,
+    specification,
+    config
+) {
+
+    tryCatch(
+
+        .anon_utility_assess_analytical_model(
+            original = original,
+            synthetic = synthetic,
+            specification = specification,
+            config = config
+        ),
+
+        error = function(e) {
+
+            list(
+                status = "failed",
+
+                model =
+                    specification$model,
+
+                formula =
+                    paste(
+                        deparse(specification$formula),
+                        collapse = " "
+                    ),
+
+                error =
+                    conditionMessage(e),
+
+                coefficients = NULL,
+
+                prediction = NULL,
+
+                sample = NULL,
+
+                summary = NULL
+            )
+        }
+    )
+}
+
+
+###### 29.2. Analytical Model Summary ####
+
+.anon_utility_analytical_summary = function(
+    results
+) {
+
+    if (length(results) == 0L) {
+
+        return(
+
+            list(
+                n_models = 0L,
+                n_assessed = 0L,
+                n_failed = 0L,
+                n_not_assessed = 0L,
+                n_coefficients_compared = 0L
+            )
+        )
+    }
+
+    statuses = vapply(
+        results,
+
+        function(x) {
+            x$status
+        },
+
+        character(1)
+    )
+
+    coefficients = vapply(
+        results,
+
+        function(x) {
+
+            if (is.null(x$summary)) {
+
+                return(0)
+
+            }
+
+            x$summary$n_compared
+        },
+
+        numeric(1)
+    )
+
+    list(
+
+        n_models =
+            length(results),
+
+        n_assessed =
+            sum(statuses == "assessed"),
+
+        n_failed =
+            sum(statuses == "failed"),
+
+        n_not_assessed =
+            sum(statuses == "not_assessed"),
+
+        n_coefficients_compared =
+            sum(coefficients)
+    )
+}
+
+
+#### 30. Complete Analytical Utility Assessment ####
+
+.anon_assess_analytical_utility = function(
+    original,
+    synthetic,
+    models = list(),
+    config = .anon_utility_analytical_config()
+) {
+
+    .anon_validate_data(original)
+
+    .anon_validate_data(synthetic)
+
+    config = do.call(
+        .anon_utility_analytical_config,
+        config
+    )
+
+    .anon_utility_validate_analytical_models(
+        models
+    )
+
+    if (length(models) > 0L) {
+
+        .anon_utility_require_econr()
+    }
+
+    results = lapply(
+
+        models,
+
+        function(specification) {
+
+            .anon_utility_safe_analytical_assessment(
+                original = original,
+                synthetic = synthetic,
+                specification = specification,
+                config = config
+            )
+        }
+    )
+
+    summary =
+
+        .anon_utility_analytical_summary(
+            results
+        )
+
+    status = if (
+        summary$n_models == 0L
+    ) {
+
+        "not_requested"
+
+    } else if (
+        summary$n_assessed == 0L
+    ) {
+
+        "not_assessed"
+
+    } else if (
+        summary$n_assessed <
+            summary$n_models
+    ) {
+
+        "partially_assessed"
+
+    } else {
+
+        "assessed"
+    }
+
+    structure(
+
+        list(
+
+            status =
+                status,
+
+            backend =
+                "EconR",
+
+            backend_version = if (
+                .anon_utility_econr_available()
+            ) {
+
+                as.character(
+                    utils::packageVersion("EconR")
+                )
+
+            } else {
+
+                NULL
+            },
+
+            models =
+                results,
+
+            summary =
+                summary,
+
+            configuration =
+                config,
+
+            assessment = list(
+
+                performed =
+                    length(models) > 0L,
+
+                analytical_assessed =
+                    summary$n_assessed > 0L,
+
+                original_data_modified =
+                    FALSE,
+
+                synthetic_data_modified =
+                    FALSE,
+
+                model_objects_retained =
+                    FALSE,
+
+                valid_original_population_inference =
+                    FALSE
+            ),
+
+            privacy = list(
+                local_only = TRUE,
+                differential_privacy = FALSE,
+                guaranteed_anonymous = FALSE,
+                safe_for_external_release = FALSE
+            )
+        ),
+
+        class = "anonymiser_analytical_utility"
     )
 }

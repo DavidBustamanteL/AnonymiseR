@@ -2865,3 +2865,791 @@ test_that("Complete statistical utility assessment preserves both input datasets
         result$privacy$safe_for_external_release
     )
 })
+
+
+#### 30. Analytical Utility Configuration ####
+
+test_that("Default analytical utility configuration is valid", {
+
+    config =
+        .anon_utility_analytical_config()
+
+    expect_equal(
+        config$conf_level,
+        0.95
+    )
+
+    expect_identical(
+        config$min_complete,
+        30L
+    )
+
+    expect_true(
+        config$assess_prediction
+    )
+})
+
+
+test_that("Invalid analytical configurations are rejected", {
+
+    expect_error(
+        .anon_utility_analytical_config(
+            conf_level = 1
+        )
+    )
+
+    expect_error(
+        .anon_utility_analytical_config(
+            min_complete = 0
+        )
+    )
+
+    expect_error(
+        .anon_utility_analytical_config(
+            sign_tolerance = -1
+        )
+    )
+})
+
+
+#### 31. EconR Backend Management ####
+
+test_that("Supported EconR analytical models are correctly defined", {
+
+    expect_identical(
+
+        .anon_utility_analytical_models(),
+
+        c(
+            "lm",
+            "logit",
+            "probit"
+        )
+    )
+})
+
+
+test_that("EconR availability is represented by a logical value", {
+
+    expect_type(
+        .anon_utility_econr_available(),
+        "logical"
+    )
+})
+
+
+#### 32. Analytical Example Data ####
+
+utility_analytical_test_data = function(
+    n = 500
+) {
+
+    .anon_univariate_with_seed(
+
+        seed = 123,
+
+        fun = function() {
+
+            age =
+                sample(
+                    18:65,
+                    n,
+                    replace = TRUE
+                )
+
+            education =
+                factor(
+                    sample(
+                        c("Low", "High"),
+                        n,
+                        replace = TRUE
+                    )
+                )
+
+            income =
+
+                1000 +
+                50 * age +
+                500 * (education == "High") +
+                stats::rnorm(n, 0, 500)
+
+            probability =
+
+                stats::plogis(
+                    -2 +
+                    0.04 * age +
+                    0.5 * (education == "High")
+                )
+
+            employed =
+                stats::rbinom(
+                    n,
+                    1,
+                    probability
+                )
+
+            data.frame(
+                age = age,
+                education = education,
+                income = income,
+                employed = employed
+            )
+        }
+    )
+}
+
+
+#### 33. Analytical Model Validation ####
+
+test_that("Valid analytical models are accepted", {
+
+    expect_silent(
+
+        .anon_utility_validate_analytical_models(
+
+            list(
+
+                income_model = list(
+                    formula = income ~ age + education,
+                    model = "lm"
+                ),
+
+                employment_model = list(
+                    formula = employed ~ age + education,
+                    model = "logit"
+                )
+            )
+        )
+    )
+})
+
+
+test_that("Unsupported analytical models are rejected", {
+
+    expect_error(
+
+        .anon_utility_validate_analytical_model(
+
+            list(
+                formula = income ~ age,
+                model = "unknown"
+            )
+        )
+    )
+})
+
+
+test_that("Unavailable analytical variables are rejected", {
+
+    data =
+        utility_analytical_test_data()
+
+    expect_error(
+
+        .anon_utility_analytical_variables(
+            formula = income ~ unknown,
+            original = data,
+            synthetic = data
+        ),
+
+        "unknown"
+    )
+})
+
+
+#### 34. Analytical Data Preparation ####
+
+test_that("Analytical data preparation removes incomplete observations", {
+
+    data =
+        utility_analytical_test_data()
+
+    data$income[1:20] =
+        NA
+
+    result =
+
+        .anon_utility_prepare_analytical_data(
+
+            original = data,
+
+            synthetic = data,
+
+            specification = list(
+                formula = income ~ age + education,
+                model = "lm"
+            )
+        )
+
+    expect_equal(
+        result$n_original_complete,
+        480
+    )
+
+    expect_equal(
+        result$n_synthetic_complete,
+        480
+    )
+
+    expect_false(
+        anyNA(result$original)
+    )
+})
+
+
+test_that("Binary response preparation supports logical outcomes", {
+
+    result =
+
+        .anon_utility_prepare_binary_response(
+            original = c(TRUE, FALSE),
+            synthetic = c(FALSE, TRUE)
+        )
+
+    expect_identical(
+        result$original,
+        c(1L, 0L)
+    )
+
+    expect_identical(
+        result$synthetic,
+        c(0L, 1L)
+    )
+})
+
+
+test_that("Categorical binary outcomes support explicit events", {
+
+    result =
+
+        .anon_utility_prepare_binary_response(
+
+            original =
+                factor(
+                    c("Yes", "No")
+                ),
+
+            synthetic =
+                factor(
+                    c("No", "Yes")
+                ),
+
+            event =
+                "Yes"
+        )
+
+    expect_identical(
+        result$original,
+        c(1L, 0L)
+    )
+
+    expect_identical(
+        result$synthetic,
+        c(0L, 1L)
+    )
+
+    expect_identical(
+        result$event,
+        "Yes"
+    )
+})
+
+
+test_that("Categorical predictors retain common reference levels", {
+
+    result =
+
+        .anon_utility_harmonise_predictor(
+
+            original =
+                factor(
+                    c("A", "B"),
+                    levels = c("A", "B")
+                ),
+
+            synthetic =
+                factor(
+                    c("A", "B"),
+                    levels = c("B", "A")
+                )
+        )
+
+    expect_identical(
+        levels(result$original),
+        levels(result$synthetic)
+    )
+})
+
+
+#### 35. Econometric Coefficient Utility ####
+
+test_that("Sample size standard error normalisation is correctly calculated", {
+
+    expect_equal(
+
+        .anon_utility_normalise_standard_error(
+            std_error = 2,
+            n_original = 400,
+            n_synthetic = 100
+        ),
+
+        1
+    )
+})
+
+
+test_that("Coefficient direction supports numerical tolerance", {
+
+    expect_equal(
+
+        .anon_utility_coefficient_direction(
+            c(-1, 0, 1e-10, 1)
+        ),
+
+        c(-1, 0, 0, 1)
+    )
+})
+
+
+test_that("Confidence interval overlaps are correctly calculated", {
+
+    expect_equal(
+
+        .anon_utility_interval_overlap(
+            lower_original = 0,
+            upper_original = 4,
+            lower_synthetic = 2,
+            upper_synthetic = 6
+        ),
+
+        2
+    )
+
+    expect_equal(
+
+        .anon_utility_interval_overlap(
+            lower_original = 0,
+            upper_original = 1,
+            lower_synthetic = 2,
+            upper_synthetic = 3
+        ),
+
+        0
+    )
+})
+
+
+#### 36. Predictive Utility Metrics ####
+
+test_that("Perfect linear predictions have zero errors", {
+
+    result =
+
+        .anon_utility_linear_prediction_metrics(
+            observed = 1:10,
+            predicted = 1:10
+        )
+
+    expect_equal(
+        result[["rmse"]],
+        0
+    )
+
+    expect_equal(
+        result[["mae"]],
+        0
+    )
+
+    expect_equal(
+        result[["r_squared"]],
+        1
+    )
+})
+
+
+test_that("Binary predictive utility is correctly calculated", {
+
+    result =
+
+        .anon_utility_binary_prediction_metrics(
+            observed = c(0, 1),
+            predicted = c(0.1, 0.9)
+        )
+
+    expect_equal(
+        result[["brier"]],
+        0.01
+    )
+
+    expect_equal(
+        result[["accuracy"]],
+        1
+    )
+
+    expect_equal(
+        result[["log_loss"]],
+        -log(0.9)
+    )
+})
+
+
+test_that("Unavailable predictions produce undefined metrics", {
+
+    result =
+
+        .anon_utility_linear_prediction_metrics(
+            observed = 1:10,
+            predicted = rep(NA_real_, 10)
+        )
+
+    expect_equal(
+        result[["n"]],
+        0
+    )
+
+    expect_true(
+        is.na(result[["rmse"]])
+    )
+})
+
+
+#### 37. EconR Model Integration ####
+
+###### 37.1. Linear Regression ####
+
+test_that("EconR linear regression integration works", {
+
+    skip_if_not_installed("EconR")
+
+    data =
+        utility_analytical_test_data()
+
+    specification = list(
+        formula = income ~ age + education,
+        model = "lm"
+    )
+
+    result =
+
+        .anon_utility_assess_analytical_model(
+            original = data,
+            synthetic = data,
+            specification = specification
+        )
+
+    expect_identical(
+        result$status,
+        "assessed"
+    )
+
+    expect_equal(
+        result$summary$coefficient_mae,
+        0,
+        tolerance = 1e-8
+    )
+
+    expect_equal(
+        result$summary$direction_agreement,
+        1
+    )
+
+    expect_equal(
+        result$sample$n_original_complete,
+        500
+    )
+
+    expect_equal(
+        result$sample$n_synthetic_complete,
+        500
+    )
+
+    expect_true(
+        nrow(result$coefficients) > 0
+    )
+
+    expect_true(
+
+        all(
+            is.finite(
+                result$prediction$original_in_sample
+            )
+        )
+    )
+})
+
+
+###### 37.2. Logit Regression ####
+
+test_that("EconR logit regression integration works", {
+
+    skip_if_not_installed("EconR")
+
+    data =
+        utility_analytical_test_data()
+
+    result =
+
+        .anon_utility_assess_analytical_model(
+
+            original = data,
+
+            synthetic = data,
+
+            specification = list(
+                formula = employed ~ age + education,
+                model = "logit"
+            )
+        )
+
+    expect_identical(
+        result$status,
+        "assessed"
+    )
+
+    expect_equal(
+        result$summary$coefficient_mae,
+        0,
+        tolerance = 1e-8
+    )
+
+    expect_true(
+        "brier" %in%
+            result$prediction$metric
+    )
+})
+
+
+###### 37.3. Probit Regression ####
+
+test_that("EconR probit regression integration works", {
+
+    skip_if_not_installed("EconR")
+
+    data =
+        utility_analytical_test_data()
+
+    result =
+
+        .anon_utility_assess_analytical_model(
+
+            original = data,
+
+            synthetic = data,
+
+            specification = list(
+                formula = employed ~ age + education,
+                model = "probit"
+            )
+        )
+
+    expect_identical(
+        result$status,
+        "assessed"
+    )
+
+    expect_equal(
+        result$summary$coefficient_mae,
+        0,
+        tolerance = 1e-8
+    )
+
+    expect_true(
+        "log_loss" %in%
+            result$prediction$metric
+    )
+})
+
+
+#### 38. Complete Analytical Utility Assessment ####
+
+test_that("Multiple EconR analytical models can be assessed", {
+
+    skip_if_not_installed("EconR")
+
+    data =
+        utility_analytical_test_data()
+
+    result =
+
+        .anon_assess_analytical_utility(
+
+            original = data,
+
+            synthetic = data,
+
+            models = list(
+
+                income = list(
+                    formula = income ~ age + education,
+                    model = "lm"
+                ),
+
+                employment = list(
+                    formula = employed ~ age + education,
+                    model = "logit"
+                )
+            )
+        )
+
+    expect_s3_class(
+        result,
+        "anonymiser_analytical_utility"
+    )
+
+    expect_identical(
+        result$backend,
+        "EconR"
+    )
+
+    expect_equal(
+        result$summary$n_assessed,
+        2
+    )
+
+    expect_equal(
+        result$summary$n_failed,
+        0
+    )
+
+    expect_true(
+        result$assessment$analytical_assessed
+    )
+
+    expect_false(
+        result$assessment$model_objects_retained
+    )
+
+    expect_false(
+        result$assessment$valid_original_population_inference
+    )
+})
+
+
+test_that("Analytical model failures are recorded independently", {
+
+    skip_if_not_installed("EconR")
+
+    data =
+        utility_analytical_test_data()
+
+    result =
+
+        .anon_assess_analytical_utility(
+
+            original = data,
+
+            synthetic = data,
+
+            models = list(
+
+                valid = list(
+                    formula = income ~ age,
+                    model = "lm"
+                ),
+
+                invalid = list(
+                    formula = income ~ unknown,
+                    model = "lm"
+                )
+            )
+        )
+
+    expect_identical(
+        result$status,
+        "partially_assessed"
+    )
+
+    expect_equal(
+        result$summary$n_assessed,
+        1
+    )
+
+    expect_equal(
+        result$summary$n_failed,
+        1
+    )
+})
+
+
+test_that("Analytical assessment can be omitted without requiring EconR", {
+
+    data =
+        utility_analytical_test_data()
+
+    result =
+
+        .anon_assess_analytical_utility(
+            original = data,
+            synthetic = data
+        )
+
+    expect_identical(
+        result$status,
+        "not_requested"
+    )
+
+    expect_equal(
+        result$summary$n_models,
+        0
+    )
+
+    expect_false(
+        result$assessment$performed
+    )
+})
+
+
+#### 39. Statistical and Analytical Utility Integration ####
+
+test_that("Complete statistical utility supports EconR analytical models", {
+
+    skip_if_not_installed("EconR")
+
+    data =
+        utility_analytical_test_data()
+
+    result =
+
+        .anon_assess_statistical_utility(
+
+            original = data,
+
+            synthetic = data,
+
+            models = list(
+
+                income = list(
+                    formula = income ~ age + education,
+                    model = "lm"
+                )
+            )
+        )
+
+    expect_s3_class(
+        result$analytical,
+        "anonymiser_analytical_utility"
+    )
+
+    expect_true(
+        result$assessment$analytical_assessed
+    )
+
+    expect_equal(
+        result$analytical$summary$n_assessed,
+        1
+    )
+
+    expect_equal(
+        result$overall$score,
+        100,
+        tolerance = 1e-8
+    )
+
+    expect_true(
+        result$analytical$privacy$local_only
+    )
+
+    expect_false(
+        result$analytical$privacy$safe_for_external_release
+    )
+})

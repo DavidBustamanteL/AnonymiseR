@@ -3258,7 +3258,7 @@ test_that("Public generation metadata includes statistical utility assessment", 
         metadata$multivariate_available
     )
 
-    expect_false(
+    expect_true(
         metadata$analytical_available
     )
 
@@ -3332,7 +3332,7 @@ test_that("Public generation metadata supports complete statistical utility asse
         metadata$overall_score_available
     )
 
-    expect_false(
+    expect_true(
         metadata$analytical_available
     )
 
@@ -3350,5 +3350,52 @@ test_that("Public generation metadata supports complete statistical utility asse
 
     expect_null(
         metadata$diagnostics
+    )
+})
+
+
+#### 40. Econometric Analytical Utility Metadata ####
+
+test_that("Public utility metadata reflects EconR backend availability", {
+
+    data = data.frame(
+
+        age =
+            rep(18:67, 2),
+
+        income =
+            seq(
+                from = 10000,
+                to = 100000,
+                length.out = 100
+            )
+    )
+
+    result =
+
+        anonymise(
+            data = data,
+            n = 50,
+            warn = FALSE
+        )
+
+    metadata =
+        result$generation$utility
+
+    expect_identical(
+        metadata$analytical_available,
+        .anon_utility_econr_available()
+    )
+
+    expect_false(
+        metadata$analytical_assessed
+    )
+
+    expect_false(
+        metadata$performed
+    )
+
+    expect_true(
+        metadata$local_only
     )
 })

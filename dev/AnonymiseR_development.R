@@ -16,6 +16,7 @@ library(magrittr)
 library(estimatr)
 library(devtools)
 library(testthat)
+library(EconR)
 
 # Installing test pack if required
 if (!requireNamespace("AnonymiseR", quietly = TRUE)) {
@@ -8211,6 +8212,241 @@ partial_utility_result$overall
 statistical_utility_result$assessment
 
 statistical_utility_result$privacy
+
+
+###### 9.41. EconR Analytical Utility Backend ####
+
+AnonymiseR:::.anon_utility_econr_available()
+
+AnonymiseR:::.anon_utility_analytical_models()
+
+utils::packageVersion("EconR")
+
+
+###### 9.42. Analytical Utility Configuration ####
+
+analytical_utility_config =
+    AnonymiseR:::.anon_utility_analytical_config(
+        conf_level = 0.95,
+        min_complete = 30,
+        assess_prediction = TRUE
+    )
+
+analytical_utility_config
+
+
+###### 9.43. Econometric Model Specifications ####
+
+analytical_models = list(
+
+    income_lm = list(
+        formula = income ~ age + education + children,
+        model = "lm"
+    ),
+
+    employment_logit = list(
+        formula = employed ~ age + education + children,
+        model = "logit"
+    ),
+
+    employment_probit = list(
+        formula = employed ~ age + education + children,
+        model = "probit"
+    )
+)
+
+analytical_models
+
+
+###### 9.44. Complete EconR Analytical Utility Assessment ####
+
+analytical_utility_result =
+    AnonymiseR:::.anon_assess_analytical_utility(
+        original = example_data,
+        synthetic = joint_missingness_result$data,
+        models = analytical_models,
+        config = analytical_utility_config
+    )
+
+analytical_utility_result$summary
+
+
+###### 9.45. Linear Regression Coefficient Comparison ####
+
+analytical_utility_result$
+    models$
+    income_lm$
+    coefficients
+
+
+###### 9.46. Logit Regression Coefficient Comparison ####
+
+analytical_utility_result$
+    models$
+    employment_logit$
+    coefficients
+
+
+###### 9.47. Probit Regression Coefficient Comparison ####
+
+analytical_utility_result$
+    models$
+    employment_probit$
+    coefficients
+
+
+###### 9.48. Regression Sample Size Comparison ####
+
+analytical_utility_result$
+    models$
+    income_lm$
+    sample
+
+
+###### 9.49. Standard Error Comparison ####
+
+analytical_utility_result$
+    models$
+    income_lm$
+    coefficients %>%
+
+    select(
+        term,
+        original_std_error,
+        synthetic_std_error,
+        synthetic_std_error_normalised
+    )
+
+
+###### 9.50. Confidence Interval Comparison ####
+
+analytical_utility_result$
+    models$
+    income_lm$
+    coefficients %>%
+
+    select(
+        term,
+        original_conf_low,
+        original_conf_high,
+        synthetic_conf_low,
+        synthetic_conf_high,
+        intervals_intersect
+    )
+
+
+###### 9.51. Econometric Coefficient Visualisation ####
+
+coefficient_comparison =
+
+    analytical_utility_result$
+        models$
+        income_lm$
+        coefficients
+
+bind_rows(
+
+    coefficient_comparison %>%
+
+        transmute(
+            term = term,
+            estimate = original_estimate,
+            lower = original_conf_low,
+            upper = original_conf_high,
+            Dataset = "Original"
+        ),
+
+    coefficient_comparison %>%
+
+        transmute(
+            term = term,
+            estimate = synthetic_estimate,
+            lower = synthetic_conf_low,
+            upper = synthetic_conf_high,
+            Dataset = "Synthetic"
+        )
+) %>%
+
+    filter(
+        term != "(Intercept)"
+    ) %>%
+
+    ggplot(
+
+        aes(
+            x = term,
+            y = estimate,
+            ymin = lower,
+            ymax = upper,
+            colour = Dataset
+        )
+    ) +
+
+    geom_pointrange(
+        position = position_dodge(
+            width = 0.5
+        )
+    ) +
+
+    geom_hline(
+        yintercept = 0,
+        linetype = "dashed"
+    ) +
+
+    coord_flip() +
+
+    labs(
+        title = "Original and Synthetic Regression Estimates",
+        subtitle = "EconR linear regression",
+        x = NULL,
+        y = "Estimated coefficient"
+    ) +
+
+    theme_minimal()
+
+
+###### 9.52. Linear Predictive Utility ####
+
+analytical_utility_result$
+    models$
+    income_lm$
+    prediction
+
+
+###### 9.53. Binary Predictive Utility ####
+
+analytical_utility_result$
+    models$
+    employment_logit$
+    prediction
+
+analytical_utility_result$
+    models$
+    employment_probit$
+    prediction
+
+
+###### 9.54. Complete Statistical and Analytical Utility ####
+
+complete_analytical_utility =
+    AnonymiseR:::.anon_assess_statistical_utility(
+        original = example_data,
+        synthetic = joint_missingness_result$data,
+        models = analytical_models
+    )
+
+complete_analytical_utility$overall
+
+complete_analytical_utility$analytical$summary
+
+complete_analytical_utility$assessment
+
+
+###### 9.55. Analytical Utility Privacy Limitations ####
+
+complete_analytical_utility$analytical$privacy
+
+complete_analytical_utility$analytical$assessment
 
 
 #### 10. Privacy Assessment ####

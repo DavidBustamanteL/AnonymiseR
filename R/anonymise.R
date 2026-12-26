@@ -200,7 +200,7 @@
             univariate_available = TRUE,
             distributional_available = TRUE,
             multivariate_available = TRUE,
-            analytical_available = FALSE,
+            analytical_available = .anon_utility_econr_available(),
             univariate_assessed = FALSE,
             distributional_assessed = FALSE,
             multivariate_assessed = FALSE,

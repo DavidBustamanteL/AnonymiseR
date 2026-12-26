@@ -501,332 +501,347 @@
 
 ## Stage 11: Multivariate Dependence Profiling
 
-- Implemented automatic association measure selection based on
-  numerical, binary, nominal and ordinal variable types.
-- Added Pearson, Spearman and Kendall correlation coefficients.
-- Added Phi and point-biserial correlation coefficients.
-- Implemented Cramer's V and bias-corrected Cramer's V.
-- Implemented the correlation ratio (eta and eta-squared) for
-  categorical-numerical associations.
-- Added covariance and numerical correlation matrices.
-- Implemented pairwise sample-size matrices and complete-case
-  dependence profiling.
-- Added matrix diagnostics for positive semidefiniteness, positive
-  definiteness, rank, singularity, eigenvalues and condition numbers.
-- Implemented computational safeguards for categorical associations
-  and Kendall correlations.
-- Added privacy-aware exclusion of identifiers and potential identifiers
-  from dependence profiling.
-- Integrated dependence profiling availability into the public
-  anonymisation generation metadata.
-- Extended automated testing for multivariate statistical associations,
-  matrix diagnostics, missingness and privacy safeguards.
-- Added 235 passing test assertions.
-- Successfully completed the full test suite with 2,287 passing
-  assertions, zero failures, zero warnings and zero skipped tests.
+* Implemented automatic association measure selection based on numerical, binary, nominal and ordinal variable types.
+* Added Pearson, Spearman and Kendall correlation coefficients.
+* Added Phi and point-biserial correlation coefficients.
+* Implemented Cramer's V and bias-corrected Cramer's V.
+* Implemented the correlation ratio (eta and eta-squared) for categorical-numerical associations.
+* Added covariance and numerical correlation matrices.
+* Implemented pairwise sample-size matrices and complete-case dependence profiling.
+* Added matrix diagnostics for positive semidefiniteness, positive definiteness, rank, singularity, eigenvalues and condition numbers.
+* Implemented computational safeguards for categorical associations and Kendall correlations.
+* Added privacy-aware exclusion of identifiers and potential identifiers from dependence profiling.
+* Integrated dependence profiling availability into the public anonymisation generation metadata.
+* Extended automated testing for multivariate statistical associations, matrix diagnostics, missingness and privacy safeguards.
+* Added 235 passing test assertions.
+* Successfully completed the full test suite with 2,287 passing assertions, zero failures, zero warnings and zero skipped tests.
 
 
 ## Stage 12: Distribution Fitting and Model Estimation
 
-- Implemented closed-form and numerical maximum likelihood estimation.
-- Added distribution fitting for normal, log-normal, exponential,
+* Implemented closed-form and numerical maximum likelihood estimation.
+* Added distribution fitting for normal, log-normal, exponential,
   gamma, Weibull, logistic and beta distributions.
-- Added Poisson, negative binomial, geometric, binomial and
+* Added Poisson, negative binomial, geometric, binomial and
   Bernoulli distribution fitting.
-- Implemented discretised normal distribution fitting for
+* Implemented discretised normal distribution fitting for
   integer-valued observations.
-- Added deterministic modelling of constant variables.
-- Implemented distribution-specific support validation.
-- Added log-likelihood, AIC and BIC calculations.
-- Implemented automatic model comparison and selection using
-  AIC or BIC.
-- Added empirical and fitted cumulative distribution diagnostics.
-- Implemented numerical optimisation, convergence checks and
+* Added deterministic modelling of constant variables.
+* Implemented distribution-specific support validation.
+* Added log-likelihood, AIC and BIC calculations.
+* Implemented automatic model comparison and selection using AIC or BIC.
+* Added empirical and fitted cumulative distribution diagnostics.
+* Implemented numerical optimisation, convergence checks and
   parameter validation safeguards.
-- Prevented comparison of incompatible continuous and discrete
+* Prevented comparison of incompatible continuous and discrete
   likelihoods.
-- Added support for explicitly supplied binomial trial counts.
-- Implemented explicit handling of insufficient observations,
+* Added support for explicitly supplied binomial trial counts.
+* Implemented explicit handling of insufficient observations,
   incompatible distribution support and unsuccessful model fitting.
-- Added privacy-aware exclusion of potential identifiers from
+* Added privacy-aware exclusion of potential identifiers from
   distribution fitting.
-- Implemented dataset-level model fitting summaries and local-only
+* Implemented dataset-level model fitting summaries and local-only
   fitted model objects.
-- Ensured deterministic model estimation without modifying original
+* Ensured deterministic model estimation without modifying original
   observations or consuming random numbers.
-- Integrated model fitting availability into the public
+* Integrated model fitting availability into the public
   anonymisation generation metadata.
-- Extended automated testing for parameter estimation, model
+* Extended automated testing for parameter estimation, model
   selection, distribution support, numerical robustness and
   privacy safeguards.
-- Added 220 passing test assertions.
-- Successfully completed the full test suite with 2,507 passing
-  assertions.
+* Added 220 passing test assertions.
+* Successfully completed the full test suite with 2,507 passing assertions.
 
 
-  ## Stage 13: Univariate Synthetic Data Generation
+## Stage 13: Univariate Synthetic Data Generation
 
-- Implemented independent synthetic observation generation from
+* Implemented independent synthetic observation generation from
   fitted statistical distribution models.
-- Added generation methods for normal, log-normal, exponential,
+* Added generation methods for normal, log-normal, exponential,
   gamma, Weibull, logistic and beta distributions.
-- Added Poisson, negative binomial, geometric, binomial, Bernoulli
+* Added Poisson, negative binomial, geometric, binomial, Bernoulli
   and discretised normal synthetic generation.
-- Implemented configurable synthetic sample sizes.
-- Added reproducible random generation and explicit seed management.
-- Implemented distribution parameter and generated observation
+* Implemented configurable synthetic sample sizes.
+* Added reproducible random generation and explicit seed management.
+* Implemented distribution parameter and generated observation
   validation.
-- Added selective variable generation while retaining original
+* Added selective variable generation while retaining original
   column ordering.
-- Maintained consistent variable selection behaviour, including
+* Maintained consistent variable selection behaviour, including
   consolidation of duplicate selections.
-- Implemented restoration of supported numerical, integer, logical,
+* Implemented restoration of supported numerical, integer, logical,
   factor, character, date, datetime and duration variable classes.
-- Added safeguards against silent rounding and invalid integer
+* Added safeguards against silent rounding and invalid integer
   storage conversion.
-- Implemented explicit protection against unauthorised reproduction
+* Implemented explicit protection against unauthorised reproduction
   of constant values.
-- Added generation failure diagnostics and configurable failure
+* Added generation failure diagnostics and configurable failure
   handling.
-- Implemented dataset-level synthetic generation summaries.
-- Prevented automatic copying or empirical resampling of original
+* Implemented dataset-level synthetic generation summaries.
+* Prevented automatic copying or empirical resampling of original
   sensitive observations.
-- Maintained privacy-aware exclusion of potential identifiers.
-- Integrated univariate generation availability into the public
+* Maintained privacy-aware exclusion of potential identifiers.
+* Integrated univariate generation availability into the public
   anonymisation generation metadata.
-- Extended automated testing for distribution generation,
+* Extended automated testing for distribution generation,
   statistical moment recovery, reproducibility, variable selection,
   class restoration and privacy safeguards.
-- Added 265 passing test assertions.
-- Successfully completed the full test suite with 2,772 passing
+* Added 265 passing test assertions.
+* Successfully completed the full test suite with 2,772 passing
   assertions, zero failures, zero warnings and zero skipped tests.
 
 
-  ## Stage 14: Bayesian Categorical and Compositional Data Generation
+## Stage 14: Bayesian Categorical and Compositional Data Generation
 
-- Implemented Dirichlet prior specification and Bayesian posterior
+* Implemented Dirichlet prior specification and Bayesian posterior
   updating for categorical probability distributions.
-- Added Dirichlet expected values, variances, covariance matrices
+* Added Dirichlet expected values, variances, covariance matrices
   and random generation utilities.
-- Implemented Beta-Bernoulli generation for binary variables.
-- Added Bayesian Dirichlet-Categorical generation for nominal
+* Implemented Beta-Bernoulli generation for binary variables.
+* Added Bayesian Dirichlet-Categorical generation for nominal
   and ordinal variables.
-- Implemented Dirichlet-Multinomial synthetic category count generation.
-- Added configurable prior concentration and posterior probability
+* Implemented Dirichlet-Multinomial synthetic category count generation.
+* Added configurable prior concentration and posterior probability
   generation using posterior draws or posterior means.
-- Implemented rare-category suppression and protection against
+* Implemented rare-category suppression and protection against
   unauthorised constant-category reproduction.
-- Preserved supported categorical variable classes and declared
+* Preserved supported categorical variable classes and declared
   ordinal factor ordering.
-- Implemented numerical maximum likelihood estimation of Dirichlet
+* Implemented numerical maximum likelihood estimation of Dirichlet
   concentration parameters for compositional observations.
-- Added joint synthetic generation of compositional share variables.
-- Implemented configurable composition totals, including sum-to-one
+* Added joint synthetic generation of compositional share variables.
+* Implemented configurable composition totals, including sum-to-one
   and sum-to-100 constraints.
-- Added explicit composition group specification and validation.
-- Prevented overlapping composition groups and partially selected
+* Added explicit composition group specification and validation.
+* Prevented overlapping composition groups and partially selected
   composition variables.
-- Implemented detection of invalid, incomplete, constant and
+* Implemented detection of invalid, incomplete, constant and
   boundary-valued compositions.
-- Added a unified generation engine combining numerical, Bayesian
+* Added a unified generation engine combining numerical, Bayesian
   categorical and joint compositional generation.
-- Integrated categorical and compositional generation capabilities
+* Integrated categorical and compositional generation capabilities
   into the public anonymisation generation metadata.
-- Completed the outstanding univariate generation integration tests
+* Completed the outstanding univariate generation integration tests
   from Stage 13.
-- Extended automated testing for Bayesian posterior estimation,
+* Extended automated testing for Bayesian posterior estimation,
   Dirichlet parameter recovery, compositional constraints,
   reproducibility, categorical ordering and privacy safeguards.
-- Added 228 Stage 14 passing test assertions and 9 outstanding
+* Added 228 Stage 14 passing test assertions and 9 outstanding
   Stage 13 integration assertions.
-- Successfully completed the full test suite with 3,009 passing
+* Successfully completed the full test suite with 3,009 passing
   assertions, zero failures, zero warnings and zero skipped tests.
 
 
 ## Stage 15A: Gaussian Copula and Multivariate Synthetic Data Generation
 
-- Implemented rank-based Gaussian copula estimation using
+* Implemented rank-based Gaussian copula estimation using
   normally transformed pseudo-observations.
-- Added average-rank handling for tied discrete and ordinal
+* Added average-rank handling for tied discrete and ordinal
   observations.
-- Added pairwise-complete and complete-case latent correlation
+* Added pairwise-complete and complete-case latent correlation
   estimation.
-- Implemented positive-definite correlation matrix regularisation
+* Implemented positive-definite correlation matrix regularisation
   through controlled shrinkage towards the identity matrix.
-- Added regularisation diagnostics and explicit handling of
+* Added regularisation diagnostics and explicit handling of
   undefined dependence estimates.
-- Implemented joint multivariate Gaussian and copula probability
+* Implemented joint multivariate Gaussian and copula probability
   generation.
-- Added inverse marginal transformations for supported continuous
+* Added inverse marginal transformations for supported continuous
   and discrete statistical distributions.
-- Implemented Bayesian binary and ordinal marginal transformations
+* Implemented Bayesian binary and ordinal marginal transformations
   using categorical probability thresholds.
-- Integrated numerical, binary and ordinal marginal models with
+* Integrated numerical, binary and ordinal marginal models with
   the Gaussian copula generation engine.
-- Maintained privacy-aware exclusion of potential identifiers and
+* Maintained privacy-aware exclusion of potential identifiers and
   rare-category safeguards.
-- Added selective multivariate generation and reproducible
+* Added selective multivariate generation and reproducible
   joint random sampling.
-- Prevented retention of original latent observations in fitted
+* Prevented retention of original latent observations in fitted
   copula generation results.
-- Integrated multivariate generation availability into the public
+* Integrated multivariate generation availability into the public
   anonymisation generation metadata.
-- Extended automated testing for copula estimation, matrix
+* Extended automated testing for copula estimation, matrix
   regularisation, marginal transformations, numerical dependence,
   binary and ordinal associations, and privacy safeguards.
-- Added 176 passing test assertions.
-- Successfully completed the full test suite with 3,185 passing
-  assertions, zero failures, zero warnings and zero skipped tests.  
-
-
-### Stage 15B: Conditional Generation and Dependence Preservation Diagnostics
-
-- Implemented conditional Bayesian generation of nominal variables
-  using Dirichlet posterior distributions.
-- Added numerical and categorical conditioning variable preparation.
-- Implemented quantile-based stratification of numerical predictors.
-- Added automatic predictor selection using bias-corrected Cramer's V
-  and supported conditional-group coverage.
-- Implemented minimum conditional group sizes and minimum positive
-  contingency cell frequency safeguards.
-- Added explicit global posterior fallback for unsupported, sparse
-  and unavailable conditional groups.
-- Implemented sequential nominal generation using previously
-  generated synthetic variables as conditioning predictors.
-- Integrated Gaussian copula, conditional nominal and compositional
-  generation within a complete multivariate generation engine.
-- Maintained privacy-aware exclusion of potential identifiers.
-- Implemented automatic comparison of original and synthetic
-  statistical associations.
-- Added dependence preservation bias, MAE, RMSE and maximum
-  absolute discrepancy diagnostics.
-- Implemented measure-specific and primary-association utility
-  summaries.
-- Added optional dependence utility assessment.
-- Extended multivariate generation metadata and public integration
-  tests.
-- Extended automated testing for conditional posterior estimation,
-  predictor selection, sparse-group handling, joint generation,
-  compositional constraints and dependence preservation diagnostics.
-- Added 135 passing test assertions.
-- Successfully completed the full test suite with 3,320 passing
+* Added 176 passing test assertions.
+* Successfully completed the full test suite with 3,185 passing
   assertions, zero failures, zero warnings and zero skipped tests.
 
 
-### Stage 16 — Constraints and Structural Consistency
+## Stage 15B: Conditional Generation and Dependence Preservation Diagnostics
 
-- Implemented variable-specific minimum, maximum, integer and allowed-value constraints.
-- Added cross-variable relational constraints for compatible numerical and temporal variables.
-- Implemented accounting identities and compositional total constraints.
-- Added conditional constraints and structural-zero enforcement.
-- Implemented dataset-specific constraint specification validation.
-- Added constraint diagnostics, violation rates and missing-value handling.
-- Implemented explicitly authorised deterministic constraint repairs.
-- Added simultaneous constraint assessment following deterministic repairs.
-- Implemented constraint-based rejection sampling and iterative synthetic batch regeneration.
-- Added generated batch schema consistency checks.
-- Implemented configurable regeneration limits and partial-generation handling.
-- Integrated constraint enforcement with multivariate synthetic data generation.
-- Added dependence utility assessment following constraint enforcement.
-- Extended generation metadata with structural consistency diagnostics.
-- Preserved privacy safeguards and explicit limitations concerning anonymity guarantees.
-- Added 110 passing test assertions.
-- Full test suite: 3,430 passed, 0 failures, 0 warnings, 0 skipped.
-
-
-### Stage 17A — Independent and Joint Synthetic Missingness Generation
-
-- Implemented independent synthetic missingness generation based on Bernoulli distributions.
-- Added marginal missingness probability estimation.
-- Implemented multivariate missingness pattern encoding and decoding.
-- Added joint missingness generation using estimated pattern probabilities.
-- Implemented minimum-frequency filtering of rare missingness patterns.
-- Added configurable limits on missingness pattern complexity.
-- Implemented automatic fallback from joint to independent missingness generation.
-- Added selective missingness generation for user-specified variables.
-- Added support for disabling synthetic missingness generation.
-- Implemented class-preserving and storage-preserving missingness application.
-- Added diagnostics distinguishing existing and newly generated missing observations.
-- Implemented original and synthetic missingness probability comparisons.
-- Added reproducible generation through explicit random seeds.
-- Preserved both original and input synthetic datasets.
-- Extended public generation metadata with synthetic missingness generation capabilities.
-- Added explicit statistical and privacy limitations concerning missingness mechanism identification and anonymity.
-- Added 188 passing test assertions.
-- Full test suite: 3,618 passed, 0 failures, 0 warnings, 0 skipped.
+* Implemented conditional Bayesian generation of nominal variables
+  using Dirichlet posterior distributions.
+* Added numerical and categorical conditioning variable preparation.
+* Implemented quantile-based stratification of numerical predictors.
+* Added automatic predictor selection using bias-corrected Cramer's V
+  and supported conditional-group coverage.
+* Implemented minimum conditional group sizes and minimum positive
+  contingency cell frequency safeguards.
+* Added explicit global posterior fallback for unsupported, sparse
+  and unavailable conditional groups.
+* Implemented sequential nominal generation using previously
+  generated synthetic variables as conditioning predictors.
+* Integrated Gaussian copula, conditional nominal and compositional
+  generation within a complete multivariate generation engine.
+* Maintained privacy-aware exclusion of potential identifiers.
+* Implemented automatic comparison of original and synthetic
+  statistical associations.
+* Added dependence preservation bias, MAE, RMSE and maximum
+  absolute discrepancy diagnostics.
+* Implemented measure-specific and primary-association utility
+  summaries.
+* Added optional dependence utility assessment.
+* Extended multivariate generation metadata and public integration tests.
+* Extended automated testing for conditional posterior estimation,
+  predictor selection, sparse-group handling, joint generation,
+  compositional constraints and dependence preservation diagnostics.
+* Added 135 passing test assertions.
+* Successfully completed the full test suite with 3,320 passing
+  assertions, zero failures, zero warnings and zero skipped tests.
 
 
-### Stage 17B — Conditional Missingness Generation and Structural Compatibility
+## Stage 16 — Constraints and Structural Consistency
 
-- Implemented logistic regression-based conditional missingness generation.
-- Added numerical and categorical missingness predictors.
-- Implemented user-specified candidate predictor selection using BIC improvement.
-- Added predictor eligibility checks and identifier exclusion.
-- Implemented safeguards for sparse categorical cells, separation, rank deficiency and non-convergent models.
-- Added independent fallback for unavailable conditional models.
-- Implemented observation-level fallback for missing or unsupported synthetic predictor values.
-- Added synchronized group-level missingness for compositional variables.
-- Implemented group-level missingness probability estimation.
-- Added validation of overlapping and partially selected missingness groups.
-- Integrated post-generation structural constraint reassessment.
-- Distinguished evaluated constraint violations from constraints that cannot be assessed because of missing values.
-- Added pairwise missingness dependency assessment using phi correlation.
-- Implemented original and synthetic joint missingness probability comparisons.
-- Added missingness dependency utility summaries.
-- Implemented a complete missingness generation engine integrating independent, joint and conditional methods.
-- Preserved existing Stage 17A functionality and interfaces.
-- Extended public generation metadata with conditional missingness, compositional compatibility and structural reassessment capabilities.
-- Added 113 passing test assertions.
-- Full test suite: 3,731 passed, 0 failures, 0 warnings, 0 skipped.
+* Implemented variable-specific minimum, maximum, integer and allowed-value constraints.
+* Added cross-variable relational constraints for compatible numerical and temporal variables.
+* Implemented accounting identities and compositional total constraints.
+* Added conditional constraints and structural-zero enforcement.
+* Implemented dataset-specific constraint specification validation.
+* Added constraint diagnostics, violation rates and missing-value handling.
+* Implemented explicitly authorised deterministic constraint repairs.
+* Added simultaneous constraint assessment following deterministic repairs.
+* Implemented constraint-based rejection sampling and iterative synthetic batch regeneration.
+* Added generated batch schema consistency checks.
+* Implemented configurable regeneration limits and partial-generation handling.
+* Integrated constraint enforcement with multivariate synthetic data generation.
+* Added dependence utility assessment following constraint enforcement.
+* Extended generation metadata with structural consistency diagnostics.
+* Preserved privacy safeguards and explicit limitations concerning anonymity guarantees.
+* Added 110 passing test assertions.
+* Full test suite: 3,430 passed, 0 failures, 0 warnings, 0 skipped.
 
 
-### Stage 18A — Univariate Statistical Utility Assessment
+## Stage 17A — Independent and Joint Synthetic Missingness Generation
 
-- Implemented a dedicated statistical utility assessment engine.
-- Added numerical and categorical statistical utility variable classification.
-- Implemented identifier exclusion from statistical utility calculations.
-- Added numerical comparisons of means, medians, variances, standard deviations, minima, maxima and interquartile ranges.
-- Implemented configurable original and synthetic quantile comparisons.
-- Added signed, absolute and relative statistical differences.
-- Implemented pooled-standard-deviation standardised mean differences.
-- Added explicit handling of constant distributions and undefined relative differences.
-- Implemented categorical frequency and proportion comparisons.
-- Added detection of new, absent and shared synthetic categories.
-- Implemented ordinal factor level and ordering preservation diagnostics.
-- Added missingness rate and non-finite observation comparisons.
-- Implemented numerical, binary, nominal, ordinal and temporal utility assessment.
-- Added support for unequal original and synthetic sample sizes.
-- Implemented selective variable utility assessment.
-- Added graceful handling of incompatible variables and insufficient observations.
-- Implemented aggregated statistical utility diagnostics.
-- Extended public generation metadata with univariate statistical utility capabilities.
-- Preserved original and synthetic input datasets.
-- Added local-only privacy safeguards for statistical utility outputs.
-- Added 151 passing test assertions.
-- Full test suite: 3,882 passed, 0 failures, 0 warnings, 0 skipped.
+* Implemented independent synthetic missingness generation based on Bernoulli distributions.
+* Added marginal missingness probability estimation.
+* Implemented multivariate missingness pattern encoding and decoding.
+* Added joint missingness generation using estimated pattern probabilities.
+* Implemented minimum-frequency filtering of rare missingness patterns.
+* Added configurable limits on missingness pattern complexity.
+* Implemented automatic fallback from joint to independent missingness generation.
+* Added selective missingness generation for user-specified variables.
+* Added support for disabling synthetic missingness generation.
+* Implemented class-preserving and storage-preserving missingness application.
+* Added diagnostics distinguishing existing and newly generated missing observations.
+* Implemented original and synthetic missingness probability comparisons.
+* Added reproducible generation through explicit random seeds.
+* Preserved both original and input synthetic datasets.
+* Extended public generation metadata with synthetic missingness generation capabilities.
+* Added explicit statistical and privacy limitations concerning missingness mechanism identification and anonymity.
+* Added 188 passing test assertions.
+* Full test suite: 3,618 passed, 0 failures, 0 warnings, 0 skipped.
 
 
-### Stage 18B — Distributional and Multivariate Statistical Utility
+## Stage 17B — Conditional Missingness Generation and Structural Compatibility
 
-- Implemented empirical cumulative distribution comparisons.
-- Added Kolmogorov-Smirnov distance for numerical distributions.
-- Implemented exact empirical first Wasserstein distance with support for unequal sample sizes.
-- Added range-normalised Wasserstein distance for cross-variable comparisons.
-- Implemented total variation distance for categorical distributions.
-- Added Kullback-Leibler and bounded Jensen-Shannon divergence calculations.
-- Implemented probability distribution validation.
-- Added Pearson correlation and Spearman rank correlation preservation diagnostics.
-- Implemented bias-corrected Cramer's V for categorical association comparisons.
-- Added correlation ratio comparisons for mixed numerical and categorical variables.
-- Implemented pairwise complete observation handling.
-- Added configurable minimum sample sizes, categorical cardinality limits and maximum variable-pair limits.
-- Integrated missingness dependency utility assessment.
-- Implemented configurable weighted statistical utility scores ranging from zero to one hundred.
-- Added transparent utility component normalisation and weighting.
-- Implemented utility score availability checks and explicitly authorised partial scoring.
-- Added utility component coverage diagnostics.
-- Integrated univariate, distributional, multivariate and missingness utility assessments.
-- Extended public generation metadata with distributional and multivariate utility capabilities.
-- Preserved local-only privacy safeguards and existing Stage 18A functionality.
-- Added 125 passing test assertions.
-- Full test suite: 4,007 passed, 0 failures, 0 warnings, 0 skipped.
+* Implemented logistic regression-based conditional missingness generation.
+* Added numerical and categorical missingness predictors.
+* Implemented user-specified candidate predictor selection using BIC improvement.
+* Added predictor eligibility checks and identifier exclusion.
+* Implemented safeguards for sparse categorical cells, separation, rank deficiency and non-convergent models.
+* Added independent fallback for unavailable conditional models.
+* Implemented observation-level fallback for missing or unsupported synthetic predictor values.
+* Added synchronized group-level missingness for compositional variables.
+* Implemented group-level missingness probability estimation.
+* Added validation of overlapping and partially selected missingness groups.
+* Integrated post-generation structural constraint reassessment.
+* Distinguished evaluated constraint violations from constraints that cannot be assessed because of missing values.
+* Added pairwise missingness dependency assessment using phi correlation.
+* Implemented original and synthetic joint missingness probability comparisons.
+* Added missingness dependency utility summaries.
+* Implemented a complete missingness generation engine integrating independent, joint and conditional methods.
+* Preserved existing Stage 17A functionality and interfaces.
+* Extended public generation metadata with conditional missingness, compositional compatibility and structural reassessment capabilities.
+* Added 113 passing test assertions.
+* Full test suite: 3,731 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+## Stage 18A — Univariate Statistical Utility Assessment
+
+* Implemented a dedicated statistical utility assessment engine.
+* Added numerical and categorical statistical utility variable classification.
+* Implemented identifier exclusion from statistical utility calculations.
+* Added numerical comparisons of means, medians, variances, standard deviations, minima, maxima and interquartile ranges.
+* Implemented configurable original and synthetic quantile comparisons.
+* Added signed, absolute and relative statistical differences.
+* Implemented pooled-standard-deviation standardised mean differences.
+* Added explicit handling of constant distributions and undefined relative differences.
+* Implemented categorical frequency and proportion comparisons.
+* Added detection of new, absent and shared synthetic categories.
+* Implemented ordinal factor level and ordering preservation diagnostics.
+* Added missingness rate and non-finite observation comparisons.
+* Implemented numerical, binary, nominal, ordinal and temporal utility assessment.
+* Added support for unequal original and synthetic sample sizes.
+* Implemented selective variable utility assessment.
+* Added graceful handling of incompatible variables and insufficient observations.
+* Implemented aggregated statistical utility diagnostics.
+* Extended public generation metadata with univariate statistical utility capabilities.
+* Preserved original and synthetic input datasets.
+* Added local-only privacy safeguards for statistical utility outputs.
+* Added 151 passing test assertions.
+* Full test suite: 3,882 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+## Stage 18B — Distributional and Multivariate Statistical Utility
+
+* Implemented empirical cumulative distribution comparisons.
+* Added Kolmogorov-Smirnov distance for numerical distributions.
+* Implemented exact empirical first Wasserstein distance with support for unequal sample sizes.
+* Added range-normalised Wasserstein distance for cross-variable comparisons.
+* Implemented total variation distance for categorical distributions.
+* Added Kullback-Leibler and bounded Jensen-Shannon divergence calculations.
+* Implemented probability distribution validation.
+* Added Pearson correlation and Spearman rank correlation preservation diagnostics.
+* Implemented bias-corrected Cramer's V for categorical association comparisons.
+* Added correlation ratio comparisons for mixed numerical and categorical variables.
+* Implemented pairwise complete observation handling.
+* Added configurable minimum sample sizes, categorical cardinality limits and maximum variable-pair limits.
+* Integrated missingness dependency utility assessment.
+* Implemented configurable weighted statistical utility scores ranging from zero to one hundred.
+* Added transparent utility component normalisation and weighting.
+* Implemented utility score availability checks and explicitly authorised partial scoring.
+* Added utility component coverage diagnostics.
+* Integrated univariate, distributional, multivariate and missingness utility assessments.
+* Extended public generation metadata with distributional and multivariate utility capabilities.
+* Preserved local-only privacy safeguards and existing Stage 18A functionality.
+* Added 125 passing test assertions.
+* Full test suite: 4,007 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+## Stage 18C — Econometric and Analytical Utility
+
+* Integrated EconR as an optional econometric estimation backend.
+* Added analytical utility assessment for linear, logit and probit regression models.
+* Implemented user-specified econometric model formulas.
+* Added formula compatibility and analytical variable validation.
+* Implemented binary response preparation and explicit categorical event selection.
+* Added categorical predictor and reference-level harmonisation.
+* Implemented complete-case analytical sample preparation.
+* Added original and synthetic regression coefficient comparisons.
+* Implemented coefficient difference and direction preservation diagnostics.
+* Added covariance-based standard error comparisons.
+* Implemented descriptive sample-size standard error normalisation.
+* Added normal-approximation confidence interval comparisons.
+* Implemented linear predictive utility using RMSE, MAE and R-squared.
+* Added binary predictive utility using Brier scores, log-loss, classification accuracy and likelihood-based pseudo-R-squared.
+* Implemented local cross-data predictive utility assessment.
+* Added multiple analytical model assessment and independent model failure handling.
+* Integrated analytical utility into the complete statistical utility engine.
+* Preserved the existing overall statistical utility score and weighting scheme.
+* Added runtime-dependent EconR capability metadata.
+* Prevented fitted original-data econometric model objects from being included in analytical utility outputs.
+* Added explicit limitations concerning inference on synthetic data.
+* Added 68 passing test assertions.
+* Full test suite: 4,075 passed, 0 failures, 0 warnings, 0 skipped.
