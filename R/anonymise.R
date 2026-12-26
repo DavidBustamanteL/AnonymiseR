@@ -192,6 +192,23 @@
             constraints_satisfied = FALSE
         ),
 
+        utility = list(
+            available = TRUE,
+            performed = FALSE,
+            status = "not_performed",
+            local_only = TRUE,
+            univariate_available = TRUE,
+            distributional_available = FALSE,
+            multivariate_available = FALSE,
+            analytical_available = FALSE,
+            univariate_assessed = FALSE,
+            distributional_assessed = FALSE,
+            multivariate_assessed = FALSE,
+            analytical_assessed = FALSE,
+            overall_score_available = FALSE,
+            diagnostics = NULL
+        ),
+
         models = NULL,
 
         diagnostics = NULL

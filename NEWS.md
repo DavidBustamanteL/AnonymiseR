@@ -778,3 +778,29 @@
 - Extended public generation metadata with conditional missingness, compositional compatibility and structural reassessment capabilities.
 - Added 113 passing test assertions.
 - Full test suite: 3,731 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+### Stage 18A — Univariate Statistical Utility Assessment
+
+- Implemented a dedicated statistical utility assessment engine.
+- Added numerical and categorical statistical utility variable classification.
+- Implemented identifier exclusion from statistical utility calculations.
+- Added numerical comparisons of means, medians, variances, standard deviations, minima, maxima and interquartile ranges.
+- Implemented configurable original and synthetic quantile comparisons.
+- Added signed, absolute and relative statistical differences.
+- Implemented pooled-standard-deviation standardised mean differences.
+- Added explicit handling of constant distributions and undefined relative differences.
+- Implemented categorical frequency and proportion comparisons.
+- Added detection of new, absent and shared synthetic categories.
+- Implemented ordinal factor level and ordering preservation diagnostics.
+- Added missingness rate and non-finite observation comparisons.
+- Implemented numerical, binary, nominal, ordinal and temporal utility assessment.
+- Added support for unequal original and synthetic sample sizes.
+- Implemented selective variable utility assessment.
+- Added graceful handling of incompatible variables and insufficient observations.
+- Implemented aggregated statistical utility diagnostics.
+- Extended public generation metadata with univariate statistical utility capabilities.
+- Preserved original and synthetic input datasets.
+- Added local-only privacy safeguards for statistical utility outputs.
+- Added 151 passing test assertions.
+- Full test suite: 3,882 passed, 0 failures, 0 warnings, 0 skipped.

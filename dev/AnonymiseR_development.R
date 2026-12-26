@@ -7333,6 +7333,414 @@ complete_missingness_result$privacy
 
 #### 9. Statistical Utility ####
 
+
+###### 9.1. Statistical Utility Configuration ####
+
+utility_config =
+    AnonymiseR:::.anon_utility_config(
+        quantiles = c(
+            0.05,
+            0.25,
+            0.50,
+            0.75,
+            0.95
+        )
+    )
+
+utility_config
+
+
+###### 9.2. Statistical Utility Variable Selection ####
+
+utility_variables =
+    AnonymiseR:::.anon_utility_selection(
+        original = example_data,
+        synthetic = complete_synthetic_data
+    )
+
+utility_variables
+
+
+###### 9.3. Numerical Statistical Utility ####
+
+income_utility =
+    AnonymiseR:::.anon_utility_compare_numeric(
+        original = example_data$income,
+        synthetic = complete_synthetic_data$income,
+        variable = "income"
+    )
+
+income_utility$statistics
+
+income_utility$standardised_mean_difference
+
+
+###### 9.4. Categorical Statistical Utility ####
+
+education_utility =
+    AnonymiseR:::.anon_utility_compare_categorical(
+        original = example_data$education,
+        synthetic = complete_synthetic_data$education,
+        variable = "education"
+    )
+
+education_utility$statistics
+
+
+###### 9.5. Missingness Statistical Utility ####
+
+income_missingness_utility =
+    AnonymiseR:::.anon_utility_compare_missingness(
+
+        original =
+            example_data$income,
+
+        synthetic =
+            joint_missingness_result$data$income,
+
+        variable =
+            "income"
+    )
+
+income_missingness_utility
+
+
+###### 9.6. Complete Univariate Statistical Utility Assessment ####
+
+univariate_utility_result =
+    AnonymiseR:::.anon_assess_univariate_utility(
+        original = example_data,
+        synthetic = joint_missingness_result$data
+    )
+
+univariate_utility_result$variables
+
+
+###### 9.7. Numerical Utility Diagnostics ####
+
+univariate_utility_result$numerical
+
+
+###### 9.8. Categorical Utility Diagnostics ####
+
+univariate_utility_result$categorical
+
+
+###### 9.9. Missingness Utility Diagnostics ####
+
+univariate_utility_result$missingness
+
+
+###### 9.10. Complete Utility Summary ####
+
+univariate_utility_result$summary
+
+univariate_utility_result$counts
+
+univariate_utility_result$omitted
+
+
+###### 9.11. Standardised Mean Difference Visualisation ####
+
+univariate_utility_result$variables %>%
+
+    filter(
+        family == "numeric",
+        is.finite(
+            standardised_mean_difference
+        )
+    ) %>%
+
+    ggplot(
+
+        aes(
+            x = reorder(
+                variable,
+                standardised_mean_difference
+            ),
+
+            y =
+                standardised_mean_difference
+        )
+    ) +
+
+    geom_col(
+        fill = "steelblue"
+    ) +
+
+    geom_hline(
+        yintercept = 0,
+        colour = "black"
+    ) +
+
+    coord_flip() +
+
+    labs(
+        title = "Standardised Mean Difference",
+        subtitle = "Original and synthetic data comparison",
+        x = NULL,
+        y = "Standardised mean difference"
+    ) +
+
+    theme_minimal()
+
+
+###### 9.12. Numerical Quantile Comparison ####
+
+univariate_utility_result$numerical %>%
+
+    filter(
+        statistic == "quantile"
+    ) %>%
+
+    select(
+        variable,
+        probability,
+        original,
+        synthetic
+    ) %>%
+
+    pivot_longer(
+
+        cols =
+            c(original, synthetic),
+
+        names_to =
+            "Dataset",
+
+        values_to =
+            "Quantile"
+    ) %>%
+
+    ggplot(
+
+        aes(
+            x = probability,
+            y = Quantile,
+            colour = Dataset
+        )
+    ) +
+
+    geom_line(
+        linewidth = 1
+    ) +
+
+    geom_point() +
+
+    facet_wrap(
+        ~ variable,
+        scales = "free_y"
+    ) +
+
+    labs(
+        title = "Original and Synthetic Quantiles",
+        x = "Probability",
+        y = "Quantile value"
+    ) +
+
+    theme_minimal()
+
+
+###### 9.13. Categorical Proportion Comparison ####
+
+univariate_utility_result$categorical %>%
+
+    filter(
+        variable == "education"
+    ) %>%
+
+    select(
+        category,
+        original_proportion,
+        synthetic_proportion
+    ) %>%
+
+    pivot_longer(
+
+        cols =
+            c(
+                original_proportion,
+                synthetic_proportion
+            ),
+
+        names_to =
+            "Dataset",
+
+        values_to =
+            "Proportion"
+    ) %>%
+
+    ggplot(
+
+        aes(
+            x = category,
+            y = Proportion,
+            fill = Dataset
+        )
+    ) +
+
+    geom_col(
+        position = "dodge"
+    ) +
+
+    scale_y_continuous(
+        labels = scales::label_percent()
+    ) +
+
+    labs(
+        title = "Educational Attainment Distribution",
+        x = NULL,
+        y = "Proportion"
+    ) +
+
+    theme_minimal()
+
+
+###### 9.14. Missingness Utility Visualisation ####
+
+univariate_utility_result$missingness %>%
+
+    select(
+        variable,
+        original_missing_rate,
+        synthetic_missing_rate
+    ) %>%
+
+    pivot_longer(
+
+        cols =
+            c(
+                original_missing_rate,
+                synthetic_missing_rate
+            ),
+
+        names_to =
+            "Dataset",
+
+        values_to =
+            "Missingness"
+    ) %>%
+
+    ggplot(
+
+        aes(
+            x = variable,
+            y = Missingness,
+            fill = Dataset
+        )
+    ) +
+
+    geom_col(
+        position = "dodge"
+    ) +
+
+    scale_y_continuous(
+        labels = scales::label_percent()
+    ) +
+
+    coord_flip() +
+
+    labs(
+        title = "Statistical Utility of Missingness",
+        x = NULL,
+        y = "Missingness rate"
+    ) +
+
+    theme_minimal()
+
+
+###### 9.15. Selective Statistical Utility Assessment ####
+
+selective_utility_result =
+    AnonymiseR:::.anon_assess_univariate_utility(
+
+        original =
+            example_data,
+
+        synthetic =
+            joint_missingness_result$data,
+
+        variables =
+            c(
+                "income",
+                "education",
+                "age"
+            )
+    )
+
+selective_utility_result$variables
+
+selective_utility_result$summary
+
+
+###### 9.16. Compare Complete and Missing Synthetic Data Utility ####
+
+complete_data_utility =
+    AnonymiseR:::.anon_assess_univariate_utility(
+        original = example_data,
+        synthetic = complete_synthetic_data
+    )
+
+missing_data_utility =
+    AnonymiseR:::.anon_assess_univariate_utility(
+        original = example_data,
+        synthetic = joint_missingness_result$data
+    )
+
+utility_comparison =
+
+    data.frame(
+
+        Dataset =
+            c(
+                "Complete",
+                "With missingness"
+            ),
+
+        SMD_MAE = c(
+
+            complete_data_utility$
+                summary$
+                mean_absolute_standardised_mean_difference,
+
+            missing_data_utility$
+                summary$
+                mean_absolute_standardised_mean_difference
+        ),
+
+        Category_MAE = c(
+
+            complete_data_utility$
+                summary$
+                mean_absolute_category_difference,
+
+            missing_data_utility$
+                summary$
+                mean_absolute_category_difference
+        ),
+
+        Missingness_MAE = c(
+
+            complete_data_utility$
+                summary$
+                mean_absolute_missing_rate_difference,
+
+            missing_data_utility$
+                summary$
+                mean_absolute_missing_rate_difference
+        )
+    )
+
+utility_comparison
+
+
+###### 9.17. Statistical Utility Privacy Diagnostics ####
+
+univariate_utility_result$assessment
+
+univariate_utility_result$privacy
+
+
 #### 10. Privacy Assessment ####
 
 #### 11. Package Testing ####

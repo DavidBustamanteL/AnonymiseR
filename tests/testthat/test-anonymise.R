@@ -3195,3 +3195,94 @@ test_that("Public metadata includes complete missingness generation capabilities
         metadata$diagnostics
     )
 })
+
+
+#### 38. Statistical Utility Assessment Metadata ####
+
+test_that("Public generation metadata includes statistical utility assessment", {
+
+    data = data.frame(
+
+        age =
+            rep(18:67, 2),
+
+        income =
+            seq(
+                from = 10000,
+                to = 100000,
+                length.out = 100
+            )
+    )
+
+    result =
+
+        anonymise(
+            data = data,
+            n = 50,
+            warn = FALSE
+        )
+
+    metadata =
+        result$generation$utility
+
+    expect_true(
+        is.list(metadata)
+    )
+
+    expect_true(
+        metadata$available
+    )
+
+    expect_false(
+        metadata$performed
+    )
+
+    expect_identical(
+        metadata$status,
+        "not_performed"
+    )
+
+    expect_true(
+        metadata$local_only
+    )
+
+    expect_true(
+        metadata$univariate_available
+    )
+
+    expect_false(
+        metadata$distributional_available
+    )
+
+    expect_false(
+        metadata$multivariate_available
+    )
+
+    expect_false(
+        metadata$analytical_available
+    )
+
+    expect_false(
+        metadata$univariate_assessed
+    )
+
+    expect_false(
+        metadata$distributional_assessed
+    )
+
+    expect_false(
+        metadata$multivariate_assessed
+    )
+
+    expect_false(
+        metadata$analytical_assessed
+    )
+
+    expect_false(
+        metadata$overall_score_available
+    )
+
+    expect_null(
+        metadata$diagnostics
+    )
+})
