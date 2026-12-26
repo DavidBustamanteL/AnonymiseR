@@ -8919,6 +8919,291 @@ identity_plan = anonymise(
 
 identity_plan$generation$disclosure
 
+###### 10.34. Integrated Privacy Assessment Configuration ####
+
+integrated_privacy_config =
+    .anon_integrated_privacy_config(
+        max_exact_match_rate = 0,
+        max_rare_match_rate = 0,
+        max_low_dcr_rate = 0.05,
+        max_low_nndr_rate = 0.05,
+        max_k_violation_rate = 0,
+        max_unique_linkage_rate = 0,
+        max_reference_k_violation_rate = 0,
+        max_l_violation_rate = 0,
+        max_t_violation_rate = 0.05,
+        max_concentration_rate = 0.05,
+        max_preserved_unique_match_rate = 0,
+        min_assessment_coverage = 1,
+        min_utility_score = 80
+    )
+
+integrated_privacy_config
+
+
+###### 10.35. Preliminary Privacy Assessment Integration ####
+
+integrated_selection =
+    .anon_resolve_selection(
+        data = example_data,
+        exclude = "id",
+        warn = FALSE
+    )
+
+integrated_types =
+    .anon_detect_types(
+        data = example_data
+    )
+
+integrated_preliminary =
+    .anon_assess_preliminary_privacy(
+        selection = integrated_selection,
+        types = integrated_types,
+        warn = FALSE
+    )
+
+integrated_preliminary$summary
+
+
+###### 10.36. Complete Integrated Privacy Assessment ####
+
+integrated_privacy_result =
+    .anon_assess_integrated_privacy(
+        original = example_data,
+
+        synthetic =
+            joint_missingness_result$data,
+
+        quasi_identifiers = c(
+            "age",
+            "gender",
+            "education",
+            "country"
+        ),
+
+        sensitive = c(
+            "income",
+            "employed",
+            "children"
+        ),
+
+        preserved =
+            character(0),
+
+        preliminary_warnings =
+            integrated_preliminary$warnings,
+
+        assess_utility = TRUE,
+
+        record_config =
+            disclosure_config,
+
+        identity_config =
+            identity_config,
+
+        config =
+            integrated_privacy_config
+    )
+
+integrated_privacy_result$status
+
+integrated_privacy_result$risk_level
+
+integrated_privacy_result$summary
+
+
+###### 10.37. Integrated Privacy Findings ####
+
+integrated_privacy_result$findings
+
+
+###### 10.38. Flagged Privacy Findings ####
+
+integrated_privacy_result$findings %>%
+
+    filter(
+        status == "flagged"
+    )
+
+
+###### 10.39. Critical and High Privacy Findings ####
+
+integrated_privacy_result$findings %>%
+
+    filter(
+        status == "flagged",
+
+        severity %in% c(
+            "CRITICAL",
+            "HIGH"
+        )
+    )
+
+
+###### 10.40. Unavailable Privacy Assessments ####
+
+integrated_privacy_result$findings %>%
+
+    filter(
+        status == "unavailable"
+    )
+
+
+###### 10.41. Privacy Findings by Assessment Domain ####
+
+integrated_privacy_result$findings %>%
+
+    count(
+        domain,
+        status
+    )
+
+
+###### 10.42. Independent Identifier Assessment ####
+
+integrated_privacy_result$identifiers
+
+
+###### 10.43. Synthetic Variable Assessment Scope ####
+
+integrated_privacy_result$assessment$scope
+
+
+###### 10.44. Statistical Utility Integration ####
+
+integrated_privacy_result$utility
+
+
+###### 10.45. Privacy-Utility Trade-Off ####
+
+integrated_privacy_result$tradeoff
+
+
+###### 10.46. Release Recommendation ####
+
+integrated_privacy_result$release
+
+
+###### 10.47. Prioritised Privacy Recommendations ####
+
+integrated_privacy_result$recommendations
+
+
+###### 10.48. Controlled Identifier Disclosure Experiment ####
+
+# Local test fixture only.
+# Deliberately retain original identifiers
+# and original observations.
+
+integrated_control_data =
+    head(
+        example_data,
+        100
+    )
+
+integrated_control_result =
+    .anon_assess_integrated_privacy(
+        original = example_data,
+
+        synthetic =
+            integrated_control_data,
+
+        quasi_identifiers = c(
+            "gender",
+            "country"
+        ),
+
+        sensitive = c(
+            "income",
+            "employed"
+        ),
+
+        preserved =
+            names(integrated_control_data),
+
+        preliminary_warnings =
+            integrated_preliminary$warnings,
+
+        assess_utility = FALSE
+    )
+
+integrated_control_result$identifiers
+
+integrated_control_result$risk_level
+
+integrated_control_result$release
+
+
+###### 10.49. Alternative Assessment Coverage Requirements ####
+
+alternative_privacy_config =
+    .anon_integrated_privacy_config(
+        min_assessment_coverage = 0.80
+    )
+
+alternative_privacy_result =
+    .anon_assess_integrated_privacy(
+        original = example_data,
+
+        synthetic =
+            joint_missingness_result$data,
+
+        quasi_identifiers = c(
+            "gender",
+            "country"
+        ),
+
+        sensitive = c(
+            "income",
+            "employed"
+        ),
+
+        preserved =
+            character(0),
+
+        preliminary_warnings =
+            integrated_preliminary$warnings,
+
+        assess_utility = FALSE,
+
+        record_config =
+            .anon_disclosure_config(
+                min_coverage = 0.80
+            ),
+
+        identity_config =
+            .anon_identity_config(
+                min_sensitive_coverage = 0.80
+            ),
+
+        config =
+            alternative_privacy_config
+    )
+
+alternative_privacy_result$summary
+
+alternative_privacy_result$release
+
+
+###### 10.50. Integrated Privacy Assessment Limitations ####
+
+integrated_privacy_result$privacy
+
+integrated_privacy_result$limitations
+
+
+###### 10.51. Public Integrated Privacy Capabilities ####
+
+integrated_privacy_plan =
+    anonymise(
+        data = example_data,
+        n = 500,
+        seed = 123,
+        warn = FALSE
+    )
+
+integrated_privacy_plan$generation$disclosure
+
 
 #### 11. Package Testing ####
 

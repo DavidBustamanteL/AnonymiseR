@@ -1185,9 +1185,20 @@
         attribute_concentration_available = TRUE,
         preserved_disclosure_available = TRUE,
 
+        integrated_assessment_available = TRUE,
+        identifier_overlap_available = TRUE,
+        preliminary_warning_integration_available = TRUE,
+        assessment_coverage_available = TRUE,
+        risk_classification_available = TRUE,
+        privacy_utility_tradeoff_available = TRUE,
+        release_recommendations_available = TRUE,
+
         record_level_assessed = FALSE,
         identity_assessed = FALSE,
         attribute_assessed = FALSE,
+        integrated_assessed = FALSE,
+
+        release_authorised = FALSE,
 
         diagnostics = NULL
     )
@@ -3031,5 +3042,2284 @@
             )
         ),
         class = "anonymiser_identity_disclosure"
+    )
+}
+
+
+#### 16. Integrated Privacy Assessment Configuration ####
+
+###### 16.1. Default Integrated Privacy Configuration ####
+
+.anon_integrated_privacy_config = function(
+    max_exact_match_rate = 0,
+    max_rare_match_rate = 0,
+    max_low_dcr_rate = 0.05,
+    max_low_nndr_rate = 0.05,
+    max_k_violation_rate = 0,
+    max_unique_linkage_rate = 0,
+    max_reference_k_violation_rate = 0,
+    max_l_violation_rate = 0,
+    max_t_violation_rate = 0.05,
+    max_concentration_rate = 0.05,
+    max_preserved_unique_match_rate = 0,
+    min_assessment_coverage = 1,
+    min_utility_score = 80
+) {
+
+    rates = list(
+        max_exact_match_rate = max_exact_match_rate,
+        max_rare_match_rate = max_rare_match_rate,
+        max_low_dcr_rate = max_low_dcr_rate,
+        max_low_nndr_rate = max_low_nndr_rate,
+        max_k_violation_rate = max_k_violation_rate,
+        max_unique_linkage_rate = max_unique_linkage_rate,
+        max_reference_k_violation_rate =
+            max_reference_k_violation_rate,
+        max_l_violation_rate = max_l_violation_rate,
+        max_t_violation_rate = max_t_violation_rate,
+        max_concentration_rate = max_concentration_rate,
+        max_preserved_unique_match_rate =
+            max_preserved_unique_match_rate,
+        min_assessment_coverage = min_assessment_coverage
+    )
+
+    for (argument in names(rates)) {
+
+        .anon_disclosure_validate_number(
+            value = rates[[argument]],
+            argument = argument,
+            minimum = 0,
+            maximum = 1,
+            strictly_positive = identical(
+                argument,
+                "min_assessment_coverage"
+            )
+        )
+    }
+
+    .anon_disclosure_validate_number(
+        value = min_utility_score,
+        argument = "min_utility_score",
+        minimum = 0,
+        maximum = 100
+    )
+
+    structure(
+        c(
+            rates,
+            list(
+                min_utility_score = min_utility_score
+            )
+        ),
+        class = "anonymiser_integrated_privacy_config"
+    )
+}
+
+
+###### 16.2. Integrated Configuration Revalidation ####
+
+.anon_integrated_privacy_validate_config = function(
+    config
+) {
+
+    if (
+        !inherits(
+            config,
+            "anonymiser_integrated_privacy_config"
+        )
+    ) {
+
+        stop(
+            "Invalid integrated privacy configuration.",
+            call. = FALSE
+        )
+    }
+
+    do.call(
+        .anon_integrated_privacy_config,
+        unclass(config)
+    )
+}
+
+
+#### 17. Structured Integrated Privacy Findings ####
+
+###### 17.1. Empty Findings Table ####
+
+.anon_integrated_empty_findings = function() {
+
+    data.frame(
+        code = character(0),
+        domain = character(0),
+        variable = character(0),
+        metric = character(0),
+        severity = character(0),
+        status = character(0),
+        observed = numeric(0),
+        threshold = numeric(0),
+        n_assessed = numeric(0),
+        recommendation = character(0),
+        stringsAsFactors = FALSE
+    )
+}
+
+
+###### 17.2. Numerical Diagnostic Availability ####
+
+.anon_integrated_numeric_value = function(
+    value
+) {
+
+    if (
+        !is.numeric(value) ||
+        length(value) != 1L ||
+        !is.finite(value)
+    ) {
+
+        return(NA_real_)
+    }
+
+    as.numeric(value)
+}
+
+
+###### 17.3. Safe Diagnostic Rate ####
+
+.anon_integrated_rate = function(
+    numerator,
+    denominator
+) {
+
+    numerator =
+        .anon_integrated_numeric_value(
+            numerator
+        )
+
+    denominator =
+        .anon_integrated_numeric_value(
+            denominator
+        )
+
+    if (
+        is.na(numerator) ||
+        is.na(denominator) ||
+        denominator <= 0 ||
+        numerator < 0 ||
+        numerator > denominator
+    ) {
+
+        return(NA_real_)
+    }
+
+    numerator / denominator
+}
+
+
+###### 17.4. Structured Threshold Finding ####
+
+.anon_integrated_finding = function(
+    code,
+    domain,
+    metric,
+    observed,
+    threshold,
+    severity,
+    recommendation,
+    variable = NA_character_,
+    n_assessed = NA_real_,
+    applicable = TRUE
+) {
+
+    observed =
+        .anon_integrated_numeric_value(
+            observed
+        )
+
+    n_assessed =
+        .anon_integrated_numeric_value(
+            n_assessed
+        )
+
+    status = if (!applicable) {
+
+        "not_applicable"
+
+    } else if (is.na(observed)) {
+
+        "unavailable"
+
+    } else if (observed > threshold) {
+
+        "flagged"
+
+    } else {
+
+        "clear"
+    }
+
+    data.frame(
+        code = code,
+        domain = domain,
+        variable = variable,
+        metric = metric,
+        severity = severity,
+        status = status,
+        observed = observed,
+        threshold = threshold,
+        n_assessed = n_assessed,
+        recommendation = recommendation,
+        stringsAsFactors = FALSE
+    )
+}
+
+
+###### 17.5. Assessment Coverage Finding ####
+
+.anon_integrated_coverage_finding = function(
+    code,
+    domain,
+    metric,
+    coverage,
+    threshold,
+    recommendation,
+    variable = NA_character_
+) {
+
+    coverage =
+        .anon_integrated_numeric_value(
+            coverage
+        )
+
+    data.frame(
+        code = code,
+        domain = domain,
+        variable = variable,
+        metric = metric,
+        severity = "INFO",
+
+        status = if (
+            !is.na(coverage) &&
+            coverage >= threshold
+        ) {
+
+            "clear"
+
+        } else {
+
+            "unavailable"
+        },
+
+        observed = coverage,
+        threshold = threshold,
+        n_assessed = NA_real_,
+        recommendation = recommendation,
+        stringsAsFactors = FALSE
+    )
+}
+
+
+###### 17.6. Findings Collection ####
+
+.anon_integrated_collect_findings = function(
+    ...
+) {
+
+    findings = list(...)
+
+    combined = do.call(
+        rbind,
+        c(
+            list(
+                .anon_integrated_empty_findings()
+            ),
+            findings
+        )
+    )
+
+    rownames(combined) = NULL
+
+    unique(combined)
+}
+
+
+###### 17.7. Findings Severity Classification ####
+
+.anon_integrated_risk_level = function(
+    findings
+) {
+
+    flagged =
+        findings$severity[
+            findings$status == "flagged"
+        ]
+
+    if ("CRITICAL" %in% flagged) {
+
+        return("critical")
+    }
+
+    if ("HIGH" %in% flagged) {
+
+        return("high")
+    }
+
+    if (
+        any(
+            flagged %in% c(
+                "MEDIUM",
+                "LOW"
+            )
+        )
+    ) {
+
+        return("moderate")
+    }
+
+    if (
+        nrow(findings) == 0L ||
+        any(
+            findings$status == "unavailable"
+        ) ||
+        !any(findings$status == "clear")
+    ) {
+
+        return("undetermined")
+    }
+
+    "no_threshold_exceedance"
+}
+
+
+###### 17.8. Aggregated Findings Summary ####
+
+.anon_integrated_findings_summary = function(
+    findings
+) {
+
+    flagged =
+        findings$status == "flagged"
+
+    list(
+        n_findings = nrow(findings),
+
+        n_flagged = sum(flagged),
+
+        n_clear = sum(
+            findings$status == "clear"
+        ),
+
+        n_unavailable = sum(
+            findings$status == "unavailable"
+        ),
+
+        n_not_applicable = sum(
+            findings$status == "not_applicable"
+        ),
+
+        n_critical = sum(
+            flagged &
+                findings$severity == "CRITICAL"
+        ),
+
+        n_high = sum(
+            flagged &
+                findings$severity == "HIGH"
+        ),
+
+        n_medium = sum(
+            flagged &
+                findings$severity == "MEDIUM"
+        ),
+
+        n_low = sum(
+            flagged &
+                findings$severity == "LOW"
+        ),
+
+        coverage_requirements_met =
+            nrow(findings) > 0L &&
+            any(
+                findings$status %in%
+                    c("clear", "flagged")
+            ) &&
+            !any(
+                findings$status == "unavailable"
+            ),
+
+        risk_level =
+            .anon_integrated_risk_level(
+                findings
+            )
+    )
+}
+
+
+#### 18. Preliminary Privacy Warning Integration ####
+
+###### 18.1. Preliminary Warning Summary ####
+
+.anon_integrated_preliminary_warnings = function(
+    warnings = NULL
+) {
+
+    if (is.null(warnings)) {
+
+        return(
+            list(
+                supplied = FALSE,
+                n_warnings = NA_integer_,
+                n_blocking = NA_integer_,
+                n_critical = NA_integer_,
+                n_high = NA_integer_,
+                n_medium = NA_integer_,
+                n_low = NA_integer_,
+                n_info = NA_integer_
+            )
+        )
+    }
+
+    if (
+        !is.list(warnings) ||
+        !all(
+            vapply(
+                warnings,
+                inherits,
+                logical(1),
+                what = "anonymiser_privacy_warning"
+            )
+        )
+    ) {
+
+        stop(
+            "Invalid preliminary privacy warnings.",
+            call. = FALSE
+        )
+    }
+
+    warnings =
+        .anon_sort_warnings(
+            warnings
+        )
+
+    list(
+        supplied = TRUE,
+
+        n_warnings = length(warnings),
+
+        n_blocking = length(
+            .anon_filter_warnings(
+                warnings = warnings,
+                blocking = TRUE
+            )
+        ),
+
+        n_critical = length(
+            .anon_filter_warnings(
+                warnings = warnings,
+                severity = "CRITICAL"
+            )
+        ),
+
+        n_high = length(
+            .anon_filter_warnings(
+                warnings = warnings,
+                severity = "HIGH"
+            )
+        ),
+
+        n_medium = length(
+            .anon_filter_warnings(
+                warnings = warnings,
+                severity = "MEDIUM"
+            )
+        ),
+
+        n_low = length(
+            .anon_filter_warnings(
+                warnings = warnings,
+                severity = "LOW"
+            )
+        ),
+
+        n_info = length(
+            .anon_filter_warnings(
+                warnings = warnings,
+                severity = "INFO"
+            )
+        )
+    )
+}
+
+
+###### 18.2. Preliminary Warning Findings ####
+
+.anon_integrated_preliminary_findings = function(
+    preliminary
+) {
+
+    if (!preliminary$supplied) {
+
+        return(
+            .anon_integrated_coverage_finding(
+                code = "ANON-D201",
+                domain = "preliminary",
+                metric = "preliminary_warning_assessment",
+                coverage = NA_real_,
+                threshold = 1,
+                recommendation = paste(
+                    "Supply the preliminary",
+                    "privacy warning assessment."
+                )
+            )
+        )
+    }
+
+    .anon_integrated_collect_findings(
+
+        .anon_integrated_finding(
+            code = "ANON-D202",
+            domain = "preliminary",
+            metric = "blocking_warnings",
+            observed = preliminary$n_blocking,
+            threshold = 0,
+            severity = "CRITICAL",
+            recommendation = paste(
+                "Resolve all blocking",
+                "privacy warnings."
+            )
+        ),
+
+        .anon_integrated_finding(
+            code = "ANON-D203",
+            domain = "preliminary",
+            metric = "critical_warnings",
+            observed = preliminary$n_critical,
+            threshold = 0,
+            severity = "CRITICAL",
+            recommendation = paste(
+                "Resolve all critical",
+                "privacy warnings."
+            )
+        ),
+
+        .anon_integrated_finding(
+            code = "ANON-D204",
+            domain = "preliminary",
+            metric = "high_warnings",
+            observed = preliminary$n_high,
+            threshold = 0,
+            severity = "HIGH",
+            recommendation = paste(
+                "Resolve all high-severity",
+                "privacy warnings."
+            )
+        ),
+
+        .anon_integrated_finding(
+            code = "ANON-D205",
+            domain = "preliminary",
+            metric = "medium_warnings",
+            observed = preliminary$n_medium,
+            threshold = 0,
+            severity = "MEDIUM",
+            recommendation = paste(
+                "Review all medium-severity",
+                "privacy warnings."
+            )
+        ),
+
+        .anon_integrated_finding(
+            code = "ANON-D206",
+            domain = "preliminary",
+            metric = "low_warnings",
+            observed = preliminary$n_low,
+            threshold = 0,
+            severity = "LOW",
+            recommendation = paste(
+                "Review remaining",
+                "low-severity privacy warnings."
+            )
+        )
+    )
+}
+
+
+#### 19. Integrated Record-Level Disclosure Findings ####
+
+###### 19.1. Exact and Rare Match Findings ####
+
+.anon_integrated_match_findings = function(
+    disclosure,
+    config
+) {
+
+    matches =
+        disclosure$exact_matches
+
+    .anon_integrated_collect_findings(
+
+        .anon_integrated_finding(
+            code = "ANON-D207",
+            domain = "record",
+            metric = "exact_match_rate",
+            observed = matches$exact_match_rate,
+            threshold = config$max_exact_match_rate,
+            severity = "HIGH",
+            n_assessed = matches$n_assessed,
+            recommendation = paste(
+                "Review exact matches and verify",
+                "that original observations are",
+                "not unintentionally reproduced."
+            )
+        ),
+
+        .anon_integrated_finding(
+            code = "ANON-D208",
+            domain = "record",
+            metric = "rare_match_rate",
+            observed = matches$rare_match_rate,
+            threshold = config$max_rare_match_rate,
+            severity = "HIGH",
+            n_assessed = matches$n_assessed,
+            recommendation = paste(
+                "Reduce reproduction of rare",
+                "original-record combinations."
+            )
+        )
+    )
+}
+
+
+###### 19.2. Record Distance Findings ####
+
+.anon_integrated_distance_findings = function(
+    disclosure,
+    config
+) {
+
+    .anon_integrated_collect_findings(
+
+        .anon_integrated_finding(
+            code = "ANON-D209",
+            domain = "record",
+            metric = "low_dcr_rate",
+            observed =
+                disclosure$dcr$rate_below_threshold,
+            threshold = config$max_low_dcr_rate,
+            severity = "HIGH",
+            n_assessed =
+                disclosure$dcr$n_assessed,
+            recommendation = paste(
+                "Review synthetic observations",
+                "with unusually low original-record",
+                "distances."
+            )
+        ),
+
+        .anon_integrated_finding(
+            code = "ANON-D210",
+            domain = "record",
+            metric = "low_nndr_rate",
+            observed =
+                disclosure$nndr$rate_below_threshold,
+            threshold = config$max_low_nndr_rate,
+            severity = "HIGH",
+            n_assessed =
+                disclosure$nndr$n_assessed,
+            recommendation = paste(
+                "Review unusually close",
+                "nearest-neighbour matches."
+            )
+        )
+    )
+}
+
+
+###### 19.3. Record-Level Assessment Coverage ####
+
+.anon_integrated_record_coverage = function(
+    disclosure,
+    config
+) {
+
+    n_original =
+        disclosure$assessment$n_original
+
+    n_synthetic =
+        disclosure$assessment$n_synthetic
+
+    coverage = c(
+
+        original_complete =
+            .anon_integrated_rate(
+                disclosure$duplicates$
+                    original$n_complete,
+                n_original
+            ),
+
+        exact_match =
+            .anon_integrated_rate(
+                disclosure$exact_matches$n_assessed,
+                n_synthetic
+            ),
+
+        dcr =
+            .anon_integrated_rate(
+                disclosure$dcr$n_assessed,
+                n_synthetic
+            ),
+
+        nndr =
+            .anon_integrated_rate(
+                disclosure$nndr$n_assessed,
+                n_synthetic
+            ),
+
+        comparison =
+            disclosure$coverage$minimum
+    )
+
+    findings = lapply(
+        names(coverage),
+        function(metric) {
+
+            .anon_integrated_coverage_finding(
+                code = "ANON-D211",
+                domain = "record",
+                metric = paste0(
+                    metric,
+                    "_coverage"
+                ),
+                coverage = coverage[[metric]],
+                threshold =
+                    config$min_assessment_coverage,
+                recommendation = paste(
+                    "Improve record comparison coverage",
+                    "or explicitly review the limitations",
+                    "of incomplete comparisons."
+                )
+            )
+        }
+    )
+
+    do.call(
+        .anon_integrated_collect_findings,
+        findings
+    )
+}
+
+
+###### 19.4. Complete Record-Level Findings ####
+
+.anon_integrated_record_findings = function(
+    disclosure,
+    config
+) {
+
+    .anon_integrated_collect_findings(
+
+        .anon_integrated_match_findings(
+            disclosure,
+            config
+        ),
+
+        .anon_integrated_distance_findings(
+            disclosure,
+            config
+        ),
+
+        .anon_integrated_record_coverage(
+            disclosure,
+            config
+        )
+    )
+}
+
+
+#### 20. Integrated Identity and Attribute Disclosure Findings ####
+
+###### 20.1. Synthetic k-Anonymity Findings ####
+
+.anon_integrated_k_findings = function(
+    identity,
+    config
+) {
+
+    synthetic =
+        identity$identity$synthetic
+
+    .anon_integrated_finding(
+        code = "ANON-D212",
+        domain = "identity",
+        metric = "synthetic_k_violation_rate",
+        observed =
+            synthetic$violations$flagged_row_rate,
+        threshold =
+            config$max_k_violation_rate,
+        severity = "MEDIUM",
+        n_assessed =
+            synthetic$violations$n_assessed_rows,
+        recommendation = paste(
+            "Review small synthetic equivalence",
+            "classes and the quasi-identifier",
+            "specification."
+        )
+    )
+}
+
+
+###### 20.2. Original Reference Linkage Findings ####
+
+.anon_integrated_linkage_findings = function(
+    identity,
+    config
+) {
+
+    linkage =
+        identity$identity$reference_linkage
+
+    no_matches =
+        isTRUE(linkage$n_assessed > 0) &&
+        isTRUE(linkage$n_matched == 0)
+
+    .anon_integrated_collect_findings(
+
+        .anon_integrated_finding(
+            code = "ANON-D213",
+            domain = "identity",
+            metric = "unique_reference_match_rate",
+            observed = linkage$unique_match_rate,
+            threshold =
+                config$max_unique_linkage_rate,
+            severity = "HIGH",
+            n_assessed = linkage$n_matched,
+            applicable = !no_matches,
+            recommendation = paste(
+                "Reduce synthetic quasi-identifier",
+                "combinations that uniquely match",
+                "original observations."
+            )
+        ),
+
+        .anon_integrated_finding(
+            code = "ANON-D214",
+            domain = "identity",
+            metric = "reference_k_violation_rate",
+            observed = linkage$below_k_rate,
+            threshold =
+                config$max_reference_k_violation_rate,
+            severity = "HIGH",
+            n_assessed = linkage$n_matched,
+            applicable = !no_matches,
+            recommendation = paste(
+                "Review synthetic records linked",
+                "to small original equivalence classes."
+            )
+        )
+    )
+}
+
+
+###### 20.3. Identity Assessment Coverage ####
+
+.anon_integrated_identity_coverage = function(
+    identity,
+    config
+) {
+
+    original =
+        identity$identity$original
+
+    synthetic =
+        identity$identity$synthetic
+
+    linkage =
+        identity$identity$reference_linkage
+
+    coverage = c(
+        original =
+            original$coverage,
+
+        synthetic =
+            synthetic$coverage,
+
+        linkage =
+            .anon_integrated_rate(
+                linkage$n_assessed,
+                linkage$n_synthetic
+            )
+    )
+
+    findings = lapply(
+        names(coverage),
+        function(metric) {
+
+            .anon_integrated_coverage_finding(
+                code = "ANON-D215",
+                domain = "identity",
+                metric = paste0(
+                    metric,
+                    "_identity_coverage"
+                ),
+                coverage = coverage[[metric]],
+                threshold =
+                    config$min_assessment_coverage,
+                recommendation = paste(
+                    "Specify appropriate",
+                    "quasi-identifiers and improve",
+                    "identity assessment coverage."
+                )
+            )
+        }
+    )
+
+    do.call(
+        .anon_integrated_collect_findings,
+        findings
+    )
+}
+
+
+###### 20.4. Sensitive Attribute Findings ####
+
+.anon_integrated_attribute_findings = function(
+    attribute,
+    variable,
+    config
+) {
+
+    synthetic =
+        attribute$synthetic
+
+    original =
+        attribute$original
+
+    categorical =
+        identical(
+            synthetic$family,
+            "categorical"
+        )
+
+    linked =
+        original$linked_concentration
+
+    linked_available =
+        categorical &&
+        !is.null(linked) &&
+        isTRUE(linked$n_assessed_rows > 0)
+
+    findings =
+        .anon_integrated_collect_findings(
+
+            .anon_integrated_finding(
+                code = "ANON-D216",
+                domain = "attribute",
+                variable = variable,
+                metric = "distinct_l_violation_rate",
+                observed =
+                    synthetic$distinct_l_diversity$
+                        violations$flagged_row_rate,
+                threshold =
+                    config$max_l_violation_rate,
+                severity = "MEDIUM",
+                applicable = categorical,
+                n_assessed =
+                    synthetic$distinct_l_diversity$
+                        violations$n_assessed_rows,
+                recommendation = paste(
+                    "Review insufficient sensitive",
+                    "attribute diversity."
+                )
+            ),
+
+            .anon_integrated_finding(
+                code = "ANON-D217",
+                domain = "attribute",
+                variable = variable,
+                metric = "entropy_l_violation_rate",
+                observed =
+                    synthetic$entropy_l_diversity$
+                        violations$flagged_row_rate,
+                threshold =
+                    config$max_l_violation_rate,
+                severity = "MEDIUM",
+                applicable = categorical,
+                n_assessed =
+                    synthetic$entropy_l_diversity$
+                        violations$n_assessed_rows,
+                recommendation = paste(
+                    "Review imbalanced sensitive",
+                    "attribute distributions."
+                )
+            ),
+
+            .anon_integrated_finding(
+                code = "ANON-D218",
+                domain = "attribute",
+                variable = variable,
+                metric = "t_closeness_violation_rate",
+                observed =
+                    synthetic$t_closeness$
+                        violations$flagged_row_rate,
+                threshold =
+                    config$max_t_violation_rate,
+                severity = "MEDIUM",
+                n_assessed =
+                    synthetic$t_closeness$
+                        violations$n_assessed_rows,
+                recommendation = paste(
+                    "Review sensitive attribute",
+                    "distributions within",
+                    "synthetic equivalence classes."
+                )
+            ),
+
+            .anon_integrated_finding(
+                code = "ANON-D219",
+                domain = "attribute",
+                variable = variable,
+                metric = "attribute_concentration_rate",
+                observed =
+                    synthetic$concentration$
+                        violations$flagged_row_rate,
+                threshold =
+                    config$max_concentration_rate,
+                severity = "MEDIUM",
+                applicable = categorical,
+                n_assessed =
+                    synthetic$concentration$
+                        violations$n_assessed_rows,
+                recommendation = paste(
+                    "Review equivalence classes",
+                    "dominated by a sensitive value."
+                )
+            )
+        )
+
+    if (linked_available) {
+
+        findings =
+            .anon_integrated_collect_findings(
+                findings,
+
+                .anon_integrated_finding(
+                    code = "ANON-D220",
+                    domain = "attribute",
+                    variable = variable,
+                    metric =
+                        "linked_original_concentration_rate",
+                    observed =
+                        linked$flagged_row_rate,
+                    threshold =
+                        config$max_concentration_rate,
+                    severity = "HIGH",
+                    n_assessed =
+                        linked$n_assessed_rows,
+                    recommendation = paste(
+                        "Review synthetic records",
+                        "linked to original groups",
+                        "with concentrated sensitive values."
+                    )
+                )
+            )
+    }
+
+    findings
+}
+
+
+###### 20.5. Sensitive Attribute Assessment Coverage ####
+
+.anon_integrated_attribute_coverage = function(
+    attribute,
+    variable,
+    config
+) {
+
+    findings = lapply(
+        c("original", "synthetic"),
+
+        function(dataset) {
+
+            result =
+                attribute[[dataset]]
+
+            coverage = min(
+
+                .anon_integrated_rate(
+                    result$n_covered_rows,
+                    result$n_total
+                ),
+
+                .anon_integrated_rate(
+                    result$t_closeness$
+                        distribution$n_assessed_rows,
+                    result$n_total
+                ),
+
+                result$coverage$minimum
+            )
+
+            .anon_integrated_coverage_finding(
+                code = "ANON-D221",
+                domain = "attribute",
+                variable = variable,
+                metric = paste0(
+                    dataset,
+                    "_attribute_coverage"
+                ),
+                coverage = coverage,
+                threshold =
+                    config$min_assessment_coverage,
+                recommendation = paste(
+                    "Improve sensitive attribute",
+                    "assessment coverage."
+                )
+            )
+        }
+    )
+
+    do.call(
+        .anon_integrated_collect_findings,
+        findings
+    )
+}
+
+
+###### 20.6. Complete Identity and Attribute Findings ####
+
+.anon_integrated_identity_findings = function(
+    identity,
+    config,
+    sensitive_declared = FALSE
+) {
+
+    findings =
+        .anon_integrated_collect_findings(
+
+            .anon_integrated_k_findings(
+                identity,
+                config
+            ),
+
+            .anon_integrated_linkage_findings(
+                identity,
+                config
+            ),
+
+            .anon_integrated_identity_coverage(
+                identity,
+                config
+            )
+        )
+
+    if (!sensitive_declared) {
+
+        findings =
+            .anon_integrated_collect_findings(
+                findings,
+
+                .anon_integrated_coverage_finding(
+                    code = "ANON-D222",
+                    domain = "attribute",
+                    metric =
+                        "sensitive_attribute_specification",
+                    coverage = NA_real_,
+                    threshold = 1,
+                    recommendation = paste(
+                        "Specify sensitive attributes",
+                        "or explicitly declare that none",
+                        "require assessment."
+                    )
+                )
+            )
+    }
+
+    for (variable in names(identity$attributes)) {
+
+        attribute =
+            identity$attributes[[variable]]
+
+        findings =
+            .anon_integrated_collect_findings(
+                findings,
+
+                .anon_integrated_attribute_findings(
+                    attribute,
+                    variable,
+                    config
+                ),
+
+                .anon_integrated_attribute_coverage(
+                    attribute,
+                    variable,
+                    config
+                )
+            )
+    }
+
+    findings
+}
+
+
+#### 21. Integrated Identifier and Preserved Variable Assessment ####
+
+###### 21.1. Potential Identifier Candidates ####
+
+.anon_integrated_identifier_candidates = function(
+    data,
+    types = NULL
+) {
+
+    detected =
+        .anon_detect_types(
+            data = data,
+            types = types
+        )
+
+    table =
+        detected$types
+
+    selected =
+        table$potential_identifier %in% TRUE |
+        table$type %in% "identifier"
+
+    table$variable[selected]
+}
+
+
+###### 21.2. Independent Identifier Overlap Assessment ####
+
+.anon_integrated_identifier_assessment = function(
+    original,
+    synthetic,
+    types = NULL
+) {
+
+    original_identifiers =
+        .anon_integrated_identifier_candidates(
+            original,
+            types
+        )
+
+    synthetic_identifiers =
+        .anon_integrated_identifier_candidates(
+            synthetic
+        )
+
+    variables = intersect(
+        names(synthetic),
+        union(
+            original_identifiers,
+            synthetic_identifiers
+        )
+    )
+
+    result = data.frame(
+        variable = variables,
+
+        status = rep(
+            NA_character_,
+            length(variables)
+        ),
+
+        n_assessed = rep(
+            0L,
+            length(variables)
+        ),
+
+        n_matches = rep(
+            NA_integer_,
+            length(variables)
+        ),
+
+        match_rate = rep(
+            NA_real_,
+            length(variables)
+        ),
+
+        stringsAsFactors = FALSE
+    )
+
+    for (i in seq_along(variables)) {
+
+        variable =
+            variables[i]
+
+        if (
+            !variable %in%
+                names(original)
+        ) {
+
+            result$status[i] =
+                "no_reference"
+
+            next
+        }
+
+        prepared =
+            .anon_preserved_prepare(
+                original = original,
+                synthetic = synthetic,
+                variables = variable
+            )
+
+        if (
+            length(prepared$original) == 0L
+        ) {
+
+            result$status[i] =
+                "incompatible"
+
+            next
+        }
+
+        overlap =
+            .anon_preserved_overlap(
+                original_values =
+                    prepared$original,
+
+                synthetic_values =
+                    prepared$synthetic,
+
+                n_original =
+                    nrow(original),
+
+                n_synthetic =
+                    nrow(synthetic),
+
+                k =
+                    1L
+            )
+
+        result$status[i] =
+            overlap$status
+
+        result$n_assessed[i] =
+            overlap$n_assessed
+
+        result$n_matches[i] =
+            overlap$n_matched
+
+        result$match_rate[i] =
+            overlap$match_rate
+    }
+
+    result
+}
+
+
+###### 21.3. Identifier Disclosure Findings ####
+
+.anon_integrated_identifier_findings = function(
+    identifiers,
+    n_synthetic,
+    config
+) {
+
+    findings =
+        .anon_integrated_finding(
+            code = "ANON-D223",
+            domain = "identifier",
+            metric = "potential_identifiers_present",
+            observed = nrow(identifiers),
+            threshold = 0,
+            severity = "MEDIUM",
+            recommendation = paste(
+                "Verify that remaining potential",
+                "identifiers are generated identifiers",
+                "rather than original personal identifiers."
+            )
+        )
+
+    for (i in seq_len(nrow(identifiers))) {
+
+        result =
+            identifiers[i, , drop = FALSE]
+
+        findings =
+            .anon_integrated_collect_findings(
+                findings,
+
+                .anon_integrated_finding(
+                    code = "ANON-D224",
+                    domain = "identifier",
+                    variable = result$variable,
+                    metric = "identifier_overlap_rate",
+                    observed = result$match_rate,
+                    threshold = 0,
+                    severity = "CRITICAL",
+                    n_assessed = result$n_assessed,
+                    recommendation = paste(
+                        "Remove or regenerate potential",
+                        "identifiers overlapping original",
+                        "identifier values."
+                    )
+                ),
+
+                .anon_integrated_coverage_finding(
+                    code = "ANON-D225",
+                    domain = "identifier",
+                    variable = result$variable,
+                    metric = "identifier_coverage",
+                    coverage =
+                        .anon_integrated_rate(
+                            result$n_assessed,
+                            n_synthetic
+                        ),
+                    threshold =
+                        config$min_assessment_coverage,
+                    recommendation = paste(
+                        "Complete the potential identifier",
+                        "overlap assessment."
+                    )
+                )
+            )
+    }
+
+    findings
+}
+
+
+###### 21.4. Preserved Variable Findings ####
+
+.anon_integrated_preserved_findings = function(
+    identity,
+    config,
+    n_synthetic,
+    preserved_declared = FALSE
+) {
+
+    preserved =
+        identity$preserved
+
+    findings =
+        .anon_integrated_empty_findings()
+
+    if (!preserved_declared) {
+
+        findings =
+            .anon_integrated_coverage_finding(
+                code = "ANON-D226",
+                domain = "preserved",
+                metric = "preserved_variable_specification",
+                coverage = NA_real_,
+                threshold = 1,
+                recommendation = paste(
+                    "Specify preserved variables",
+                    "or explicitly declare that no",
+                    "original variables were preserved."
+                )
+            )
+    }
+
+    if (!preserved$requested) {
+
+        return(findings)
+    }
+
+    overlap =
+        preserved$joint_overlap
+
+    findings =
+        .anon_integrated_collect_findings(
+            findings,
+
+            .anon_integrated_finding(
+                code = "ANON-D227",
+                domain = "preserved",
+                metric = "unique_preserved_match_rate",
+                observed =
+                    .anon_integrated_rate(
+                        overlap$n_unique_matches,
+                        overlap$n_assessed
+                    ),
+                threshold =
+                    config$max_preserved_unique_match_rate,
+                severity = "HIGH",
+                n_assessed = overlap$n_assessed,
+                recommendation = paste(
+                    "Review preserved-variable combinations",
+                    "that uniquely identify original records."
+                )
+            ),
+
+            .anon_integrated_finding(
+                code = "ANON-D228",
+                domain = "preserved",
+                metric = "preserved_sensitive_variables",
+                observed = preserved$n_sensitive,
+                threshold = 0,
+                severity = "MEDIUM",
+                recommendation = paste(
+                    "Review whether original sensitive",
+                    "values should remain unchanged."
+                )
+            ),
+
+            .anon_integrated_coverage_finding(
+                code = "ANON-D229",
+                domain = "preserved",
+                metric = "preserved_overlap_coverage",
+                coverage =
+                    .anon_integrated_rate(
+                        overlap$n_assessed,
+                        n_synthetic
+                    ),
+                threshold =
+                    config$min_assessment_coverage,
+                recommendation = paste(
+                    "Complete the joint preserved-variable",
+                    "overlap assessment."
+                )
+            )
+        )
+
+    findings
+}
+
+
+###### 21.5. Synthetic Variable Assessment Scope ####
+
+.anon_integrated_scope = function(
+    synthetic,
+    record,
+    identifiers
+) {
+
+    eligible =
+        record$variables$variable[
+            record$variables$status == "eligible"
+        ]
+
+    identifier_variables =
+        identifiers$variable
+
+    assessed_scope = union(
+        eligible,
+        identifier_variables
+    )
+
+    unassessed = setdiff(
+        names(synthetic),
+        assessed_scope
+    )
+
+    list(
+        n_synthetic_variables =
+            ncol(synthetic),
+
+        n_record_variables =
+            length(eligible),
+
+        n_identifier_variables =
+            length(identifier_variables),
+
+        unassessed_variables =
+            unassessed,
+
+        complete_scope =
+            length(unassessed) == 0L
+    )
+}
+
+
+###### 21.6. Scope Coverage Finding ####
+
+.anon_integrated_scope_finding = function(
+    scope
+) {
+
+    .anon_integrated_coverage_finding(
+        code = "ANON-D230",
+        domain = "scope",
+        metric = "synthetic_variable_scope",
+
+        coverage = as.numeric(
+            scope$complete_scope
+        ),
+
+        threshold = 1,
+
+        recommendation = paste(
+            "Review synthetic variables excluded",
+            "from both record-level and potential",
+            "identifier assessments."
+        )
+    )
+}
+
+
+#### 22. Privacy-Utility Trade-Off Assessment ####
+
+###### 22.1. Statistical Utility Summary ####
+
+.anon_integrated_utility_summary = function(
+    utility = NULL,
+    config
+) {
+
+    unavailable = list(
+        supplied = FALSE,
+        status = "not_assessed",
+        score = NA_real_,
+        original_status = NA_character_,
+        weight_coverage = NA_real_,
+        threshold = config$min_utility_score,
+        threshold_satisfied = NA
+    )
+
+    if (is.null(utility)) {
+
+        return(unavailable)
+    }
+
+    if (
+        !inherits(
+            utility,
+            "anonymiser_statistical_utility"
+        )
+    ) {
+
+        stop(
+            "Invalid statistical utility assessment.",
+            call. = FALSE
+        )
+    }
+
+    overall =
+        utility$overall
+
+    score =
+        .anon_integrated_numeric_value(
+            overall$score
+        )
+
+    coverage =
+        .anon_integrated_numeric_value(
+            overall$weight_coverage
+        )
+
+    original_status = if (
+        is.character(overall$status) &&
+        length(overall$status) == 1L &&
+        !is.na(overall$status)
+    ) {
+
+        overall$status
+
+    } else {
+
+        NA_character_
+    }
+
+    valid_score =
+        !is.na(score) &&
+        score >= 0 &&
+        score <= 100
+
+    partial =
+        (
+            !is.na(original_status) &&
+            grepl(
+                "partial",
+                original_status,
+                ignore.case = TRUE
+            )
+        ) ||
+        (
+            !is.na(coverage) &&
+            coverage < 1
+        )
+
+    complete =
+        !partial &&
+        (
+            (
+                !is.na(original_status) &&
+                tolower(original_status) %in% c(
+                    "complete",
+                    "complete_score",
+                    "fully_assessed",
+                    "assessed"
+                )
+            ) ||
+            (
+                !is.na(coverage) &&
+                coverage == 1
+            )
+        )
+
+    status = if (!valid_score) {
+
+        "unavailable"
+
+    } else if (partial) {
+
+        "partial"
+
+    } else if (!complete) {
+
+        "unverified"
+
+    } else {
+
+        "assessed"
+    }
+
+    list(
+        supplied = TRUE,
+
+        status = status,
+
+        score = if (valid_score) {
+            score
+        } else {
+            NA_real_
+        },
+
+        original_status =
+            original_status,
+
+        weight_coverage =
+            coverage,
+
+        threshold =
+            config$min_utility_score,
+
+        threshold_satisfied = if (
+            identical(status, "assessed")
+        ) {
+
+            score >= config$min_utility_score
+
+        } else {
+
+            NA
+        }
+    )
+}
+
+
+###### 22.2. Privacy-Utility Trade-Off Classification ####
+
+.anon_integrated_tradeoff = function(
+    risk_level,
+    coverage_requirements_met,
+    utility
+) {
+
+    status = if (
+        risk_level %in%
+            c("critical", "high")
+    ) {
+
+        "privacy_risk_takes_precedence"
+
+    } else if (!coverage_requirements_met) {
+
+        "privacy_assessment_incomplete"
+
+    } else if (
+        identical(
+            risk_level,
+            "moderate"
+        )
+    ) {
+
+        "privacy_review_required"
+
+    } else if (
+        !identical(
+            utility$status,
+            "assessed"
+        )
+    ) {
+
+        "utility_assessment_unavailable"
+
+    } else if (
+        !isTRUE(
+            utility$threshold_satisfied
+        )
+    ) {
+
+        "insufficient_statistical_utility"
+
+    } else {
+
+        "configured_thresholds_satisfied"
+    }
+
+    list(
+        status = status,
+
+        privacy_risk_level =
+            risk_level,
+
+        privacy_coverage_requirements_met =
+            coverage_requirements_met,
+
+        utility_status =
+            utility$status,
+
+        utility_score =
+            utility$score,
+
+        utility_threshold =
+            utility$threshold,
+
+        utility_threshold_satisfied =
+            utility$threshold_satisfied,
+
+        combined_score =
+            NULL,
+
+        utility_can_offset_privacy_risk =
+            FALSE,
+
+        release_authorised =
+            FALSE
+    )
+}
+
+
+#### 23. Integrated Release Recommendations ####
+
+###### 23.1. Release Recommendation Classification ####
+
+.anon_integrated_release_recommendation = function(
+    summary
+) {
+
+    status = if (
+        summary$risk_level %in%
+            c("critical", "high")
+    ) {
+
+        "do_not_release"
+
+    } else if (
+        !summary$coverage_requirements_met
+    ) {
+
+        "assessment_incomplete"
+
+    } else if (
+        identical(
+            summary$risk_level,
+            "moderate"
+        )
+    ) {
+
+        "review_required"
+
+    } else {
+
+        "manual_review_required"
+    }
+
+    recommendation = switch(
+        status,
+
+        do_not_release = paste(
+            "Address high or critical disclosure",
+            "findings before external sharing."
+        ),
+
+        assessment_incomplete = paste(
+            "Complete unavailable privacy assessments",
+            "before evaluating external sharing."
+        ),
+
+        review_required = paste(
+            "Review and address the identified",
+            "disclosure concerns before sharing."
+        ),
+
+        manual_review_required = paste(
+            "No configured disclosure thresholds were",
+            "exceeded within the assessed scope.",
+            "Independent contextual privacy review",
+            "remains necessary before sharing."
+        )
+    )
+
+    list(
+        status = status,
+
+        recommendation =
+            recommendation,
+
+        blocking = identical(
+            status,
+            "do_not_release"
+        ),
+
+        assessment_incomplete =
+            !summary$coverage_requirements_met,
+
+        manual_review_required =
+            TRUE,
+
+        release_authorised =
+            FALSE,
+
+        anonymity_guaranteed =
+            FALSE,
+
+        legal_compliance_established =
+            FALSE
+    )
+}
+
+
+###### 23.2. Prioritised Privacy Recommendations ####
+
+.anon_integrated_recommendations = function(
+    findings
+) {
+
+    relevant =
+        findings$status %in%
+        c(
+            "flagged",
+            "unavailable"
+        )
+
+    selected =
+        findings[relevant, , drop = FALSE]
+
+    if (nrow(selected) == 0L) {
+
+        return(
+            data.frame(
+                priority = integer(0),
+                code = character(0),
+                domain = character(0),
+                variable = character(0),
+                recommendation = character(0),
+                stringsAsFactors = FALSE
+            )
+        )
+    }
+
+    ranks = match(
+        selected$severity,
+        c(
+            "CRITICAL",
+            "HIGH",
+            "MEDIUM",
+            "LOW",
+            "INFO"
+        )
+    )
+
+    ranks[is.na(ranks)] = 6L
+
+    ordering =
+        order(
+            ranks,
+            selected$code
+        )
+
+    selected =
+        selected[ordering, , drop = FALSE]
+
+    selected = unique(
+        selected[
+            ,
+            c(
+                "code",
+                "domain",
+                "variable",
+                "recommendation"
+            ),
+            drop = FALSE
+        ]
+    )
+
+    result = data.frame(
+        priority = seq_len(
+            nrow(selected)
+        ),
+        selected,
+        row.names = NULL,
+        stringsAsFactors = FALSE
+    )
+
+    result
+}
+
+
+#### 24. Complete Integrated Privacy Assessment ####
+
+###### 24.1. Integrated Assessment Engine ####
+
+.anon_assess_integrated_privacy = function(
+    original,
+    synthetic,
+    variables = NULL,
+    quasi_identifiers = NULL,
+    sensitive = NULL,
+    preserved = NULL,
+    types = NULL,
+    preliminary_warnings = NULL,
+    utility = NULL,
+    assess_utility = TRUE,
+    record_config = .anon_disclosure_config(),
+    identity_config = .anon_identity_config(),
+    config = .anon_integrated_privacy_config()
+) {
+
+    .anon_validate_data(original)
+
+    .anon_validate_data(synthetic)
+
+    if (
+        !is.logical(assess_utility) ||
+        length(assess_utility) != 1L ||
+        is.na(assess_utility)
+    ) {
+
+        stop(
+            "Invalid assess_utility argument.",
+            call. = FALSE
+        )
+    }
+
+    config =
+        .anon_integrated_privacy_validate_config(
+            config
+        )
+
+    preliminary =
+        .anon_integrated_preliminary_warnings(
+            preliminary_warnings
+        )
+
+    record =
+        .anon_assess_record_disclosure(
+            original = original,
+            synthetic = synthetic,
+            variables = variables,
+            types = types,
+            config = record_config
+        )
+
+    identity =
+        .anon_assess_identity_disclosure(
+            original = original,
+            synthetic = synthetic,
+            quasi_identifiers = quasi_identifiers,
+            sensitive = sensitive,
+            preserved = preserved,
+            types = types,
+            config = identity_config
+        )
+
+    identifiers =
+        .anon_integrated_identifier_assessment(
+            original = original,
+            synthetic = synthetic,
+            types = types
+        )
+
+    scope =
+        .anon_integrated_scope(
+            synthetic = synthetic,
+            record = record,
+            identifiers = identifiers
+        )
+
+    findings =
+        .anon_integrated_collect_findings(
+
+            .anon_integrated_preliminary_findings(
+                preliminary
+            ),
+
+            .anon_integrated_record_findings(
+                record,
+                config
+            ),
+
+            .anon_integrated_identity_findings(
+                identity = identity,
+                config = config,
+                sensitive_declared =
+                    !is.null(sensitive)
+            ),
+
+            .anon_integrated_identifier_findings(
+                identifiers = identifiers,
+                n_synthetic = nrow(synthetic),
+                config = config
+            ),
+
+            .anon_integrated_preserved_findings(
+                identity = identity,
+                config = config,
+                n_synthetic = nrow(synthetic),
+                preserved_declared =
+                    !is.null(preserved)
+            ),
+
+            .anon_integrated_scope_finding(
+                scope
+            )
+        )
+
+    summary =
+        .anon_integrated_findings_summary(
+            findings
+        )
+
+    if (
+        is.null(utility) &&
+        assess_utility
+    ) {
+
+        utility =
+            .anon_assess_statistical_utility(
+                original = original,
+                synthetic = synthetic,
+                variables = variables,
+                types = types
+            )
+    }
+
+    utility_summary =
+        .anon_integrated_utility_summary(
+            utility = utility,
+            config = config
+        )
+
+    tradeoff =
+        .anon_integrated_tradeoff(
+            risk_level =
+                summary$risk_level,
+
+            coverage_requirements_met =
+                summary$coverage_requirements_met,
+
+            utility =
+                utility_summary
+        )
+
+    release =
+        .anon_integrated_release_recommendation(
+            summary
+        )
+
+    recommendations =
+        .anon_integrated_recommendations(
+            findings
+        )
+
+    structure(
+        list(
+            status = if (
+                summary$coverage_requirements_met
+            ) {
+
+                "assessed"
+
+            } else {
+
+                "partially_assessed"
+            },
+
+            assessment = list(
+                n_original = nrow(original),
+                n_synthetic = nrow(synthetic),
+                scope = scope
+            ),
+
+            risk_level =
+                summary$risk_level,
+
+            summary =
+                summary,
+
+            findings =
+                findings,
+
+            preliminary =
+                preliminary,
+
+            record =
+                record,
+
+            identity =
+                identity,
+
+            identifiers =
+                identifiers,
+
+            utility =
+                utility_summary,
+
+            tradeoff =
+                tradeoff,
+
+            release =
+                release,
+
+            recommendations =
+                recommendations,
+
+            configuration =
+                config,
+
+            privacy = list(
+                local_only = TRUE,
+                aggregate_only = TRUE,
+                original_records_returned = FALSE,
+                synthetic_records_returned = FALSE,
+                matching_indices_returned = FALSE,
+                fitted_models_returned = FALSE,
+                original_warning_objects_returned = FALSE,
+                differential_privacy_guaranteed = FALSE,
+                anonymity_guaranteed = FALSE,
+                legal_compliance_established = FALSE,
+                release_authorised = FALSE
+            ),
+
+            limitations = c(
+                paste(
+                    "Privacy thresholds are configurable",
+                    "diagnostic criteria, not formal",
+                    "anonymity guarantees."
+                ),
+
+                paste(
+                    "Incomplete assessments cannot establish",
+                    "the absence of disclosure risk."
+                ),
+
+                paste(
+                    "Original-value overlap may occur",
+                    "without intentional record reproduction."
+                ),
+
+                paste(
+                    "High statistical utility cannot",
+                    "compensate for disclosure risk."
+                ),
+
+                paste(
+                    "Aggregate diagnostic results may",
+                    "themselves contain sensitive information."
+                ),
+
+                paste(
+                    "External sharing requires independent",
+                    "contextual review and authorisation."
+                )
+            )
+        ),
+
+        class = "anonymiser_integrated_privacy"
     )
 }

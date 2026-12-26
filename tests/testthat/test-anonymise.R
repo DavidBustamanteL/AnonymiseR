@@ -3534,3 +3534,89 @@ test_that("Public generation metadata includes identity and attribute disclosure
 
     expect_null(disclosure$diagnostics)
 })
+
+
+#### 43. Integrated Privacy Assessment Metadata ####
+
+test_that("Public generation metadata includes integrated privacy capabilities", {
+
+    data = data.frame(
+        age = rep(
+            c(20, 30, 40, 50),
+            each = 25
+        ),
+
+        income = rep(
+            c(1000, 2000, 3000, 4000),
+            times = 25
+        )
+    )
+
+    result = anonymise(
+        data = data,
+        n = 50,
+        seed = 123,
+        warn = FALSE
+    )
+
+    disclosure =
+        result$generation$disclosure
+
+    expect_true(
+        disclosure$
+            integrated_assessment_available
+    )
+
+    expect_true(
+        disclosure$
+            identifier_overlap_available
+    )
+
+    expect_true(
+        disclosure$
+            preliminary_warning_integration_available
+    )
+
+    expect_true(
+        disclosure$
+            assessment_coverage_available
+    )
+
+    expect_true(
+        disclosure$
+            risk_classification_available
+    )
+
+    expect_true(
+        disclosure$
+            privacy_utility_tradeoff_available
+    )
+
+    expect_true(
+        disclosure$
+            release_recommendations_available
+    )
+
+    expect_false(
+        disclosure$
+            integrated_assessed
+    )
+
+    expect_false(
+        disclosure$
+            release_authorised
+    )
+
+    expect_false(
+        disclosure$performed
+    )
+
+    expect_identical(
+        disclosure$status,
+        "not_performed"
+    )
+
+    expect_null(
+        disclosure$diagnostics
+    )
+})

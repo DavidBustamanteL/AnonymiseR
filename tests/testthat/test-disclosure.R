@@ -2663,3 +2663,1563 @@ test_that("Identity and attribute disclosure capabilities are available", {
 
     expect_false(result$performed)
 })
+
+
+#### 30. Integrated Privacy Configuration ####
+
+test_that("Integrated privacy configuration contains the expected defaults", {
+
+    config =
+        .anon_integrated_privacy_config()
+
+    expect_s3_class(
+        config,
+        "anonymiser_integrated_privacy_config"
+    )
+
+    expect_equal(
+        config$max_exact_match_rate,
+        0
+    )
+
+    expect_equal(
+        config$max_rare_match_rate,
+        0
+    )
+
+    expect_equal(
+        config$max_low_dcr_rate,
+        0.05
+    )
+
+    expect_equal(
+        config$max_low_nndr_rate,
+        0.05
+    )
+
+    expect_equal(
+        config$max_k_violation_rate,
+        0
+    )
+
+    expect_equal(
+        config$max_t_violation_rate,
+        0.05
+    )
+
+    expect_equal(
+        config$min_assessment_coverage,
+        1
+    )
+
+    expect_equal(
+        config$min_utility_score,
+        80
+    )
+})
+
+
+test_that("Invalid integrated privacy configurations are rejected", {
+
+    expect_error(
+        .anon_integrated_privacy_config(
+            max_exact_match_rate = -1
+        ),
+        "max_exact_match_rate"
+    )
+
+    expect_error(
+        .anon_integrated_privacy_config(
+            max_low_dcr_rate = 2
+        ),
+        "max_low_dcr_rate"
+    )
+
+    expect_error(
+        .anon_integrated_privacy_config(
+            min_assessment_coverage = 0
+        ),
+        "min_assessment_coverage"
+    )
+
+    expect_error(
+        .anon_integrated_privacy_config(
+            min_utility_score = 101
+        ),
+        "min_utility_score"
+    )
+
+    expect_error(
+        .anon_integrated_privacy_config(
+            max_l_violation_rate = NA
+        ),
+        "max_l_violation_rate"
+    )
+
+    expect_error(
+        .anon_integrated_privacy_validate_config(
+            list()
+        ),
+        "Invalid"
+    )
+})
+
+
+test_that("Modified integrated configurations are revalidated", {
+
+    config =
+        .anon_integrated_privacy_config()
+
+    config$max_exact_match_rate = -1
+
+    expect_error(
+        .anon_integrated_privacy_validate_config(
+            config
+        ),
+        "max_exact_match_rate"
+    )
+})
+
+
+#### 31. Structured Privacy Findings ####
+
+test_that("Empty findings tables preserve their expected structure", {
+
+    result =
+        .anon_integrated_empty_findings()
+
+    expect_s3_class(
+        result,
+        "data.frame"
+    )
+
+    expect_equal(nrow(result), 0)
+
+    expect_equal(ncol(result), 10)
+
+    expect_true(
+        "severity" %in% names(result)
+    )
+
+    expect_true(
+        "recommendation" %in% names(result)
+    )
+})
+
+
+test_that("Diagnostic rates handle unavailable denominators safely", {
+
+    expect_equal(
+        .anon_integrated_rate(2, 4),
+        0.5
+    )
+
+    expect_equal(
+        .anon_integrated_rate(0, 4),
+        0
+    )
+
+    expect_true(
+        is.na(
+            .anon_integrated_rate(0, 0)
+        )
+    )
+
+    expect_true(
+        is.na(
+            .anon_integrated_rate(5, 4)
+        )
+    )
+
+    expect_true(
+        is.na(
+            .anon_integrated_rate(NULL, 4)
+        )
+    )
+})
+
+
+test_that("Threshold findings correctly identify violations", {
+
+    result =
+        .anon_integrated_finding(
+            code = "TEST",
+            domain = "record",
+            metric = "match_rate",
+            observed = 0.20,
+            threshold = 0.10,
+            severity = "HIGH",
+            recommendation = "Review."
+        )
+
+    expect_identical(
+        result$status,
+        "flagged"
+    )
+
+    expect_identical(
+        result$severity,
+        "HIGH"
+    )
+
+    expect_equal(
+        result$observed,
+        0.20
+    )
+})
+
+
+test_that("Threshold equality does not constitute a violation", {
+
+    result =
+        .anon_integrated_finding(
+            code = "TEST",
+            domain = "record",
+            metric = "match_rate",
+            observed = 0.10,
+            threshold = 0.10,
+            severity = "HIGH",
+            recommendation = "Review."
+        )
+
+    expect_identical(
+        result$status,
+        "clear"
+    )
+})
+
+
+test_that("Unavailable findings are not classified as clear", {
+
+    result =
+        .anon_integrated_finding(
+            code = "TEST",
+            domain = "record",
+            metric = "match_rate",
+            observed = NA_real_,
+            threshold = 0,
+            severity = "HIGH",
+            recommendation = "Review."
+        )
+
+    expect_identical(
+        result$status,
+        "unavailable"
+    )
+})
+
+
+test_that("Non-applicable findings are explicitly distinguished", {
+
+    result =
+        .anon_integrated_finding(
+            code = "TEST",
+            domain = "attribute",
+            metric = "diversity",
+            observed = NA_real_,
+            threshold = 0,
+            severity = "MEDIUM",
+            recommendation = "Review.",
+            applicable = FALSE
+        )
+
+    expect_identical(
+        result$status,
+        "not_applicable"
+    )
+})
+
+
+test_that("Coverage requirements are evaluated independently of risk thresholds", {
+
+    sufficient =
+        .anon_integrated_coverage_finding(
+            code = "TEST",
+            domain = "record",
+            metric = "coverage",
+            coverage = 0.9,
+            threshold = 0.8,
+            recommendation = "Review."
+        )
+
+    insufficient =
+        .anon_integrated_coverage_finding(
+            code = "TEST",
+            domain = "record",
+            metric = "coverage",
+            coverage = 0.7,
+            threshold = 0.8,
+            recommendation = "Review."
+        )
+
+    expect_identical(
+        sufficient$status,
+        "clear"
+    )
+
+    expect_identical(
+        insufficient$status,
+        "unavailable"
+    )
+})
+
+
+#### 32. Privacy-Risk Classification ####
+
+###### 32.1. Classification Test Findings ####
+
+integrated_test_finding = function(
+    severity = "HIGH",
+    observed = 1
+) {
+
+    .anon_integrated_finding(
+        code = paste0(
+            "TEST-",
+            severity
+        ),
+        domain = "test",
+        metric = "test_metric",
+        observed = observed,
+        threshold = 0,
+        severity = severity,
+        recommendation = "Review."
+    )
+}
+
+
+###### 32.2. Severity Classification ####
+
+test_that("Critical findings receive the highest risk classification", {
+
+    result =
+        .anon_integrated_collect_findings(
+            integrated_test_finding("MEDIUM"),
+            integrated_test_finding("HIGH"),
+            integrated_test_finding("CRITICAL")
+        )
+
+    expect_identical(
+        .anon_integrated_risk_level(result),
+        "critical"
+    )
+})
+
+
+test_that("High and moderate findings are correctly classified", {
+
+    expect_identical(
+        .anon_integrated_risk_level(
+            integrated_test_finding("HIGH")
+        ),
+        "high"
+    )
+
+    expect_identical(
+        .anon_integrated_risk_level(
+            integrated_test_finding("MEDIUM")
+        ),
+        "moderate"
+    )
+
+    expect_identical(
+        .anon_integrated_risk_level(
+            integrated_test_finding("LOW")
+        ),
+        "moderate"
+    )
+})
+
+
+test_that("Unavailable assessments cannot establish no threshold exceedance", {
+
+    findings =
+        .anon_integrated_collect_findings(
+            integrated_test_finding("HIGH", 0),
+            integrated_test_finding(
+                "MEDIUM",
+                NA_real_
+            )
+        )
+
+    expect_identical(
+        .anon_integrated_risk_level(findings),
+        "undetermined"
+    )
+
+    expect_false(
+        .anon_integrated_findings_summary(
+            findings
+        )$coverage_requirements_met
+    )
+})
+
+
+test_that("Missing diagnostics do not suppress detected critical findings", {
+
+    findings =
+        .anon_integrated_collect_findings(
+            integrated_test_finding("CRITICAL"),
+            integrated_test_finding(
+                "HIGH",
+                NA_real_
+            )
+        )
+
+    result =
+        .anon_integrated_findings_summary(
+            findings
+        )
+
+    expect_identical(
+        result$risk_level,
+        "critical"
+    )
+
+    expect_false(
+        result$coverage_requirements_met
+    )
+
+    expect_equal(
+        result$n_unavailable,
+        1
+    )
+})
+
+
+test_that("Complete clear findings receive the expected classification", {
+
+    result =
+        .anon_integrated_findings_summary(
+            integrated_test_finding(
+                "HIGH",
+                0
+            )
+        )
+
+    expect_identical(
+        result$risk_level,
+        "no_threshold_exceedance"
+    )
+
+    expect_true(
+        result$coverage_requirements_met
+    )
+
+    expect_equal(result$n_flagged, 0)
+
+    expect_equal(result$n_clear, 1)
+})
+
+
+#### 33. Preliminary Privacy Warning Integration ####
+
+test_that("Missing preliminary warning assessments remain unavailable", {
+
+    result =
+        .anon_integrated_preliminary_warnings()
+
+    expect_false(result$supplied)
+
+    expect_true(
+        is.na(result$n_warnings)
+    )
+
+    findings =
+        .anon_integrated_preliminary_findings(
+            result
+        )
+
+    expect_identical(
+        findings$status,
+        "unavailable"
+    )
+})
+
+
+test_that("Explicit empty preliminary warning assessments are supported", {
+
+    result =
+        .anon_integrated_preliminary_warnings(
+            list()
+        )
+
+    expect_true(result$supplied)
+
+    expect_equal(result$n_warnings, 0)
+
+    expect_equal(result$n_blocking, 0)
+
+    expect_equal(result$n_critical, 0)
+})
+
+
+test_that("Existing critical privacy warnings become critical integrated findings", {
+
+    warning =
+        .anon_create_warning(
+            code = "ANON-P101",
+            variables = "id",
+            recommendation =
+                "Remove the identifier."
+        )
+
+    result =
+        .anon_integrated_preliminary_warnings(
+            list(warning)
+        )
+
+    expect_equal(
+        result$n_warnings,
+        1
+    )
+
+    expect_equal(
+        result$n_critical,
+        1
+    )
+
+    expect_equal(
+        result$n_blocking,
+        1
+    )
+
+    findings =
+        .anon_integrated_preliminary_findings(
+            result
+        )
+
+    expect_identical(
+        .anon_integrated_risk_level(findings),
+        "critical"
+    )
+})
+
+
+test_that("Invalid preliminary warning objects are rejected", {
+
+    expect_error(
+        .anon_integrated_preliminary_warnings(
+            list(
+                list(code = "invalid")
+            )
+        ),
+        "Invalid"
+    )
+})
+
+
+#### 34. Integrated Record Disclosure Findings ####
+
+test_that("Record reproduction generates high-risk findings", {
+
+    original =
+        identity_original_data()
+
+    record =
+        .anon_assess_record_disclosure(
+            original = original,
+            synthetic = original,
+            variables =
+                c("age", "health", "income")
+        )
+
+    findings =
+        .anon_integrated_record_findings(
+            disclosure = record,
+            config =
+                .anon_integrated_privacy_config()
+        )
+
+    exact =
+        findings[
+            findings$code == "ANON-D207",
+            ,
+            drop = FALSE
+        ]
+
+    expect_equal(
+        exact$observed,
+        1
+    )
+
+    expect_identical(
+        exact$status,
+        "flagged"
+    )
+
+    expect_identical(
+        exact$severity,
+        "HIGH"
+    )
+
+    expect_identical(
+        .anon_integrated_risk_level(findings),
+        "high"
+    )
+})
+
+
+test_that("Unavailable record comparisons generate incomplete assessment findings", {
+
+    record =
+        .anon_assess_record_disclosure(
+            original = identity_original_data(),
+            synthetic = identity_synthetic_data(),
+            config = .anon_disclosure_config(
+                max_pairs = 1
+            )
+        )
+
+    findings =
+        .anon_integrated_record_findings(
+            disclosure = record,
+            config =
+                .anon_integrated_privacy_config()
+        )
+
+    expect_true(
+        any(
+            findings$status == "unavailable"
+        )
+    )
+
+    expect_false(
+        .anon_integrated_findings_summary(
+            findings
+        )$coverage_requirements_met
+    )
+})
+
+
+#### 35. Integrated Identity and Attribute Findings ####
+
+test_that("Synthetic k-anonymity violations become structured findings", {
+
+    identity =
+        .anon_assess_identity_disclosure(
+            original = identity_original_data(),
+            synthetic = identity_synthetic_data(),
+            quasi_identifiers = "age",
+            config = .anon_identity_config(
+                k = 2
+            )
+        )
+
+    result =
+        .anon_integrated_k_findings(
+            identity,
+            .anon_integrated_privacy_config()
+        )
+
+    expect_equal(
+        result$observed,
+        0.5
+    )
+
+    expect_identical(
+        result$status,
+        "flagged"
+    )
+
+    expect_identical(
+        result$severity,
+        "MEDIUM"
+    )
+})
+
+
+test_that("Numerical attributes exclude categorical diversity findings", {
+
+    identity =
+        .anon_assess_identity_disclosure(
+            original = identity_original_data(),
+            synthetic = identity_synthetic_data(),
+            quasi_identifiers = "age",
+            sensitive = "income"
+        )
+
+    findings =
+        .anon_integrated_attribute_findings(
+            attribute =
+                identity$attributes$income,
+            variable = "income",
+            config =
+                .anon_integrated_privacy_config()
+        )
+
+    expect_identical(
+        findings$status[
+            findings$code == "ANON-D216"
+        ],
+        "not_applicable"
+    )
+
+    expect_identical(
+        findings$status[
+            findings$code == "ANON-D217"
+        ],
+        "not_applicable"
+    )
+
+    expect_identical(
+        findings$status[
+            findings$code == "ANON-D219"
+        ],
+        "not_applicable"
+    )
+
+    expect_true(
+        "ANON-D218" %in% findings$code
+    )
+})
+
+
+test_that("Unspecified sensitive attributes produce incomplete assessment findings", {
+
+    identity =
+        .anon_assess_identity_disclosure(
+            original = identity_original_data(),
+            synthetic = identity_synthetic_data(),
+            quasi_identifiers = "age"
+        )
+
+    findings =
+        .anon_integrated_identity_findings(
+            identity,
+            .anon_integrated_privacy_config(),
+            sensitive_declared = FALSE
+        )
+
+    expect_identical(
+        findings$status[
+            findings$code == "ANON-D222"
+        ],
+        "unavailable"
+    )
+})
+
+
+#### 36. Independent Identifier Assessment ####
+
+test_that("Potential identifiers are assessed independently of preserved variable roles", {
+
+    result =
+        .anon_integrated_identifier_assessment(
+            original = identity_original_data(),
+            synthetic = identity_synthetic_data()
+        )
+
+    identifier =
+        result[
+            result$variable == "id",
+            ,
+            drop = FALSE
+        ]
+
+    expect_equal(
+        nrow(identifier),
+        1
+    )
+
+    expect_equal(
+        identifier$n_matches,
+        2
+    )
+
+    expect_equal(
+        identifier$n_assessed,
+        4
+    )
+
+    expect_equal(
+        identifier$match_rate,
+        0.5
+    )
+})
+
+
+test_that("Potential identifier overlap generates critical findings", {
+
+    identifiers =
+        .anon_integrated_identifier_assessment(
+            original = identity_original_data(),
+            synthetic = identity_synthetic_data()
+        )
+
+    findings =
+        .anon_integrated_identifier_findings(
+            identifiers = identifiers,
+            n_synthetic = 4,
+            config =
+                .anon_integrated_privacy_config()
+        )
+
+    identifier =
+        findings[
+            findings$code == "ANON-D224" &
+            findings$variable %in% "id",
+            ,
+            drop = FALSE
+        ]
+
+    expect_identical(
+        identifier$severity,
+        "CRITICAL"
+    )
+
+    expect_identical(
+        identifier$status,
+        "flagged"
+    )
+
+    expect_equal(
+        identifier$observed,
+        0.5
+    )
+})
+
+
+#### 37. Preserved Variable and Scope Findings ####
+
+test_that("Unique preserved-variable matches generate high-risk findings", {
+
+    identity =
+        .anon_assess_identity_disclosure(
+            original = identity_original_data(),
+            synthetic = identity_synthetic_data(),
+            quasi_identifiers = "age",
+            preserved = "id"
+        )
+
+    findings =
+        .anon_integrated_preserved_findings(
+            identity = identity,
+            config =
+                .anon_integrated_privacy_config(),
+            n_synthetic = 4,
+            preserved_declared = TRUE
+        )
+
+    preserved =
+        findings[
+            findings$code == "ANON-D227",
+            ,
+            drop = FALSE
+        ]
+
+    expect_identical(
+        preserved$status,
+        "flagged"
+    )
+
+    expect_equal(
+        preserved$observed,
+        0.5
+    )
+})
+
+
+test_that("Unspecified preservation roles cannot establish complete assessment", {
+
+    identity =
+        .anon_assess_identity_disclosure(
+            original = identity_original_data(),
+            synthetic = identity_synthetic_data(),
+            quasi_identifiers = "age"
+        )
+
+    findings =
+        .anon_integrated_preserved_findings(
+            identity = identity,
+            config =
+                .anon_integrated_privacy_config(),
+            n_synthetic = 4
+        )
+
+    expect_identical(
+        findings$status,
+        "unavailable"
+    )
+})
+
+
+test_that("Unassessed synthetic variables are explicitly reported", {
+
+    original =
+        identity_original_data()
+
+    synthetic =
+        identity_synthetic_data()
+
+    record =
+        .anon_assess_record_disclosure(
+            original,
+            synthetic,
+            variables = "age"
+        )
+
+    identifiers =
+        .anon_integrated_identifier_assessment(
+            original,
+            synthetic
+        )
+
+    scope =
+        .anon_integrated_scope(
+            synthetic,
+            record,
+            identifiers
+        )
+
+    expect_false(
+        scope$complete_scope
+    )
+
+    expect_true(
+        "health" %in%
+            scope$unassessed_variables
+    )
+
+    expect_true(
+        "income" %in%
+            scope$unassessed_variables
+    )
+
+    expect_identical(
+        .anon_integrated_scope_finding(
+            scope
+        )$status,
+        "unavailable"
+    )
+})
+
+
+#### 38. Privacy-Utility Trade-Off ####
+
+###### 38.1. Statistical Utility Test Results ####
+
+integrated_test_utility = function(
+    score = 95,
+    status = "complete",
+    weight_coverage = 1
+) {
+
+    structure(
+        list(
+            overall = list(
+                score = score,
+                status = status,
+                weight_coverage =
+                    weight_coverage
+            )
+        ),
+        class = "anonymiser_statistical_utility"
+    )
+}
+
+
+###### 38.2. Statistical Utility Classification ####
+
+test_that("Complete utility scores are correctly interpreted", {
+
+    result =
+        .anon_integrated_utility_summary(
+            utility = integrated_test_utility(),
+            config =
+                .anon_integrated_privacy_config()
+        )
+
+    expect_identical(
+        result$status,
+        "assessed"
+    )
+
+    expect_equal(
+        result$score,
+        95
+    )
+
+    expect_true(
+        result$threshold_satisfied
+    )
+})
+
+
+test_that("Partial utility scores cannot establish complete utility adequacy", {
+
+    result =
+        .anon_integrated_utility_summary(
+            utility =
+                integrated_test_utility(
+                    score = 95,
+                    status = "partial",
+                    weight_coverage = 0.6
+                ),
+            config =
+                .anon_integrated_privacy_config()
+        )
+
+    expect_identical(
+        result$status,
+        "partial"
+    )
+
+    expect_true(
+        is.na(
+            result$threshold_satisfied
+        )
+    )
+})
+
+
+test_that("Unavailable statistical utility is explicitly represented", {
+
+    result =
+        .anon_integrated_utility_summary(
+            utility = NULL,
+            config =
+                .anon_integrated_privacy_config()
+        )
+
+    expect_identical(
+        result$status,
+        "not_assessed"
+    )
+
+    expect_true(
+        is.na(result$score)
+    )
+})
+
+
+test_that("High utilities cannot offset critical privacy risks", {
+
+    utility =
+        .anon_integrated_utility_summary(
+            utility = integrated_test_utility(
+                score = 100
+            ),
+            config =
+                .anon_integrated_privacy_config()
+        )
+
+    result =
+        .anon_integrated_tradeoff(
+            risk_level = "critical",
+            coverage_requirements_met = TRUE,
+            utility = utility
+        )
+
+    expect_identical(
+        result$status,
+        "privacy_risk_takes_precedence"
+    )
+
+    expect_equal(
+        result$utility_score,
+        100
+    )
+
+    expect_false(
+        result$utility_can_offset_privacy_risk
+    )
+
+    expect_false(
+        result$release_authorised
+    )
+
+    expect_null(
+        result$combined_score
+    )
+})
+
+
+test_that("Low utility remains distinguishable from disclosure risk", {
+
+    utility =
+        .anon_integrated_utility_summary(
+            utility =
+                integrated_test_utility(
+                    score = 50
+                ),
+            config =
+                .anon_integrated_privacy_config()
+        )
+
+    result =
+        .anon_integrated_tradeoff(
+            risk_level =
+                "no_threshold_exceedance",
+            coverage_requirements_met = TRUE,
+            utility = utility
+        )
+
+    expect_identical(
+        result$status,
+        "insufficient_statistical_utility"
+    )
+})
+
+
+#### 39. Integrated Release Recommendations ####
+
+test_that("High and critical findings prevent favourable release recommendations", {
+
+    for (severity in c("HIGH", "CRITICAL")) {
+
+        summary =
+            .anon_integrated_findings_summary(
+                integrated_test_finding(
+                    severity
+                )
+            )
+
+        result =
+            .anon_integrated_release_recommendation(
+                summary
+            )
+
+        expect_identical(
+            result$status,
+            "do_not_release"
+        )
+
+        expect_true(
+            result$blocking
+        )
+
+        expect_false(
+            result$release_authorised
+        )
+    }
+})
+
+
+test_that("Incomplete assessments require additional assessment", {
+
+    summary =
+        .anon_integrated_findings_summary(
+            integrated_test_finding(
+                "HIGH",
+                NA_real_
+            )
+        )
+
+    result =
+        .anon_integrated_release_recommendation(
+            summary
+        )
+
+    expect_identical(
+        result$status,
+        "assessment_incomplete"
+    )
+
+    expect_true(
+        result$assessment_incomplete
+    )
+
+    expect_false(
+        result$release_authorised
+    )
+})
+
+
+test_that("Moderate disclosure findings require review", {
+
+    summary =
+        .anon_integrated_findings_summary(
+            integrated_test_finding(
+                "MEDIUM"
+            )
+        )
+
+    result =
+        .anon_integrated_release_recommendation(
+            summary
+        )
+
+    expect_identical(
+        result$status,
+        "review_required"
+    )
+})
+
+
+test_that("Clear assessments never constitute automatic authorisation", {
+
+    summary =
+        .anon_integrated_findings_summary(
+            integrated_test_finding(
+                "HIGH",
+                0
+            )
+        )
+
+    result =
+        .anon_integrated_release_recommendation(
+            summary
+        )
+
+    expect_identical(
+        result$status,
+        "manual_review_required"
+    )
+
+    expect_false(
+        result$release_authorised
+    )
+
+    expect_false(
+        result$anonymity_guaranteed
+    )
+
+    expect_false(
+        result$legal_compliance_established
+    )
+
+    expect_true(
+        result$manual_review_required
+    )
+})
+
+
+test_that("Privacy recommendations prioritise critical findings", {
+
+    findings =
+        .anon_integrated_collect_findings(
+            integrated_test_finding("LOW"),
+            integrated_test_finding("HIGH"),
+            integrated_test_finding("CRITICAL")
+        )
+
+    result =
+        .anon_integrated_recommendations(
+            findings
+        )
+
+    expect_equal(
+        result$priority,
+        1:3
+    )
+
+    expect_identical(
+        result$code[1],
+        "TEST-CRITICAL"
+    )
+
+    expect_identical(
+        result$code[3],
+        "TEST-LOW"
+    )
+})
+
+
+#### 40. Complete Integrated Privacy Assessment ####
+
+test_that("Integrated privacy assessment combines all disclosure components", {
+
+    result =
+        .anon_assess_integrated_privacy(
+            original = identity_original_data(),
+            synthetic = identity_synthetic_data(),
+            quasi_identifiers = "age",
+            sensitive = c("health", "income"),
+            preserved = "id",
+            preliminary_warnings = list(),
+            utility = integrated_test_utility(),
+            assess_utility = FALSE
+        )
+
+    expect_s3_class(
+        result,
+        "anonymiser_integrated_privacy"
+    )
+
+    expect_s3_class(
+        result$record,
+        "anonymiser_record_disclosure"
+    )
+
+    expect_s3_class(
+        result$identity,
+        "anonymiser_identity_disclosure"
+    )
+
+    expect_s3_class(
+        result$findings,
+        "data.frame"
+    )
+
+    expect_s3_class(
+        result$identifiers,
+        "data.frame"
+    )
+
+    expect_s3_class(
+        result$recommendations,
+        "data.frame"
+    )
+
+    expect_identical(
+        result$risk_level,
+        "critical"
+    )
+
+    expect_identical(
+        result$release$status,
+        "do_not_release"
+    )
+
+    expect_equal(
+        result$utility$score,
+        95
+    )
+
+    expect_identical(
+        result$tradeoff$status,
+        "privacy_risk_takes_precedence"
+    )
+
+    expect_false(
+        result$release$release_authorised
+    )
+})
+
+
+test_that("Complete assessment supports explicitly absent preserved variables", {
+
+    result =
+        .anon_assess_integrated_privacy(
+            original = identity_original_data(),
+            synthetic = identity_synthetic_data(),
+            quasi_identifiers = "age",
+            sensitive = character(0),
+            preserved = character(0),
+            preliminary_warnings = list(),
+            assess_utility = FALSE
+        )
+
+    expect_false(
+        result$identity$preserved$requested
+    )
+
+    expect_false(
+        "ANON-D226" %in%
+            result$findings$code
+    )
+
+    expect_false(
+        "ANON-D222" %in%
+            result$findings$code
+    )
+})
+
+
+test_that("Unspecified disclosure roles produce incomplete assessments", {
+
+    result =
+        .anon_assess_integrated_privacy(
+            original = identity_original_data(),
+            synthetic = identity_synthetic_data(),
+            assess_utility = FALSE
+        )
+
+    expect_identical(
+        result$status,
+        "partially_assessed"
+    )
+
+    expect_false(
+        result$summary$
+            coverage_requirements_met
+    )
+
+    expect_true(
+        result$release$
+            assessment_incomplete
+    )
+
+    expect_false(
+        result$release$
+            release_authorised
+    )
+})
+
+
+test_that("Invalid utility assessment arguments are rejected", {
+
+    expect_error(
+        .anon_assess_integrated_privacy(
+            original = identity_original_data(),
+            synthetic = identity_synthetic_data(),
+            assess_utility = NA
+        ),
+        "assess_utility"
+    )
+})
+
+
+#### 41. Integrated Privacy Safeguards ####
+
+test_that("Integrated privacy reports contain aggregate diagnostics only", {
+
+    result =
+        .anon_assess_integrated_privacy(
+            original = identity_original_data(),
+            synthetic = identity_synthetic_data(),
+            quasi_identifiers = "age",
+            sensitive = "health",
+            preserved = "id",
+            preliminary_warnings = list(),
+            assess_utility = FALSE
+        )
+
+    expect_true(
+        result$privacy$local_only
+    )
+
+    expect_true(
+        result$privacy$aggregate_only
+    )
+
+    expect_false(
+        result$privacy$
+            original_records_returned
+    )
+
+    expect_false(
+        result$privacy$
+            synthetic_records_returned
+    )
+
+    expect_false(
+        result$privacy$
+            matching_indices_returned
+    )
+
+    expect_false(
+        result$privacy$
+            fitted_models_returned
+    )
+
+    expect_false(
+        result$privacy$
+            original_warning_objects_returned
+    )
+
+    expect_false(
+        result$privacy$
+            anonymity_guaranteed
+    )
+
+    expect_false(
+        result$privacy$
+            differential_privacy_guaranteed
+    )
+
+    expect_false(
+        result$privacy$
+            legal_compliance_established
+    )
+
+    expect_false(
+        result$privacy$
+            release_authorised
+    )
+})
+
+
+test_that("Integrated assessment preserves the input datasets and random seed", {
+
+    original =
+        identity_original_data()
+
+    synthetic =
+        identity_synthetic_data()
+
+    original_copy = original
+
+    synthetic_copy = synthetic
+
+    set.seed(123)
+
+    initial_seed =
+        .Random.seed
+
+    .anon_assess_integrated_privacy(
+        original = original,
+        synthetic = synthetic,
+        quasi_identifiers = "age",
+        sensitive = "health",
+        preserved = "id",
+        preliminary_warnings = list(),
+        assess_utility = FALSE
+    )
+
+    expect_identical(
+        original,
+        original_copy
+    )
+
+    expect_identical(
+        synthetic,
+        synthetic_copy
+    )
+
+    expect_identical(
+        .Random.seed,
+        initial_seed
+    )
+})
+
+
+#### 42. Integrated Privacy Capability Metadata ####
+
+test_that("Integrated privacy capabilities are correctly reported", {
+
+    result =
+        .anon_disclosure_metadata()
+
+    expect_true(
+        result$integrated_assessment_available
+    )
+
+    expect_true(
+        result$identifier_overlap_available
+    )
+
+    expect_true(
+        result$
+            preliminary_warning_integration_available
+    )
+
+    expect_true(
+        result$assessment_coverage_available
+    )
+
+    expect_true(
+        result$risk_classification_available
+    )
+
+    expect_true(
+        result$privacy_utility_tradeoff_available
+    )
+
+    expect_true(
+        result$release_recommendations_available
+    )
+
+    expect_false(
+        result$integrated_assessed
+    )
+
+    expect_false(
+        result$release_authorised
+    )
+
+    expect_false(
+        result$performed
+    )
+})
