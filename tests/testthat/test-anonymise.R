@@ -3250,11 +3250,11 @@ test_that("Public generation metadata includes statistical utility assessment", 
         metadata$univariate_available
     )
 
-    expect_false(
+    expect_true(
         metadata$distributional_available
     )
 
-    expect_false(
+    expect_true(
         metadata$multivariate_available
     )
 
@@ -3278,8 +3278,74 @@ test_that("Public generation metadata includes statistical utility assessment", 
         metadata$analytical_assessed
     )
 
-    expect_false(
+    expect_true(
         metadata$overall_score_available
+    )
+
+    expect_null(
+        metadata$diagnostics
+    )
+})
+
+
+#### 39. Distributional and Multivariate Utility Metadata ####
+
+test_that("Public generation metadata supports complete statistical utility assessment", {
+
+    data = data.frame(
+
+        age =
+            rep(18:67, 2),
+
+        income =
+            seq(
+                from = 10000,
+                to = 100000,
+                length.out = 100
+            )
+    )
+
+    result =
+
+        anonymise(
+            data = data,
+            n = 50,
+            warn = FALSE
+        )
+
+    metadata =
+        result$generation$utility
+
+    expect_true(
+        metadata$univariate_available
+    )
+
+    expect_true(
+        metadata$distributional_available
+    )
+
+    expect_true(
+        metadata$multivariate_available
+    )
+
+    expect_true(
+        metadata$overall_score_available
+    )
+
+    expect_false(
+        metadata$analytical_available
+    )
+
+    expect_false(
+        metadata$performed
+    )
+
+    expect_false(
+        metadata$distributional_assessed
+    )
+
+    expect_false(
+        metadata$multivariate_assessed
     )
 
     expect_null(

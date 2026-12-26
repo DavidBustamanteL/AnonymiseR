@@ -804,3 +804,29 @@
 - Added local-only privacy safeguards for statistical utility outputs.
 - Added 151 passing test assertions.
 - Full test suite: 3,882 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+### Stage 18B — Distributional and Multivariate Statistical Utility
+
+- Implemented empirical cumulative distribution comparisons.
+- Added Kolmogorov-Smirnov distance for numerical distributions.
+- Implemented exact empirical first Wasserstein distance with support for unequal sample sizes.
+- Added range-normalised Wasserstein distance for cross-variable comparisons.
+- Implemented total variation distance for categorical distributions.
+- Added Kullback-Leibler and bounded Jensen-Shannon divergence calculations.
+- Implemented probability distribution validation.
+- Added Pearson correlation and Spearman rank correlation preservation diagnostics.
+- Implemented bias-corrected Cramer's V for categorical association comparisons.
+- Added correlation ratio comparisons for mixed numerical and categorical variables.
+- Implemented pairwise complete observation handling.
+- Added configurable minimum sample sizes, categorical cardinality limits and maximum variable-pair limits.
+- Integrated missingness dependency utility assessment.
+- Implemented configurable weighted statistical utility scores ranging from zero to one hundred.
+- Added transparent utility component normalisation and weighting.
+- Implemented utility score availability checks and explicitly authorised partial scoring.
+- Added utility component coverage diagnostics.
+- Integrated univariate, distributional, multivariate and missingness utility assessments.
+- Extended public generation metadata with distributional and multivariate utility capabilities.
+- Preserved local-only privacy safeguards and existing Stage 18A functionality.
+- Added 125 passing test assertions.
+- Full test suite: 4,007 passed, 0 failures, 0 warnings, 0 skipped.

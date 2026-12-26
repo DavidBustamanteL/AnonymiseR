@@ -7741,6 +7741,478 @@ univariate_utility_result$assessment
 univariate_utility_result$privacy
 
 
+###### 9.18. Distributional Utility Configuration ####
+
+distributional_utility_config =
+    AnonymiseR:::.anon_utility_distribution_config()
+
+distributional_utility_config
+
+
+###### 9.19. Kolmogorov-Smirnov Distance ####
+
+income_ks_distance =
+    AnonymiseR:::.anon_utility_ks_distance(
+        original = example_data$income,
+        synthetic = complete_synthetic_data$income
+    )
+
+income_ks_distance
+
+
+###### 9.20. Wasserstein Distance ####
+
+income_wasserstein_distance =
+    AnonymiseR:::.anon_utility_wasserstein_distance(
+        original = example_data$income,
+        synthetic = complete_synthetic_data$income
+    )
+
+income_wasserstein_distance
+
+
+###### 9.21. Normalised Wasserstein Distance ####
+
+income_normalised_wasserstein =
+    AnonymiseR:::.anon_utility_normalised_wasserstein(
+        original = example_data$income,
+        synthetic = complete_synthetic_data$income
+    )
+
+income_normalised_wasserstein
+
+
+###### 9.22. Categorical Probability Distributions ####
+
+education_distribution_comparison =
+    AnonymiseR:::.anon_utility_compare_categorical(
+        original = example_data$education,
+        synthetic = complete_synthetic_data$education,
+        variable = "education"
+    )
+
+education_distribution_comparison$statistics
+
+
+###### 9.23. Total Variation Distance ####
+
+education_total_variation =
+    AnonymiseR:::.anon_utility_total_variation(
+
+        original =
+            education_distribution_comparison$
+                statistics$original_proportion,
+
+        synthetic =
+            education_distribution_comparison$
+                statistics$synthetic_proportion
+    )
+
+education_total_variation
+
+
+###### 9.24. Jensen-Shannon Divergence ####
+
+education_jensen_shannon =
+    AnonymiseR:::.anon_utility_jensen_shannon(
+
+        original =
+            education_distribution_comparison$
+                statistics$original_proportion,
+
+        synthetic =
+            education_distribution_comparison$
+                statistics$synthetic_proportion
+    )
+
+education_jensen_shannon
+
+
+###### 9.25. Complete Distributional Utility Assessment ####
+
+distributional_utility_result =
+    AnonymiseR:::.anon_assess_distributional_utility(
+        original = example_data,
+        synthetic = joint_missingness_result$data,
+        univariate = univariate_utility_result
+    )
+
+distributional_utility_result
+
+
+###### 9.26. Empirical Distribution Function Comparison ####
+
+bind_rows(
+
+    example_data %>%
+        select(income) %>%
+        mutate(Dataset = "Original"),
+
+    complete_synthetic_data %>%
+        select(income) %>%
+        mutate(Dataset = "Synthetic")
+) %>%
+
+    filter(
+        is.finite(income)
+    ) %>%
+
+    ggplot(
+
+        aes(
+            x = income,
+            colour = Dataset
+        )
+    ) +
+
+    stat_ecdf(
+        linewidth = 1
+    ) +
+
+    labs(
+        title = "Empirical Income Distributions",
+
+        subtitle = paste(
+            "KS distance:",
+            round(
+                income_ks_distance,
+                4
+            )
+        ),
+
+        x = "Income",
+        y = "Cumulative probability"
+    ) +
+
+    theme_minimal()
+
+
+###### 9.27. Pearson Correlation Utility ####
+
+original_pearson =
+    AnonymiseR:::.anon_utility_correlation(
+        x = example_data$age,
+        y = example_data$income,
+        method = "pearson"
+    )
+
+synthetic_pearson =
+    AnonymiseR:::.anon_utility_correlation(
+        x = complete_synthetic_data$age,
+        y = complete_synthetic_data$income,
+        method = "pearson"
+    )
+
+c(
+    Original = original_pearson,
+    Synthetic = synthetic_pearson
+)
+
+
+###### 9.28. Spearman Correlation Utility ####
+
+original_spearman =
+    AnonymiseR:::.anon_utility_correlation(
+        x = example_data$age,
+        y = example_data$income,
+        method = "spearman"
+    )
+
+synthetic_spearman =
+    AnonymiseR:::.anon_utility_correlation(
+        x = complete_synthetic_data$age,
+        y = complete_synthetic_data$income,
+        method = "spearman"
+    )
+
+c(
+    Original = original_spearman,
+    Synthetic = synthetic_spearman
+)
+
+
+###### 9.29. Cramer's V Utility ####
+
+original_cramers_v =
+    AnonymiseR:::.anon_utility_cramers_v(
+        x = example_data$gender,
+        y = example_data$education
+    )
+
+synthetic_cramers_v =
+    AnonymiseR:::.anon_utility_cramers_v(
+        x = complete_synthetic_data$gender,
+        y = complete_synthetic_data$education
+    )
+
+c(
+    Original = original_cramers_v,
+    Synthetic = synthetic_cramers_v
+)
+
+
+###### 9.30. Correlation Ratio Utility ####
+
+original_eta =
+    AnonymiseR:::.anon_utility_eta(
+        numeric = example_data$income,
+        categorical = example_data$education
+    )
+
+synthetic_eta =
+    AnonymiseR:::.anon_utility_eta(
+        numeric = complete_synthetic_data$income,
+        categorical = complete_synthetic_data$education
+    )
+
+c(
+    Original = original_eta,
+    Synthetic = synthetic_eta
+)
+
+
+###### 9.31. Complete Multivariate Utility Assessment ####
+
+multivariate_utility_result =
+    AnonymiseR:::.anon_assess_multivariate_utility(
+        original = example_data,
+        synthetic = joint_missingness_result$data,
+        univariate = univariate_utility_result
+    )
+
+multivariate_utility_result$pairwise
+
+multivariate_utility_result$summary
+
+
+###### 9.32. Multivariate Association Visualisation ####
+
+multivariate_utility_result$pairwise %>%
+
+    filter(
+        status == "compared"
+    ) %>%
+
+    ggplot(
+
+        aes(
+            x = original,
+            y = synthetic,
+            colour = measure
+        )
+    ) +
+
+    geom_point(
+        size = 2
+    ) +
+
+    geom_abline(
+        intercept = 0,
+        slope = 1,
+        linetype = "dashed"
+    ) +
+
+    coord_equal(
+        xlim = c(-1, 1),
+        ylim = c(-1, 1)
+    ) +
+
+    labs(
+        title = "Original and Synthetic Associations",
+        x = "Original association",
+        y = "Synthetic association",
+        colour = "Measure"
+    ) +
+
+    theme_minimal()
+
+
+###### 9.33. Missingness Dependency Utility ####
+
+missing_dependence_utility_result =
+    AnonymiseR:::.anon_utility_assess_missing_dependence(
+
+        original =
+            example_data,
+
+        synthetic =
+            joint_missingness_result$data,
+
+        univariate =
+            univariate_utility_result,
+
+        utility_config =
+            utility_config,
+
+        distribution_config =
+            distributional_utility_config
+    )
+
+missing_dependence_utility_result$distance
+
+missing_dependence_utility_result$assessment$summary
+
+
+###### 9.34. Complete Statistical Utility Assessment ####
+
+statistical_utility_result =
+    AnonymiseR:::.anon_assess_statistical_utility(
+        original = example_data,
+        synthetic = joint_missingness_result$data
+    )
+
+statistical_utility_result$summary
+
+
+###### 9.35. Overall Statistical Utility Score ####
+
+statistical_utility_result$overall$score
+
+statistical_utility_result$overall$status
+
+statistical_utility_result$overall$components
+
+
+###### 9.36. Statistical Utility Component Visualisation ####
+
+statistical_utility_result$overall$components %>%
+
+    ggplot(
+
+        aes(
+            x = reorder(
+                component,
+                component_score
+            ),
+
+            y =
+                component_score,
+
+            fill =
+                component
+        )
+    ) +
+
+    geom_col(
+        show.legend = FALSE
+    ) +
+
+    coord_flip(
+        ylim = c(0, 100)
+    ) +
+
+    labs(
+        title = "Statistical Utility Components",
+        x = NULL,
+        y = "Utility score"
+    ) +
+
+    theme_minimal()
+
+
+###### 9.37. Custom Statistical Utility Weights ####
+
+custom_utility_config =
+    AnonymiseR:::.anon_utility_distribution_config(
+
+        weights = c(
+            distributional = 0.30,
+            dependence = 0.50,
+            missingness = 0.10,
+            missing_dependence = 0.10
+        )
+    )
+
+custom_utility_result =
+    AnonymiseR:::.anon_assess_statistical_utility(
+        original = example_data,
+        synthetic = joint_missingness_result$data,
+
+        distribution_config =
+            custom_utility_config
+    )
+
+custom_utility_result$overall
+
+
+###### 9.38. Overall Utility Comparison Across Missingness Methods ####
+
+independent_statistical_utility =
+    AnonymiseR:::.anon_assess_statistical_utility(
+        original = example_data,
+        synthetic = independent_missingness_result$data
+    )
+
+joint_statistical_utility =
+    AnonymiseR:::.anon_assess_statistical_utility(
+        original = example_data,
+        synthetic = joint_missingness_result$data
+    )
+
+complete_statistical_utility =
+    AnonymiseR:::.anon_assess_statistical_utility(
+        original = example_data,
+        synthetic = complete_synthetic_data
+    )
+
+overall_utility_comparison =
+
+    data.frame(
+
+        Method =
+            c(
+                "Complete",
+                "Independent",
+                "Joint"
+            ),
+
+        Utility = c(
+
+            complete_statistical_utility$
+                overall$score,
+
+            independent_statistical_utility$
+                overall$score,
+
+            joint_statistical_utility$
+                overall$score
+        )
+    )
+
+overall_utility_comparison
+
+
+###### 9.39. Partial Statistical Utility Score ####
+
+partial_utility_result =
+    AnonymiseR:::.anon_assess_statistical_utility(
+
+        original =
+            example_data,
+
+        synthetic =
+            complete_synthetic_data,
+
+        variables =
+            "income",
+
+        distribution_config =
+
+            AnonymiseR:::.anon_utility_distribution_config(
+                allow_partial_score = TRUE
+            )
+    )
+
+partial_utility_result$overall
+
+
+###### 9.40. Statistical Utility Assessment Limitations ####
+
+statistical_utility_result$assessment
+
+statistical_utility_result$privacy
+
+
 #### 10. Privacy Assessment ####
 
 #### 11. Package Testing ####

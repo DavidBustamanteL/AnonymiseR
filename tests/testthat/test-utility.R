@@ -1513,3 +1513,1355 @@ test_that("Statistical utility does not imply anonymity", {
         result$privacy$safe_for_external_release
     )
 })
+
+
+#### 16. Distributional Utility Configuration ####
+
+test_that("Default distributional utility configuration is valid", {
+
+    config =
+        .anon_utility_distribution_config()
+
+    expect_equal(
+        sum(config$weights),
+        1
+    )
+
+    expect_equal(
+        config$weights[["distributional"]],
+        0.40
+    )
+
+    expect_equal(
+        config$weights[["dependence"]],
+        0.30
+    )
+
+    expect_equal(
+        config$weights[["missingness"]],
+        0.20
+    )
+
+    expect_equal(
+        config$weights[["missing_dependence"]],
+        0.10
+    )
+
+    expect_identical(
+        config$min_complete,
+        10L
+    )
+
+    expect_false(
+        config$allow_partial_score
+    )
+})
+
+
+test_that("Custom utility weights are normalised", {
+
+    config =
+
+        .anon_utility_distribution_config(
+
+            weights = c(
+                distributional = 4,
+                dependence = 3,
+                missingness = 2,
+                missing_dependence = 1
+            )
+        )
+
+    expect_equal(
+        sum(config$weights),
+        1
+    )
+
+    expect_equal(
+        config$weights[["distributional"]],
+        0.40
+    )
+})
+
+
+test_that("Invalid distributional utility configurations are rejected", {
+
+    expect_error(
+        .anon_utility_distribution_config(
+            min_complete = 1
+        )
+    )
+
+    expect_error(
+        .anon_utility_distribution_config(
+            max_pairs = 0
+        )
+    )
+
+    expect_error(
+        .anon_utility_distribution_config(
+            max_categories = 1
+        )
+    )
+
+    expect_error(
+        .anon_utility_distribution_config(
+            weights = c(1, 2, 3, 4)
+        )
+    )
+
+    expect_error(
+
+        .anon_utility_distribution_config(
+
+            weights = c(
+                distributional = 0,
+                dependence = 0,
+                missingness = 0,
+                missing_dependence = 0
+            )
+        )
+    )
+})
+
+
+#### 17. Empirical Distribution Comparison ####
+
+test_that("Empirical distribution functions are correctly calculated", {
+
+    result =
+
+        .anon_utility_empirical_distributions(
+            original = c(1, 2),
+            synthetic = c(2, 3)
+        )
+
+    expect_equal(
+        result$support,
+        c(1, 2, 3)
+    )
+
+    expect_equal(
+        result$original_cdf,
+        c(0.5, 1, 1)
+    )
+
+    expect_equal(
+        result$synthetic_cdf,
+        c(0, 0.5, 1)
+    )
+})
+
+
+#### 18. Kolmogorov-Smirnov Distance ####
+
+test_that("Identical distributions have zero KS distance", {
+
+    expect_equal(
+
+        .anon_utility_ks_distance(
+            1:10,
+            1:10
+        ),
+
+        0
+    )
+})
+
+
+test_that("Disjoint distributions have maximum KS distance", {
+
+    expect_equal(
+
+        .anon_utility_ks_distance(
+            1:10,
+            11:20
+        ),
+
+        1
+    )
+})
+
+
+test_that("KS distance supports unequal sample sizes", {
+
+    expect_equal(
+
+        .anon_utility_ks_distance(
+            c(1, 2),
+            c(1, 1, 2, 2)
+        ),
+
+        0
+    )
+})
+
+
+test_that("KS distance is symmetric", {
+
+    first =
+        .anon_utility_ks_distance(
+            1:10,
+            5:20
+        )
+
+    second =
+        .anon_utility_ks_distance(
+            5:20,
+            1:10
+        )
+
+    expect_equal(
+        first,
+        second
+    )
+})
+
+
+#### 19. Wasserstein Distance ####
+
+test_that("Identical numerical distributions have zero Wasserstein distance", {
+
+    expect_equal(
+
+        .anon_utility_wasserstein_distance(
+            1:10,
+            1:10
+        ),
+
+        0
+    )
+})
+
+
+test_that("Wasserstein distance recovers location shifts", {
+
+    expect_equal(
+
+        .anon_utility_wasserstein_distance(
+            1:10,
+            6:15
+        ),
+
+        5
+    )
+})
+
+
+test_that("Wasserstein distance supports unequal sample sizes", {
+
+    expect_equal(
+
+        .anon_utility_wasserstein_distance(
+            c(0, 2),
+            c(1)
+        ),
+
+        1
+    )
+
+    expect_equal(
+
+        .anon_utility_wasserstein_distance(
+            c(0, 2),
+            c(0, 0, 2, 2)
+        ),
+
+        0
+    )
+})
+
+
+test_that("Wasserstein distance handles constant distributions", {
+
+    expect_equal(
+
+        .anon_utility_wasserstein_distance(
+            rep(1, 10),
+            rep(5, 10)
+        ),
+
+        4
+    )
+
+    expect_equal(
+
+        .anon_utility_wasserstein_distance(
+            rep(1, 10),
+            rep(1, 10)
+        ),
+
+        0
+    )
+})
+
+
+test_that("Undefined numerical distributions return missing distances", {
+
+    expect_true(
+
+        is.na(
+
+            .anon_utility_wasserstein_distance(
+                c(NA_real_, Inf),
+                1:10
+            )
+        )
+    )
+
+    expect_true(
+
+        is.na(
+
+            .anon_utility_ks_distance(
+                c(NA_real_, Inf),
+                1:10
+            )
+        )
+    )
+})
+
+
+#### 20. Normalised Wasserstein Distance ####
+
+test_that("Normalised Wasserstein distance is bounded", {
+
+    result =
+
+        .anon_utility_normalised_wasserstein(
+            original = 1:10,
+            synthetic = 5:20
+        )
+
+    expect_true(
+        result >= 0
+    )
+
+    expect_true(
+        result <= 1
+    )
+})
+
+
+test_that("Normalised Wasserstein distance is invariant to common rescaling", {
+
+    first =
+
+        .anon_utility_normalised_wasserstein(
+            1:10,
+            5:20
+        )
+
+    second =
+
+        .anon_utility_normalised_wasserstein(
+            (1:10) * 100,
+            (5:20) * 100
+        )
+
+    expect_equal(
+        first,
+        second
+    )
+})
+
+
+test_that("Normalised Wasserstein distance handles constant values", {
+
+    expect_equal(
+
+        .anon_utility_normalised_wasserstein(
+            rep(1, 5),
+            rep(1, 10)
+        ),
+
+        0
+    )
+
+    expect_equal(
+
+        .anon_utility_normalised_wasserstein(
+            rep(1, 5),
+            rep(2, 10)
+        ),
+
+        1
+    )
+})
+
+
+#### 21. Total Variation Distance ####
+
+test_that("Identical categorical distributions have zero total variation", {
+
+    expect_equal(
+
+        .anon_utility_total_variation(
+            c(0.5, 0.5),
+            c(0.5, 0.5)
+        ),
+
+        0
+    )
+})
+
+
+test_that("Total variation is correctly calculated", {
+
+    expect_equal(
+
+        .anon_utility_total_variation(
+            c(0.5, 0.5),
+            c(0.75, 0.25)
+        ),
+
+        0.25
+    )
+
+    expect_equal(
+
+        .anon_utility_total_variation(
+            c(1, 0),
+            c(0, 1)
+        ),
+
+        1
+    )
+})
+
+
+test_that("Invalid probability distributions are rejected", {
+
+    expect_error(
+
+        .anon_utility_total_variation(
+            c(-0.1, 1.1),
+            c(0.5, 0.5)
+        )
+    )
+
+    expect_error(
+
+        .anon_utility_total_variation(
+            c(0.2, 0.2),
+            c(0.5, 0.5)
+        )
+    )
+
+    expect_error(
+
+        .anon_utility_total_variation(
+            c(0.5, 0.5),
+            c(0.3, 0.3, 0.4)
+        )
+    )
+})
+
+
+#### 22. Jensen-Shannon Divergence ####
+
+test_that("Identical distributions have zero Jensen-Shannon divergence", {
+
+    expect_equal(
+
+        .anon_utility_jensen_shannon(
+            c(0.5, 0.5),
+            c(0.5, 0.5)
+        ),
+
+        0
+    )
+})
+
+
+test_that("Disjoint distributions have maximum Jensen-Shannon divergence", {
+
+    expect_equal(
+
+        .anon_utility_jensen_shannon(
+            c(1, 0),
+            c(0, 1)
+        ),
+
+        1
+    )
+})
+
+
+test_that("Jensen-Shannon divergence is symmetric", {
+
+    first =
+
+        .anon_utility_jensen_shannon(
+            c(0.4, 0.6),
+            c(0.8, 0.2)
+        )
+
+    second =
+
+        .anon_utility_jensen_shannon(
+            c(0.8, 0.2),
+            c(0.4, 0.6)
+        )
+
+    expect_equal(
+        first,
+        second
+    )
+
+    expect_true(
+        first >= 0 &&
+        first <= 1
+    )
+})
+
+
+test_that("KL divergence identifies incompatible support", {
+
+    expect_equal(
+
+        .anon_utility_kl_divergence(
+            c(1, 0),
+            c(0, 1)
+        ),
+
+        Inf
+    )
+})
+
+
+#### 23. Individual Distributional Utility ####
+
+test_that("Numerical distributional utility is correctly assessed", {
+
+    result =
+
+        .anon_utility_assess_distributional(
+            original = 1:10,
+            synthetic = 1:10,
+            variable = "income",
+            family = "numeric"
+        )
+
+    expect_equal(
+        result$ks_distance,
+        0
+    )
+
+    expect_equal(
+        result$wasserstein_distance,
+        0
+    )
+
+    expect_equal(
+        result$distribution_distance,
+        0
+    )
+
+    expect_true(
+        is.na(result$total_variation)
+    )
+})
+
+
+test_that("Categorical distributional utility includes different categories", {
+
+    result =
+
+        .anon_utility_assess_distributional(
+            original = c("A", "A"),
+            synthetic = c("B", "B"),
+            variable = "category",
+            family = "categorical"
+        )
+
+    expect_equal(
+        result$total_variation,
+        1
+    )
+
+    expect_equal(
+        result$jensen_shannon,
+        1
+    )
+
+    expect_equal(
+        result$distribution_distance,
+        1
+    )
+
+    expect_true(
+        is.na(result$ks_distance)
+    )
+})
+
+
+#### 24. Multivariate Association Measures ####
+
+###### 24.1. Pearson and Spearman Correlation ####
+
+test_that("Pearson correlation identifies perfect linear associations", {
+
+    expect_equal(
+
+        .anon_utility_correlation(
+            x = 1:20,
+            y = (1:20) * 2
+        ),
+
+        1
+    )
+
+    expect_equal(
+
+        .anon_utility_correlation(
+            x = 1:20,
+            y = -(1:20)
+        ),
+
+        -1
+    )
+})
+
+
+test_that("Spearman correlation identifies monotonic associations", {
+
+    expect_equal(
+
+        .anon_utility_correlation(
+            x = 1:20,
+            y = (1:20)^3,
+            method = "spearman"
+        ),
+
+        1
+    )
+})
+
+
+test_that("Constant numerical variables have undefined associations", {
+
+    expect_true(
+
+        is.na(
+
+            .anon_utility_correlation(
+                x = 1:20,
+                y = rep(1, 20)
+            )
+        )
+    )
+})
+
+
+###### 24.2. Cramer's V ####
+
+test_that("Corrected Cramer's V identifies perfect categorical associations", {
+
+    x = rep(
+        c("A", "B"),
+        each = 50
+    )
+
+    expect_equal(
+
+        .anon_utility_cramers_v(
+            x,
+            x
+        ),
+
+        1
+    )
+})
+
+
+test_that("Corrected Cramer's V identifies balanced independence", {
+
+    x = rep(
+        c("A", "B"),
+        each = 50
+    )
+
+    y = rep(
+        c("X", "Y"),
+        times = 50
+    )
+
+    expect_equal(
+
+        .anon_utility_cramers_v(
+            x,
+            y
+        ),
+
+        0
+    )
+})
+
+
+test_that("Excessive categorical cardinality is rejected", {
+
+    expect_true(
+
+        is.na(
+
+            .anon_utility_cramers_v(
+                x = as.character(1:100),
+
+                y = rep(
+                    c("A", "B"),
+                    times = 50
+                ),
+
+                max_categories = 10
+            )
+        )
+    )
+})
+
+
+###### 24.3. Correlation Ratio ####
+
+test_that("Correlation ratio identifies perfect mixed associations", {
+
+    expect_equal(
+
+        .anon_utility_eta(
+
+            numeric =
+                rep(
+                    c(10, 20),
+                    each = 50
+                ),
+
+            categorical =
+                rep(
+                    c("A", "B"),
+                    each = 50
+                )
+        ),
+
+        1
+    )
+})
+
+
+test_that("Correlation ratio identifies identical group means", {
+
+    expect_equal(
+
+        .anon_utility_eta(
+
+            numeric =
+                rep(
+                    c(1, 2),
+                    times = 50
+                ),
+
+            categorical =
+                rep(
+                    c("A", "B"),
+                    each = 50
+                )
+        ),
+
+        0
+    )
+})
+
+
+#### 25. Multivariate Statistical Utility ####
+
+test_that("Identical datasets preserve multivariate associations", {
+
+    data =
+        utility_original_data()
+
+    univariate =
+
+        .anon_assess_univariate_utility(
+            original = data,
+            synthetic = data
+        )
+
+    result =
+
+        .anon_assess_multivariate_utility(
+            original = data,
+            synthetic = data,
+            univariate = univariate
+        )
+
+    expect_s3_class(
+        result,
+        "anonymiser_multivariate_utility"
+    )
+
+    expect_true(
+        result$summary$n_pairs_compared > 0
+    )
+
+    expect_equal(
+        result$summary$mean_normalised_difference,
+        0
+    )
+
+    expect_true(
+
+        all(
+
+            result$pairwise$measure %in%
+
+                c(
+                    "pearson",
+                    "spearman",
+                    "cramers_v",
+                    "eta"
+                )
+        )
+    )
+})
+
+
+test_that("Reversed correlations produce maximum normalised differences", {
+
+    original = data.frame(
+        x = 1:20,
+        y = 1:20
+    )
+
+    synthetic = data.frame(
+        x = 1:20,
+        y = -(1:20)
+    )
+
+    result =
+
+        .anon_utility_compare_associations(
+            original = original,
+            synthetic = synthetic,
+            variable_1 = "x",
+            variable_2 = "y",
+            family_1 = "numeric",
+            family_2 = "numeric",
+            pair_id = 1L,
+
+            config =
+                .anon_utility_distribution_config()
+        )
+
+    expect_equal(
+        result$original,
+        c(1, 1)
+    )
+
+    expect_equal(
+        result$synthetic,
+        c(-1, -1)
+    )
+
+    expect_equal(
+        result$normalised_difference,
+        c(1, 1)
+    )
+})
+
+
+test_that("Excessive pair counts trigger the configured assessment limit", {
+
+    data =
+        utility_original_data()
+
+    univariate =
+
+        .anon_assess_univariate_utility(
+            original = data,
+            synthetic = data
+        )
+
+    result =
+
+        .anon_assess_multivariate_utility(
+
+            original = data,
+
+            synthetic = data,
+
+            univariate = univariate,
+
+            config =
+                .anon_utility_distribution_config(
+                    max_pairs = 1
+                )
+        )
+
+    expect_identical(
+        result$status,
+        "too_many_pairs"
+    )
+
+    expect_equal(
+        nrow(result$pairwise),
+        0
+    )
+})
+
+
+#### 26. Missingness Dependency Utility ####
+
+test_that("Identical missingness structures have zero dependency distance", {
+
+    data = data.frame(
+
+        x =
+            c(NA, NA, 1, 2),
+
+        y =
+            c(NA, NA, 3, 4)
+    )
+
+    assessment =
+
+        .anon_assess_missingness_dependence(
+            original = data,
+            synthetic = data
+        )
+
+    expect_equal(
+
+        .anon_utility_missing_dependence_distance(
+            assessment
+        ),
+
+        0
+    )
+})
+
+
+test_that("Missingness dependency utility supports complete datasets", {
+
+    data = data.frame(
+        x = 1:10,
+        y = 11:20
+    )
+
+    assessment =
+
+        .anon_assess_missingness_dependence(
+            original = data,
+            synthetic = data
+        )
+
+    expect_equal(
+
+        .anon_utility_missing_dependence_distance(
+            assessment
+        ),
+
+        0
+    )
+})
+
+
+#### 27. Overall Statistical Utility Score ####
+
+test_that("Identical statistical properties receive maximum utility", {
+
+    result =
+
+        .anon_utility_overall_score(
+
+            distances = c(
+                distributional = 0,
+                dependence = 0,
+                missingness = 0,
+                missing_dependence = 0
+            )
+        )
+
+    expect_equal(
+        result$score,
+        100
+    )
+
+    expect_identical(
+        result$status,
+        "complete"
+    )
+
+    expect_true(
+        result$complete
+    )
+
+    expect_equal(
+        result$weight_coverage,
+        1
+    )
+})
+
+
+test_that("Maximum statistical differences receive zero utility", {
+
+    result =
+
+        .anon_utility_overall_score(
+
+            distances = c(
+                distributional = 1,
+                dependence = 1,
+                missingness = 1,
+                missing_dependence = 1
+            )
+        )
+
+    expect_equal(
+        result$score,
+        0
+    )
+})
+
+
+test_that("Overall utility correctly applies component weights", {
+
+    result =
+
+        .anon_utility_overall_score(
+
+            distances = c(
+                distributional = 0.20,
+                dependence = 0.10,
+                missingness = 0.05,
+                missing_dependence = 0
+            )
+        )
+
+    expect_equal(
+        result$score,
+        88
+    )
+
+    expect_equal(
+        sum(
+            result$components$effective_weight
+        ),
+        1
+    )
+})
+
+
+test_that("Unavailable positively weighted components prevent complete scores", {
+
+    result =
+
+        .anon_utility_overall_score(
+
+            distances = c(
+                distributional = 0.10,
+                dependence = NA_real_,
+                missingness = 0.05,
+                missing_dependence = 0
+            )
+        )
+
+    expect_true(
+        is.na(result$score)
+    )
+
+    expect_identical(
+        result$status,
+        "unavailable"
+    )
+
+    expect_false(
+        result$complete
+    )
+
+    expect_equal(
+        result$weight_coverage,
+        0.70
+    )
+})
+
+
+test_that("Partial utility scores require explicit authorisation", {
+
+    result =
+
+        .anon_utility_overall_score(
+
+            distances = c(
+                distributional = 0.10,
+                dependence = NA_real_,
+                missingness = 0.05,
+                missing_dependence = 0
+            ),
+
+            config =
+                .anon_utility_distribution_config(
+                    allow_partial_score = TRUE
+                )
+        )
+
+    expect_identical(
+        result$status,
+        "partial"
+    )
+
+    expect_equal(
+        result$weight_coverage,
+        0.70
+    )
+
+    expect_equal(
+
+        result$score,
+
+        100 *
+            (
+                1 -
+                0.05 / 0.70
+            )
+    )
+
+    expect_equal(
+        sum(
+            result$components$effective_weight
+        ),
+        1
+    )
+})
+
+
+test_that("Invalid component distances are rejected", {
+
+    expect_error(
+
+        .anon_utility_overall_score(
+
+            distances = c(
+                distributional = 1.2,
+                dependence = 0,
+                missingness = 0,
+                missing_dependence = 0
+            )
+        )
+    )
+})
+
+
+#### 28. Complete Statistical Utility Assessment ####
+
+test_that("Complete statistical utility engine returns expected components", {
+
+    result =
+
+        .anon_assess_statistical_utility(
+
+            original =
+                utility_original_data(),
+
+            synthetic =
+                utility_synthetic_data()
+        )
+
+    expect_s3_class(
+        result,
+        "anonymiser_statistical_utility"
+    )
+
+    expect_s3_class(
+        result$univariate,
+        "anonymiser_univariate_utility"
+    )
+
+    expect_s3_class(
+        result$multivariate,
+        "anonymiser_multivariate_utility"
+    )
+
+    expect_true(
+        is.data.frame(
+            result$distributional
+        )
+    )
+
+    expect_true(
+        result$assessment$univariate_assessed
+    )
+
+    expect_true(
+        result$assessment$distributional_assessed
+    )
+
+    expect_true(
+        result$assessment$multivariate_assessed
+    )
+
+    expect_true(
+        result$assessment$missing_dependence_assessed
+    )
+
+    expect_false(
+        result$assessment$analytical_assessed
+    )
+})
+
+
+test_that("Identical datasets receive maximum overall statistical utility", {
+
+    data =
+        utility_original_data()
+
+    result =
+
+        .anon_assess_statistical_utility(
+            original = data,
+            synthetic = data
+        )
+
+    expect_equal(
+        result$overall$score,
+        100,
+        tolerance = 1e-8
+    )
+
+    expect_identical(
+        result$overall$status,
+        "complete"
+    )
+
+    expect_equal(
+        result$summary$distributional$mean_distribution_distance,
+        0
+    )
+
+    expect_equal(
+        result$multivariate$summary$mean_normalised_difference,
+        0
+    )
+})
+
+
+test_that("Single-variable assessment does not imply complete multivariate utility", {
+
+    result =
+
+        .anon_assess_statistical_utility(
+
+            original =
+                utility_original_data(),
+
+            synthetic =
+                utility_synthetic_data(),
+
+            variables =
+                "income"
+        )
+
+    expect_false(
+        result$assessment$multivariate_assessed
+    )
+
+    expect_false(
+        result$assessment$missing_dependence_assessed
+    )
+
+    expect_true(
+        result$assessment$distributional_assessed
+    )
+
+    expect_true(
+        is.na(result$overall$score)
+    )
+
+    expect_false(
+        result$assessment$overall_score_available
+    )
+})
+
+
+test_that("Complete statistical utility supports explicitly partial scores", {
+
+    result =
+
+        .anon_assess_statistical_utility(
+
+            original =
+                utility_original_data(),
+
+            synthetic =
+                utility_synthetic_data(),
+
+            variables =
+                "income",
+
+            distribution_config =
+                .anon_utility_distribution_config(
+                    allow_partial_score = TRUE
+                )
+        )
+
+    expect_true(
+        is.finite(result$overall$score)
+    )
+
+    expect_identical(
+        result$overall$status,
+        "partial"
+    )
+
+    expect_true(
+        result$overall$weight_coverage < 1
+    )
+})
+
+
+#### 29. Statistical Utility Privacy and Preservation ####
+
+test_that("Complete statistical utility assessment preserves both input datasets", {
+
+    original =
+        utility_original_data()
+
+    synthetic =
+        utility_synthetic_data()
+
+    original_before =
+        original
+
+    synthetic_before =
+        synthetic
+
+    result =
+
+        .anon_assess_statistical_utility(
+            original = original,
+            synthetic = synthetic
+        )
+
+    expect_identical(
+        original,
+        original_before
+    )
+
+    expect_identical(
+        synthetic,
+        synthetic_before
+    )
+
+    expect_true(
+        result$privacy$local_only
+    )
+
+    expect_false(
+        result$privacy$guaranteed_anonymous
+    )
+
+    expect_false(
+        result$privacy$differential_privacy
+    )
+
+    expect_false(
+        result$privacy$safe_for_external_release
+    )
+})

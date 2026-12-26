@@ -15,7 +15,7 @@
             "Privacy-preserving synthetic data for AI-assisted workflows\n",
             "David Bustamante Lazo\n",
             "GitHub: https://github.com/DavidBustamanteL/AnonymiseR\n",
-            "DOI: https://zenodo.org/records/25531656"
+            "DOI: https://doi.org/10.5281/zenodo.25531656"
         )
     )
 }

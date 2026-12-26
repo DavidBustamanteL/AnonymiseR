@@ -198,17 +198,17 @@
             status = "not_performed",
             local_only = TRUE,
             univariate_available = TRUE,
-            distributional_available = FALSE,
-            multivariate_available = FALSE,
+            distributional_available = TRUE,
+            multivariate_available = TRUE,
             analytical_available = FALSE,
             univariate_assessed = FALSE,
             distributional_assessed = FALSE,
             multivariate_assessed = FALSE,
             analytical_assessed = FALSE,
-            overall_score_available = FALSE,
+            overall_score_available = TRUE,
             diagnostics = NULL
         ),
-
+        
         models = NULL,
 
         diagnostics = NULL
