@@ -145,6 +145,18 @@
     seed
 ) {
 
+    type_inputs = .anon_prepare_public_type_inputs(
+
+        data = data,
+
+        types = types
+
+    )
+
+    data = type_inputs$data
+
+    types = type_inputs$types
+
     arguments = list(
         data = data,
         n = n,
@@ -199,23 +211,69 @@
     arguments
 ) {
 
-    tryCatch(
+    if (
+        is.data.frame(arguments$data) &&
+        ncol(arguments$data) == 0L
+    ) {
 
-        expr = do.call(
+        return(
+
+            list(
+
+                status = "not_generated",
+
+                data = NULL,
+
+                summary = data.frame(
+
+                    variable = character(0),
+
+                    status = character(0),
+
+                    stringsAsFactors = FALSE
+
+                ),
+
+                error_class = NULL
+
+            )
+
+        )
+
+    }
+
+    result = tryCatch(
+
+        do.call(
+
             what = engine,
+
             args = arguments
+
         ),
 
         error = function(e) {
 
             list(
+
                 status = "failed",
 
                 data = NULL,
 
-                error_class = class(e)[1L]
+                error_class = class(e)
+
             )
+
         }
+
+    )
+
+    .anon_complete_special_generation(
+
+        result = result,
+
+        arguments = arguments
+
     )
 }
 
@@ -537,14 +595,135 @@
         )
 
 
-    ###### 6.9. Return Generation Result ####
+    ###### 6.9. Final Generation Result ####
 
-.anon_finalise_public_generation(
-    data = synthetic,
-    generation = generation,
-    requested = selection$anonymise,
-    n = arguments$n
-)
+    type_inputs = .anon_prepare_public_type_inputs(
+
+        data = data[
+            ,
+            selection$anonymise,
+            drop = FALSE
+        ],
+
+        types = types
+
+    )
+
+    type_plan = type_inputs$plan
+
+    if (
+
+        !identical(generation$status, "failed") &&
+
+        !identical(
+
+            generation$diagnostics$engine_status,
+
+            "failed"
+
+        )
+
+    ) {
+
+        completed = .anon_complete_special_generation(
+
+            result = list(
+
+                status = generation$status,
+
+                data = synthetic,
+
+                summary = generation$diagnostics$summary
+
+            ),
+
+            arguments = list(
+
+                data = type_inputs$data,
+
+                types = type_inputs$types,
+
+                n = arguments$n,
+
+                compositions = compositions
+
+            )
+
+        )
+
+        if (length(completed$special_generated) > 0L) {
+
+            synthetic = completed$data
+
+            generation$diagnostics$statistical_engine_status =
+
+                generation$diagnostics$engine_status
+
+            generation$status = completed$status
+
+            generation$diagnostics$engine_status =
+
+                completed$status
+
+            generation$diagnostics$summary =
+
+                completed$summary
+
+            generation$diagnostics$special_generated =
+
+                completed$special_generated
+
+        }
+
+    }
+
+    type_outcomes = .anon_assess_public_type_outcomes(
+
+        plan = type_plan,
+
+        data = synthetic
+
+    )
+
+    if (!type_outcomes$identifier_protection_satisfied) {
+
+        generation$status = "failed"
+
+    }
+
+    result = .anon_finalise_public_generation(
+
+        data = synthetic,
+
+        generation = generation,
+
+        requested = selection$anonymise,
+
+        n = arguments$n
+
+    )
+
+    result$generation$diagnostics$type_integration =
+
+        .anon_assess_public_type_outcomes(
+
+            plan = type_plan,
+
+            data = result$data
+
+        )
+
+    result$generation$diagnostics$type_integration$
+        identifier_protection_satisfied =
+
+        type_outcomes$identifier_protection_satisfied
+
+    result$generation$diagnostics$type_integration$
+        unexpected_ineligible =
+
+        type_outcomes$unexpected_ineligible
+
+    result
 }
 
 
@@ -927,4 +1106,832 @@
         generation = generation
 
     )
+}
+
+
+#### 8. Public Variable-Type Integration ####
+
+###### 8.1. Resolve Selected Type Overrides ####
+
+.anon_public_type_overrides = function(
+    types,
+    variables
+) {
+
+    if (
+        is.null(types) ||
+        length(types) == 0L
+    ) {
+
+        return(NULL)
+
+    }
+
+    selected = intersect(
+        names(types),
+        variables
+    )
+
+    if (length(selected) == 0L) {
+
+        return(NULL)
+
+    }
+
+    types[selected]
+}
+
+
+###### 8.2. Resolve Statistical Generation Family ####
+
+.anon_public_type_family = function(
+    type,
+    potential_identifier = FALSE,
+    constant = FALSE,
+    all_missing = FALSE
+) {
+
+    if (identical(type, "identifier")) {
+
+        return("identifier")
+
+    }
+
+    if (isTRUE(potential_identifier)) {
+
+        return("potential_identifier")
+
+    }
+
+    if (isTRUE(all_missing)) {
+
+        return("all_missing")
+
+    }
+
+    if (isTRUE(constant)) {
+
+        return("constant")
+
+    }
+
+    if (
+        type %in% c(
+            "continuous",
+            "discrete",
+            "count",
+            "proportion"
+        )
+    ) {
+
+        return("numerical")
+
+    }
+
+    if (
+        type %in% c(
+            "binary",
+            "nominal",
+            "ordinal",
+            "logical"
+        )
+    ) {
+
+        return("categorical")
+
+    }
+
+    if (
+        type %in% c(
+            "date",
+            "datetime",
+            "duration"
+        )
+    ) {
+
+        return("temporal")
+
+    }
+
+    "unsupported"
+}
+
+
+###### 8.3. Construct Public Variable-Type Plan ####
+
+.anon_create_public_type_plan = function(
+    data,
+    types = NULL
+) {
+
+    overrides = .anon_public_type_overrides(
+
+        types = types,
+
+        variables = names(data)
+
+    )
+
+    if (ncol(data) == 0L) {
+
+        information = data.frame(
+
+            variable = character(0),
+
+            type = character(0),
+
+            source = character(0),
+
+            storage_class = character(0),
+
+            family = character(0),
+
+            constant = logical(0),
+
+            all_missing = logical(0),
+
+            bounded_01 = logical(0),
+
+            potential_identifier = logical(0),
+
+            eligible = logical(0),
+
+            stringsAsFactors = FALSE
+
+        )
+
+    } else {
+
+        classification = .anon_detect_types(
+
+            data = data,
+
+            types = overrides
+
+        )
+
+        detected = classification$types
+
+        families = vapply(
+
+            seq_len(nrow(detected)),
+
+            function(i) {
+
+                .anon_public_type_family(
+
+                    type = detected$type[i],
+
+                    potential_identifier =
+                        detected$potential_identifier[i],
+
+                    constant =
+                        detected$constant[i],
+
+                    all_missing =
+                        detected$all_missing[i]
+
+                )
+
+            },
+
+            character(1)
+
+        )
+
+        eligible = !families %in% c(
+
+            "identifier",
+
+            "potential_identifier",
+
+            "unsupported"
+
+        )
+
+        information = data.frame(
+
+            variable = detected$variable,
+
+            type = detected$type,
+
+            source = detected$source,
+
+            storage_class = detected$storage_class,
+
+            family = families,
+
+            constant = detected$constant,
+
+            all_missing = detected$all_missing,
+
+            bounded_01 = detected$bounded_01,
+
+            potential_identifier =
+                detected$potential_identifier,
+
+            eligible = eligible,
+
+            stringsAsFactors = FALSE
+
+        )
+
+    }
+
+    list(
+
+        variables = information,
+
+        overrides = overrides,
+
+        eligible = information$variable[
+            information$eligible
+        ],
+
+        ineligible = information$variable[
+            !information$eligible
+        ],
+
+        identifiers = information$variable[
+            information$family == "identifier"
+        ],
+
+        potential_identifiers =
+            information$variable[
+                information$family ==
+                    "potential_identifier"
+            ],
+
+        unsupported = information$variable[
+            information$family == "unsupported"
+        ],
+
+        summary = list(
+
+            total = nrow(information),
+
+            eligible = sum(information$eligible),
+
+            ineligible = sum(!information$eligible),
+
+            automatic = sum(
+                information$source == "automatic"
+            ),
+
+            manual = sum(
+                information$source == "manual"
+            ),
+
+            constant = sum(information$constant),
+
+            all_missing = sum(information$all_missing)
+
+        ),
+
+        local_only = TRUE,
+
+        original_records_retained = FALSE
+
+    )
+}
+
+
+###### 8.4. Prepare Type-Compatible Generation Inputs ####
+
+.anon_prepare_public_type_inputs = function(
+    data,
+    types = NULL
+) {
+
+    plan = .anon_create_public_type_plan(
+
+        data = data,
+
+        types = types
+
+    )
+
+    generation_data = data[
+        ,
+        plan$eligible,
+        drop = FALSE
+    ]
+
+    generation_types = .anon_public_type_overrides(
+
+        types = plan$overrides,
+
+        variables = plan$eligible
+
+    )
+
+    list(
+
+        data = generation_data,
+
+        types = generation_types,
+
+        plan = plan
+
+    )
+}
+
+
+###### 8.5. Assess Public Type Generation Outcomes ####
+
+.anon_assess_public_type_outcomes = function(
+    plan,
+    data
+) {
+
+    generated = if (is.data.frame(data)) {
+
+        names(data)
+
+    } else {
+
+        character(0)
+
+    }
+
+    information = plan$variables
+
+    information$generated =
+        information$variable %in% generated
+
+    information$status = ifelse(
+
+        information$generated,
+
+        "generated",
+
+        ifelse(
+
+            information$eligible,
+
+            "not_generated",
+
+            "ineligible"
+
+        )
+
+    )
+
+    unexpected_ineligible = intersect(
+
+        generated,
+
+        plan$ineligible
+
+    )
+
+    list(
+
+        variables = information,
+
+        eligible = plan$eligible,
+
+        ineligible = plan$ineligible,
+
+        generated = generated,
+
+        omitted = setdiff(
+
+            information$variable,
+
+            generated
+
+        ),
+
+        identifiers = plan$identifiers,
+
+        potential_identifiers =
+            plan$potential_identifiers,
+
+        unsupported = plan$unsupported,
+
+        unexpected_ineligible =
+            unexpected_ineligible,
+
+        summary = list(
+
+            requested = nrow(information),
+
+            eligible = sum(information$eligible),
+
+            ineligible = sum(!information$eligible),
+
+            generated = sum(information$generated),
+
+            omitted = sum(!information$generated),
+
+            automatic = plan$summary$automatic,
+
+            manual = plan$summary$manual,
+
+            identifiers = length(plan$identifiers),
+
+            potential_identifiers =
+                length(plan$potential_identifiers),
+
+            unsupported = length(plan$unsupported)
+
+        ),
+
+        identifier_protection_satisfied =
+
+            length(unexpected_ineligible) == 0L,
+
+        local_only = TRUE,
+
+        original_records_retained = FALSE,
+
+        fitted_models_retained = FALSE
+
+    )
+}
+
+
+###### 8.6. Generate Special Variable Values ####
+
+.anon_generate_special_values = function(
+    x,
+    family,
+    n
+) {
+
+    if (identical(family, "all_missing")) {
+
+        return(
+
+            rep(
+
+                x[NA_integer_],
+
+                n
+
+            )
+
+        )
+
+    }
+
+    if (identical(family, "constant")) {
+
+        observed = which(!is.na(x))
+
+        if (length(observed) == 0L) {
+
+            return(NULL)
+
+        }
+
+        return(
+
+            rep(
+
+                x[observed[1L]],
+
+                n
+
+            )
+
+        )
+
+    }
+
+    NULL
+}
+
+
+###### 8.7. Update Special Generation Summary ####
+
+.anon_update_special_generation_summary = function(
+    summary,
+    generated
+) {
+
+    if (length(generated) == 0L) {
+
+        return(summary)
+
+    }
+
+    if (
+        is.null(summary) ||
+        !is.data.frame(summary)
+    ) {
+
+        return(
+
+            data.frame(
+
+                variable = generated,
+
+                status = rep(
+                    "generated",
+                    length(generated)
+                ),
+
+                stringsAsFactors = FALSE
+
+            )
+
+        )
+
+    }
+
+    if (
+        !all(
+            c("variable", "status") %in%
+                names(summary)
+        )
+    ) {
+
+        return(summary)
+
+    }
+
+    summary$variable = as.character(
+        summary$variable
+    )
+
+    summary$status = as.character(
+        summary$status
+    )
+
+    existing = summary$variable %in% generated
+
+    summary$status[existing] = "generated"
+
+    additional = setdiff(
+
+        generated,
+
+        summary$variable
+
+    )
+
+    if (length(additional) > 0L) {
+
+        rows = summary[
+            rep(NA_integer_, length(additional)),
+            ,
+            drop = FALSE
+        ]
+
+        rows$variable = additional
+
+        rows$status = "generated"
+
+        summary = rbind(
+
+            summary,
+
+            rows
+
+        )
+
+    }
+
+    rownames(summary) = NULL
+
+    summary
+}
+
+
+###### 8.8. Complete Special Variable Generation ####
+
+.anon_complete_special_generation = function(
+    result,
+    arguments
+) {
+
+    if (
+        identical(result$status, "failed") ||
+        !is.data.frame(arguments$data)
+    ) {
+
+        return(result)
+
+    }
+
+    data = arguments$data
+
+    n = arguments$n
+
+    if (ncol(data) == 0L) {
+
+        return(result)
+
+    }
+
+    plan = .anon_create_public_type_plan(
+
+        data = data,
+
+        types = arguments$types
+
+    )
+
+    information = plan$variables
+
+    special = information$variable[
+
+        information$eligible &
+
+        information$family %in% c(
+
+            "constant",
+
+            "all_missing"
+
+        )
+
+    ]
+
+    composition_variables = unique(
+
+        unlist(
+
+            arguments$compositions,
+
+            use.names = FALSE
+
+        )
+
+    )
+
+    special = setdiff(
+
+        special,
+
+        composition_variables
+
+    )
+
+    if (length(special) == 0L) {
+
+        return(result)
+
+    }
+
+    synthetic = result$data
+
+    if (
+        !is.null(synthetic) &&
+        (
+            !is.data.frame(synthetic) ||
+            nrow(synthetic) != n
+        )
+    ) {
+
+        return(result)
+
+    }
+
+    generated = if (is.data.frame(synthetic)) {
+
+        names(synthetic)
+
+    } else {
+
+        character(0)
+
+    }
+
+    pending = setdiff(
+
+        special,
+
+        generated
+
+    )
+
+    if (length(pending) == 0L) {
+
+        return(result)
+
+    }
+
+    if (is.null(synthetic)) {
+
+        synthetic = data.frame(
+
+            row.names = seq_len(n)
+
+        )
+
+    }
+
+    completed = character(0)
+
+    for (variable in pending) {
+
+        family = information$family[
+
+            match(
+
+                variable,
+
+                information$variable
+
+            )
+
+        ]
+
+        values = .anon_generate_special_values(
+
+            x = data[[variable]],
+
+            family = family,
+
+            n = n
+
+        )
+
+        if (
+            !is.null(values) &&
+            length(values) == n
+        ) {
+
+            synthetic[[variable]] = values
+
+            completed = c(
+
+                completed,
+
+                variable
+
+            )
+
+        }
+
+    }
+
+    if (length(completed) == 0L) {
+
+        return(result)
+
+    }
+
+    ordered = names(data)[
+
+        names(data) %in% names(synthetic)
+
+    ]
+
+    unexpected = setdiff(
+
+        names(synthetic),
+
+        ordered
+
+    )
+
+    synthetic = synthetic[
+        ,
+        c(ordered, unexpected),
+        drop = FALSE
+    ]
+
+    result$data = synthetic
+
+    result$summary =
+
+        .anon_update_special_generation_summary(
+
+            summary = result$summary,
+
+            generated = completed
+
+        )
+
+    complete = (
+
+        nrow(synthetic) == n &&
+
+        setequal(
+
+            names(synthetic),
+
+            names(data)
+
+        )
+
+    )
+
+    result$status = if (complete) {
+
+        "generated"
+
+    } else {
+
+        "partially_generated"
+
+    }
+
+    result$special_generated = completed
+
+    result
 }

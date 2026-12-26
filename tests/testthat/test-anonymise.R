@@ -3625,7 +3625,7 @@ test_that("Public generation metadata includes integrated privacy capabilities",
 })
 
 
-#### 44. Public Synthetic Generation ####
+#### 44. Public Generation Integration ####
 
 ###### 44.1. Generation Test Data ####
 
@@ -3671,39 +3671,7 @@ public_generation_test_data = function() {
 }
 
 
-###### 44.2. Generation Strategy Resolution ####
-
-test_that("Public generation strategies resolve correctly", {
-
-    expect_identical(
-        .anon_resolve_generation_method("auto"),
-        "conditional"
-    )
-
-    expect_identical(
-        .anon_resolve_generation_method("independent"),
-        "independent"
-    )
-
-    expect_identical(
-        .anon_resolve_generation_method("conditional"),
-        "conditional"
-    )
-
-    expect_identical(
-        .anon_resolve_generation_method("copula"),
-        "copula"
-    )
-
-    expect_error(
-        .anon_resolve_generation_method("invalid"),
-        "ANON-G013"
-    )
-
-})
-
-
-###### 44.3. Planning Compatibility ####
+###### 44.2. Planning Compatibility ####
 
 test_that("Planning remains available", {
 
@@ -3738,7 +3706,7 @@ test_that("Planning remains available", {
 })
 
 
-###### 44.4. Independent Public Generation ####
+###### 44.3. Independent Public Generation ####
 
 test_that("Independent public generation produces synthetic data", {
 
@@ -3794,7 +3762,7 @@ test_that("Independent public generation produces synthetic data", {
 })
 
 
-###### 44.5. Automatic Public Generation ####
+###### 44.4. Automatic Public Generation ####
 
 test_that("Automatic generation selects the complete engine", {
 
@@ -3829,7 +3797,7 @@ test_that("Automatic generation selects the complete engine", {
 })
 
 
-###### 44.6. Generation Reproducibility ####
+###### 44.5. Generation Reproducibility ####
 
 test_that("Public generation is reproducible", {
 
@@ -3877,7 +3845,7 @@ test_that("Public generation is reproducible", {
 })
 
 
-###### 44.7. Random Number Generator Preservation ####
+###### 44.6. Random Number Generator Preservation ####
 
 test_that("Explicit generation seeds preserve the RNG state", {
 
@@ -3908,7 +3876,7 @@ test_that("Explicit generation seeds preserve the RNG state", {
 })
 
 
-###### 44.8. Original Data Preservation ####
+###### 44.7. Original Data Preservation ####
 
 test_that("Public generation does not modify original data", {
 
@@ -3933,141 +3901,7 @@ test_that("Public generation does not modify original data", {
 })
 
 
-###### 44.9. Dataset Assembly ####
-
-test_that("Generated datasets retain requested column ordering", {
-
-    data = data.frame(
-        y = 1:5,
-        x = 6:10
-    )
-
-    synthetic = .anon_assemble_generated_dataset(
-        data = data,
-        requested = c("x", "y"),
-        n = 5
-    )
-
-    expect_identical(
-        names(synthetic),
-        c("x", "y")
-    )
-
-    expect_equal(
-        nrow(synthetic),
-        5
-    )
-
-    expect_identical(
-        synthetic$x,
-        data$x
-    )
-
-})
-
-
-###### 44.10. Invalid Synthetic Datasets ####
-
-test_that("Invalid generated dataset structures are rejected", {
-
-    expect_false(
-        .anon_validate_generated_dataset(
-            data = NULL,
-            requested = "x",
-            n = 10
-        )
-    )
-
-    expect_false(
-        .anon_validate_generated_dataset(
-            data = data.frame(y = 1:10),
-            requested = "x",
-            n = 10
-        )
-    )
-
-    expect_false(
-        .anon_validate_generated_dataset(
-            data = data.frame(x = 1:20),
-            requested = "x",
-            n = 10
-        )
-    )
-
-    expect_false(
-        .anon_validate_generated_dataset(
-            data = data.frame(x = numeric(0)),
-            requested = "x",
-            n = 10
-        )
-    )
-
-})
-
-
-###### 44.11. Partial Generation ####
-
-test_that("Incomplete generation is not reported as successful", {
-
-    expect_identical(
-
-        .anon_public_generation_status(
-            data = data.frame(x = 1:10),
-            requested = c("x", "y"),
-            n = 10,
-            engine_status = "generated"
-        ),
-
-        "partially_generated"
-    )
-
-    expect_identical(
-
-        .anon_public_generation_status(
-            data = data.frame(x = 1:5),
-            requested = "x",
-            n = 10,
-            engine_status = "generated"
-        ),
-
-        "partially_generated"
-    )
-
-})
-
-
-###### 44.12. Generation Failure ####
-
-test_that("Generation failures are explicitly recorded", {
-
-    generator = function() {
-
-        stop("Test generation failure.")
-
-    }
-
-    result = .anon_execute_generation_engine(
-        engine = generator,
-        arguments = list()
-    )
-
-    expect_identical(
-        result$status,
-        "failed"
-    )
-
-    expect_null(
-        result$data
-    )
-
-    expect_true(
-        is.character(result$error_class)
-    )
-
-})
-
-
-###### 44.13. Unavailable Integrations ####
+###### 44.8. Unavailable Integrations ####
 
 test_that("Unimplemented execution options are not silently ignored", {
 
@@ -4111,7 +3945,7 @@ test_that("Unimplemented execution options are not silently ignored", {
 })
 
 
-###### 44.14. Generation Privacy Safeguards ####
+###### 44.9. Generation Privacy Safeguards ####
 
 test_that("Public generation does not authorise external release", {
 
@@ -4153,7 +3987,7 @@ test_that("Public generation does not authorise external release", {
 })
 
 
-###### 44.15. Compositional Generation ####
+###### 44.10. Compositional Generation ####
 
 test_that("Public generation supports compositional groups", {
 
@@ -4214,637 +4048,8 @@ test_that("Public generation supports compositional groups", {
 
 })
 
-#### 45. Public Generation Execution Integrity ####
 
-###### 45.1. Complete Generated Output ####
-
-test_that(
-    "Complete generated output passes integrity assessment",
-    {
-
-        dat = data.frame(
-            age = 1:10,
-            income = seq(1000, 10000, by = 1000)
-        )
-
-        result = .anon_assess_generation_integrity(
-
-            data = dat,
-
-            requested = c("age", "income"),
-
-            n = 10
-
-        )
-
-        expect_true(result$available)
-
-        expect_true(result$valid)
-
-        expect_true(result$complete)
-
-        expect_true(result$valid_structure)
-
-        expect_true(result$valid_sample_size)
-
-        expect_true(result$valid_variables)
-
-        expect_identical(result$n_requested, 10L)
-
-        expect_identical(result$n_generated, 10L)
-
-        expect_length(result$omitted, 0L)
-
-        expect_length(result$unexpected, 0L)
-
-    }
-)
-
-
-###### 45.2. Incomplete Generated Output ####
-
-test_that(
-    "Missing generated variables are identified",
-    {
-
-        dat = data.frame(age = 1:10)
-
-        result = .anon_assess_generation_integrity(
-
-            data = dat,
-
-            requested = c("age", "income"),
-
-            n = 10
-
-        )
-
-        expect_true(result$available)
-
-        expect_true(result$valid)
-
-        expect_false(result$complete)
-
-        expect_identical(
-            result$omitted,
-            "income"
-        )
-
-        expect_identical(
-            result$generated,
-            "age"
-        )
-
-    }
-)
-
-
-###### 45.3. Incorrect Generated Sample Size ####
-
-test_that(
-    "Incorrect generated sample sizes fail integrity assessment",
-    {
-
-        result = .anon_assess_generation_integrity(
-
-            data = data.frame(age = 1:5),
-
-            requested = "age",
-
-            n = 10
-
-        )
-
-        expect_true(result$available)
-
-        expect_false(result$valid)
-
-        expect_false(result$complete)
-
-        expect_false(result$valid_sample_size)
-
-        expect_identical(result$n_generated, 5L)
-
-        expect_identical(result$n_requested, 10L)
-
-    }
-)
-
-
-###### 45.4. Unexpected Generated Variables ####
-
-test_that(
-    "Unexpected generated variables invalidate output",
-    {
-
-        dat = data.frame(
-
-            age = 1:10,
-
-            id = 101:110
-
-        )
-
-        result = .anon_assess_generation_integrity(
-
-            data = dat,
-
-            requested = "age",
-
-            n = 10
-
-        )
-
-        expect_false(result$valid)
-
-        expect_false(result$complete)
-
-        expect_false(result$valid_variables)
-
-        expect_identical(
-            result$unexpected,
-            "id"
-        )
-
-    }
-)
-
-
-###### 45.5. Duplicated Generated Variable Names ####
-
-test_that(
-    "Duplicated generated variable names invalidate output",
-    {
-
-        dat = data.frame(
-
-            age = 1:10,
-
-            income = 11:20
-
-        )
-
-        names(dat) = c("age", "age")
-
-        result = .anon_assess_generation_integrity(
-
-            data = dat,
-
-            requested = "age",
-
-            n = 10
-
-        )
-
-        expect_true(result$duplicate_names)
-
-        expect_false(result$valid)
-
-        expect_false(result$complete)
-
-    }
-)
-
-
-###### 45.6. Unavailable and Invalid Output ####
-
-test_that(
-    "Unavailable and invalid generation results are distinguished",
-    {
-
-        unavailable = .anon_assess_generation_integrity(
-
-            data = NULL,
-
-            requested = "age",
-
-            n = 10
-
-        )
-
-        invalid = .anon_assess_generation_integrity(
-
-            data = 1:10,
-
-            requested = "age",
-
-            n = 10
-
-        )
-
-        expect_false(unavailable$available)
-
-        expect_false(unavailable$valid)
-
-        expect_true(invalid$available)
-
-        expect_false(invalid$valid_structure)
-
-        expect_false(invalid$valid)
-
-    }
-)
-
-
-###### 45.7. Execution Status Resolution ####
-
-test_that(
-    "Execution statuses distinguish complete partial and failed generation",
-    {
-
-        complete = .anon_assess_generation_integrity(
-
-            data = data.frame(age = 1:10),
-
-            requested = "age",
-
-            n = 10
-
-        )
-
-        partial = .anon_assess_generation_integrity(
-
-            data = data.frame(age = 1:10),
-
-            requested = c("age", "income"),
-
-            n = 10
-
-        )
-
-        unavailable = .anon_assess_generation_integrity(
-
-            data = NULL,
-
-            requested = "age",
-
-            n = 10
-
-        )
-
-        invalid = .anon_assess_generation_integrity(
-
-            data = data.frame(age = 1:5),
-
-            requested = "age",
-
-            n = 10
-
-        )
-
-        expect_identical(
-
-            .anon_resolve_execution_status(
-                "generated",
-                "generated",
-                complete
-            ),
-
-            "generated"
-
-        )
-
-        expect_identical(
-
-            .anon_resolve_execution_status(
-                "generated",
-                "generated",
-                partial
-            ),
-
-            "partially_generated"
-
-        )
-
-        expect_identical(
-
-            .anon_resolve_execution_status(
-                "not_generated",
-                "not_generated",
-                unavailable
-            ),
-
-            "unavailable"
-
-        )
-
-        expect_identical(
-
-            .anon_resolve_execution_status(
-                "generated",
-                "generated",
-                invalid
-            ),
-
-            "failed"
-
-        )
-
-        expect_identical(
-
-            .anon_resolve_execution_status(
-                "failed",
-                "failed",
-                complete
-            ),
-
-            "failed"
-
-        )
-
-        expect_identical(
-
-            .anon_resolve_execution_status(
-                "generated",
-                "generated",
-                unavailable
-            ),
-
-            "failed"
-
-        )
-
-        expect_identical(
-
-            .anon_resolve_execution_status(
-                "partially_generated",
-                "partially_generated",
-                complete
-            ),
-
-            "partially_generated"
-
-        )
-
-    }
-)
-
-
-###### 45.8. Generation Finalisation ####
-
-test_that(
-    "Public generation finalisation reconciles execution metadata",
-    {
-
-        generation = list(
-
-            status = "generated",
-
-            performed = TRUE,
-
-            requested_method = "auto",
-
-            actual_method = "conditional",
-
-            diagnostics = list(
-                engine_status = "generated"
-            )
-
-        )
-
-        result = .anon_finalise_public_generation(
-
-            data = data.frame(
-
-                income = 11:20,
-
-                age = 1:10
-
-            ),
-
-            generation = generation,
-
-            requested = c("age", "income"),
-
-            n = 10
-
-        )
-
-        execution = result$generation$diagnostics$execution
-
-        expect_identical(
-
-            names(result$data),
-
-            c("age", "income")
-
-        )
-
-        expect_identical(
-
-            result$generation$status,
-
-            "generated"
-
-        )
-
-        expect_true(result$generation$performed)
-
-        expect_identical(
-
-            result$generation$n_generated,
-
-            10L
-
-        )
-
-        expect_identical(
-
-            execution$status,
-
-            "generated"
-
-        )
-
-        expect_identical(
-
-            execution$requested_method,
-
-            "auto"
-
-        )
-
-        expect_identical(
-
-            execution$executed_method,
-
-            "conditional"
-
-        )
-
-        expect_equal(
-
-            execution$variable_coverage,
-
-            1
-
-        )
-
-        expect_true(execution$output_complete)
-
-        expect_false(execution$output_discarded)
-
-    }
-)
-
-
-###### 45.9. Partial Generation Finalisation ####
-
-test_that(
-    "Incomplete output cannot be reported as complete generation",
-    {
-
-        generation = list(
-
-            status = "generated",
-
-            performed = TRUE,
-
-            requested_method = "independent",
-
-            actual_method = "independent",
-
-            diagnostics = list(
-                engine_status = "generated"
-            )
-
-        )
-
-        result = .anon_finalise_public_generation(
-
-            data = data.frame(age = 1:10),
-
-            generation = generation,
-
-            requested = c("age", "income"),
-
-            n = 10
-
-        )
-
-        execution = result$generation$diagnostics$execution
-
-        expect_identical(
-
-            result$generation$status,
-
-            "partially_generated"
-
-        )
-
-        expect_true(result$generation$performed)
-
-        expect_true(execution$output_valid)
-
-        expect_false(execution$output_complete)
-
-        expect_equal(
-
-            execution$variable_coverage,
-
-            0.5
-
-        )
-
-        expect_identical(
-
-            result$generation$diagnostics$omitted,
-
-            "income"
-
-        )
-
-    }
-)
-
-
-###### 45.10. Invalid Output Rejection ####
-
-test_that(
-    "Invalid generated datasets are discarded",
-    {
-
-        generation = list(
-
-            status = "generated",
-
-            performed = TRUE,
-
-            requested_method = "independent",
-
-            actual_method = "independent",
-
-            diagnostics = list(
-                engine_status = "generated"
-            )
-
-        )
-
-        result = .anon_finalise_public_generation(
-
-            data = data.frame(age = 1:5),
-
-            generation = generation,
-
-            requested = "age",
-
-            n = 10
-
-        )
-
-        execution = result$generation$diagnostics$execution
-
-        expect_null(result$data)
-
-        expect_identical(
-
-            result$generation$status,
-
-            "failed"
-
-        )
-
-        expect_false(
-            result$generation$performed
-        )
-
-        expect_identical(
-
-            result$generation$n_generated,
-
-            0L
-
-        )
-
-        expect_true(execution$output_discarded)
-
-        expect_false(execution$output_valid)
-
-        expect_false(execution$output_complete)
-
-        expect_null(execution$executed_method)
-
-        expect_identical(
-
-            execution$attempted_method,
-
-            "independent"
-
-        )
-
-        expect_equal(
-
-            execution$variable_coverage,
-
-            0
-
-        )
-
-    }
-)
-
-
-###### 45.11. Public Generation Integration ####
+###### 44.11. Public Generation Integration ####
 
 test_that(
     "Public generation returns consistent execution diagnostics",
@@ -4955,7 +4160,7 @@ test_that(
 )
 
 
-###### 45.12. Potential Identifier Generation Protection ####
+###### 44.12. Potential Identifier Generation Protection ####
 
 test_that(
     "Omitted potential identifiers result in partial generation",
@@ -5041,6 +4246,557 @@ test_that(
             execution$variable_coverage,
 
             0.5
+
+        )
+
+        expect_false(result$metadata$export_eligible)
+
+    }
+)
+
+
+#### 45. Public Variable-Type Integration ####
+
+###### 45.1. Public Automatic Type Generation ####
+
+test_that(
+    "Public generation integrates mixed statistical types",
+    {
+
+        dat = data.frame(
+
+            age = rep(20:49, each = 2),
+
+            income = seq(
+                20000,
+                80000,
+                length.out = 60
+            ),
+
+            children = rep(
+                0:3,
+                length.out = 60
+            ),
+
+            employed = rep(
+                c(TRUE, FALSE),
+                length.out = 60
+            ),
+
+            gender = factor(
+
+                rep(
+                    c("Female", "Male"),
+                    length.out = 60
+                )
+
+            ),
+
+            education = ordered(
+
+                rep(
+                    c("Low", "Medium", "High"),
+                    length.out = 60
+                ),
+
+                levels = c(
+                    "Low",
+                    "Medium",
+                    "High"
+                )
+
+            )
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 100,
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        diagnostics =
+            result$generation$diagnostics$type_integration
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_identical(
+
+            names(result$data),
+
+            names(dat)
+
+        )
+
+        expect_equal(
+
+            nrow(result$data),
+
+            100
+
+        )
+
+        expect_true(is.numeric(result$data$age))
+
+        expect_true(is.numeric(result$data$income))
+
+        expect_true(is.numeric(result$data$children))
+
+        expect_true(
+
+            all(
+                result$data$children >= 0,
+                na.rm = TRUE
+            )
+
+        )
+
+        expect_true(is.logical(result$data$employed))
+
+        expect_true(is.factor(result$data$gender))
+
+        expect_true(is.ordered(result$data$education))
+
+        expect_identical(
+
+            levels(result$data$education),
+
+            levels(dat$education)
+
+        )
+
+        expect_true(
+
+            all(diagnostics$variables$generated)
+
+        )
+
+        expect_equal(
+
+            diagnostics$summary$generated,
+
+            6
+
+        )
+
+        expect_true(
+
+            diagnostics$identifier_protection_satisfied
+
+        )
+
+        expect_false(result$metadata$export_eligible)
+
+    }
+)
+
+
+###### 45.2. Public Proportion Generation ####
+
+test_that(
+    "Public generation preserves proportion boundaries",
+    {
+
+        dat = data.frame(
+
+            share = rep(
+
+                seq(0.1, 0.9, length.out = 20),
+
+                each = 3
+
+            )
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 100,
+
+            types = list(
+                share = "proportion"
+            ),
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        diagnostics =
+            result$generation$diagnostics$type_integration
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_true(
+
+            all(
+
+                result$data$share >= 0 &
+
+                result$data$share <= 1,
+
+                na.rm = TRUE
+
+            )
+
+        )
+
+        expect_identical(
+
+            diagnostics$variables$type,
+
+            "proportion"
+
+        )
+
+        expect_identical(
+
+            diagnostics$variables$source,
+
+            "manual"
+
+        )
+
+        expect_true(
+
+            diagnostics$variables$bounded_01
+
+        )
+
+    }
+)
+
+
+###### 45.3. Public Temporal Variable Generation ####
+
+test_that(
+    "Public generation preserves temporal variable classes",
+    {
+
+        dat = data.frame(
+
+            interview_date = as.Date(
+
+                rep(0:29, each = 2),
+
+                origin = "2020-01-01"
+
+            ),
+
+            interview_time = as.POSIXct(
+
+                rep(0:29, each = 2) * 3600,
+
+                origin = "2020-01-01",
+
+                tz = "UTC"
+
+            ),
+
+            travel_duration = as.difftime(
+
+                rep(1:10, length.out = 60),
+
+                units = "mins"
+
+            )
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 100,
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_s3_class(
+
+            result$data$interview_date,
+
+            "Date"
+
+        )
+
+        expect_s3_class(
+
+            result$data$interview_time,
+
+            "POSIXct"
+
+        )
+
+        expect_s3_class(
+
+            result$data$travel_duration,
+
+            "difftime"
+
+        )
+
+        expect_equal(
+            nrow(result$data),
+            100
+        )
+
+    }
+)
+
+
+###### 45.4. Public Constant and Missing Variable Generation ####
+
+test_that(
+    "Public generation handles constant and entirely missing variables",
+    {
+
+        dat = data.frame(
+
+            constant_value = rep(7.5, 60),
+
+            missing_value = rep(NA_real_, 60)
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 100,
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_equal(
+
+            result$data$constant_value,
+
+            rep(7.5, 100)
+
+        )
+
+        expect_true(
+
+            "missing_value" %in% names(result$data)
+
+        )
+
+        expect_length(
+
+            result$data$missing_value,
+
+            100
+
+        )
+
+        expect_true(
+
+            all(is.na(result$data$missing_value))
+
+        )
+
+        expect_equal(
+
+            nrow(result$data),
+
+            100
+
+        )
+
+    }
+)
+
+
+###### 45.5. Public Identifier Omission ####
+
+test_that(
+    "Public generation explicitly reports protected identifiers",
+    {
+
+        dat = data.frame(
+
+            id = 1:60,
+
+            age = rep(20:49, each = 2)
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 100,
+
+            types = list(
+                id = "identifier"
+            ),
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        diagnostics =
+            result$generation$diagnostics$type_integration
+
+        expect_identical(
+
+            result$generation$status,
+
+            "partially_generated"
+
+        )
+
+        expect_identical(
+
+            names(result$data),
+
+            "age"
+
+        )
+
+        expect_identical(
+
+            diagnostics$identifiers,
+
+            "id"
+
+        )
+
+        expect_identical(
+
+            diagnostics$ineligible,
+
+            "id"
+
+        )
+
+        expect_true(
+
+            diagnostics$identifier_protection_satisfied
+
+        )
+
+        expect_false(result$metadata$export_eligible)
+
+    }
+)
+
+
+###### 45.6. Public Generation Without Eligible Variables ####
+
+test_that(
+    "Public generation reports unavailable identifier-only output",
+    {
+
+        dat = data.frame(id = 1:60)
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 100,
+
+            types = list(
+                id = "identifier"
+            ),
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        expect_null(result$data)
+
+        expect_false(
+
+            result$generation$performed
+
+        )
+
+        expect_identical(
+
+            result$generation$status,
+
+            "not_generated"
+
+        )
+
+        expect_identical(
+
+            result$generation$diagnostics$execution$status,
+
+            "unavailable"
 
         )
 

@@ -1,0 +1,2375 @@
+#### 1. Public Generation Architecture ####
+
+###### 1.1. Generation Strategy Resolution ####
+
+test_that("Public generation strategies resolve correctly", {
+
+    expect_identical(
+        .anon_resolve_generation_method("auto"),
+        "conditional"
+    )
+
+    expect_identical(
+        .anon_resolve_generation_method("independent"),
+        "independent"
+    )
+
+    expect_identical(
+        .anon_resolve_generation_method("conditional"),
+        "conditional"
+    )
+
+    expect_identical(
+        .anon_resolve_generation_method("copula"),
+        "copula"
+    )
+
+    expect_error(
+        .anon_resolve_generation_method("invalid"),
+        "ANON-G013"
+    )
+
+})
+
+
+###### 1.2. Dataset Assembly ####
+
+test_that("Generated datasets retain requested column ordering", {
+
+    data = data.frame(
+        y = 1:5,
+        x = 6:10
+    )
+
+    synthetic = .anon_assemble_generated_dataset(
+        data = data,
+        requested = c("x", "y"),
+        n = 5
+    )
+
+    expect_identical(
+        names(synthetic),
+        c("x", "y")
+    )
+
+    expect_equal(
+        nrow(synthetic),
+        5
+    )
+
+    expect_identical(
+        synthetic$x,
+        data$x
+    )
+
+})
+
+
+###### 1.3. Invalid Synthetic Datasets ####
+
+test_that("Invalid generated dataset structures are rejected", {
+
+    expect_false(
+        .anon_validate_generated_dataset(
+            data = NULL,
+            requested = "x",
+            n = 10
+        )
+    )
+
+    expect_false(
+        .anon_validate_generated_dataset(
+            data = data.frame(y = 1:10),
+            requested = "x",
+            n = 10
+        )
+    )
+
+    expect_false(
+        .anon_validate_generated_dataset(
+            data = data.frame(x = 1:20),
+            requested = "x",
+            n = 10
+        )
+    )
+
+    expect_false(
+        .anon_validate_generated_dataset(
+            data = data.frame(x = numeric(0)),
+            requested = "x",
+            n = 10
+        )
+    )
+
+})
+
+
+###### 1.4. Partial Generation ####
+
+test_that("Incomplete generation is not reported as successful", {
+
+    expect_identical(
+
+        .anon_public_generation_status(
+            data = data.frame(x = 1:10),
+            requested = c("x", "y"),
+            n = 10,
+            engine_status = "generated"
+        ),
+
+        "partially_generated"
+    )
+
+    expect_identical(
+
+        .anon_public_generation_status(
+            data = data.frame(x = 1:5),
+            requested = "x",
+            n = 10,
+            engine_status = "generated"
+        ),
+
+        "partially_generated"
+    )
+
+})
+
+
+###### 1.5. Generation Failure ####
+
+test_that("Generation failures are explicitly recorded", {
+
+    generator = function() {
+
+        stop("Test generation failure.")
+
+    }
+
+    result = .anon_execute_generation_engine(
+        engine = generator,
+        arguments = list()
+    )
+
+    expect_identical(
+        result$status,
+        "failed"
+    )
+
+    expect_null(
+        result$data
+    )
+
+    expect_true(
+        is.character(result$error_class)
+    )
+
+})
+
+
+#### 2. Generation Execution Integrity ####
+
+###### 2.1. Complete Generated Output ####
+
+test_that(
+    "Complete generated output passes integrity assessment",
+    {
+
+        dat = data.frame(
+            age = 1:10,
+            income = seq(1000, 10000, by = 1000)
+        )
+
+        result = .anon_assess_generation_integrity(
+
+            data = dat,
+
+            requested = c("age", "income"),
+
+            n = 10
+
+        )
+
+        expect_true(result$available)
+
+        expect_true(result$valid)
+
+        expect_true(result$complete)
+
+        expect_true(result$valid_structure)
+
+        expect_true(result$valid_sample_size)
+
+        expect_true(result$valid_variables)
+
+        expect_identical(result$n_requested, 10L)
+
+        expect_identical(result$n_generated, 10L)
+
+        expect_length(result$omitted, 0L)
+
+        expect_length(result$unexpected, 0L)
+
+    }
+)
+
+
+###### 2.2. Incomplete Generated Output ####
+
+test_that(
+    "Missing generated variables are identified",
+    {
+
+        dat = data.frame(age = 1:10)
+
+        result = .anon_assess_generation_integrity(
+
+            data = dat,
+
+            requested = c("age", "income"),
+
+            n = 10
+
+        )
+
+        expect_true(result$available)
+
+        expect_true(result$valid)
+
+        expect_false(result$complete)
+
+        expect_identical(
+            result$omitted,
+            "income"
+        )
+
+        expect_identical(
+            result$generated,
+            "age"
+        )
+
+    }
+)
+
+
+###### 2.3. Incorrect Generated Sample Size ####
+
+test_that(
+    "Incorrect generated sample sizes fail integrity assessment",
+    {
+
+        result = .anon_assess_generation_integrity(
+
+            data = data.frame(age = 1:5),
+
+            requested = "age",
+
+            n = 10
+
+        )
+
+        expect_true(result$available)
+
+        expect_false(result$valid)
+
+        expect_false(result$complete)
+
+        expect_false(result$valid_sample_size)
+
+        expect_identical(result$n_generated, 5L)
+
+        expect_identical(result$n_requested, 10L)
+
+    }
+)
+
+
+###### 2.4. Unexpected Generated Variables ####
+
+test_that(
+    "Unexpected generated variables invalidate output",
+    {
+
+        dat = data.frame(
+
+            age = 1:10,
+
+            id = 101:110
+
+        )
+
+        result = .anon_assess_generation_integrity(
+
+            data = dat,
+
+            requested = "age",
+
+            n = 10
+
+        )
+
+        expect_false(result$valid)
+
+        expect_false(result$complete)
+
+        expect_false(result$valid_variables)
+
+        expect_identical(
+            result$unexpected,
+            "id"
+        )
+
+    }
+)
+
+
+###### 2.5. Duplicated Generated Variable Names ####
+
+test_that(
+    "Duplicated generated variable names invalidate output",
+    {
+
+        dat = data.frame(
+
+            age = 1:10,
+
+            income = 11:20
+
+        )
+
+        names(dat) = c("age", "age")
+
+        result = .anon_assess_generation_integrity(
+
+            data = dat,
+
+            requested = "age",
+
+            n = 10
+
+        )
+
+        expect_true(result$duplicate_names)
+
+        expect_false(result$valid)
+
+        expect_false(result$complete)
+
+    }
+)
+
+
+###### 2.6. Unavailable and Invalid Output ####
+
+test_that(
+    "Unavailable and invalid generation results are distinguished",
+    {
+
+        unavailable = .anon_assess_generation_integrity(
+
+            data = NULL,
+
+            requested = "age",
+
+            n = 10
+
+        )
+
+        invalid = .anon_assess_generation_integrity(
+
+            data = 1:10,
+
+            requested = "age",
+
+            n = 10
+
+        )
+
+        expect_false(unavailable$available)
+
+        expect_false(unavailable$valid)
+
+        expect_true(invalid$available)
+
+        expect_false(invalid$valid_structure)
+
+        expect_false(invalid$valid)
+
+    }
+)
+
+
+###### 2.7. Execution Status Resolution ####
+
+test_that(
+    "Execution statuses distinguish complete partial and failed generation",
+    {
+
+        complete = .anon_assess_generation_integrity(
+
+            data = data.frame(age = 1:10),
+
+            requested = "age",
+
+            n = 10
+
+        )
+
+        partial = .anon_assess_generation_integrity(
+
+            data = data.frame(age = 1:10),
+
+            requested = c("age", "income"),
+
+            n = 10
+
+        )
+
+        unavailable = .anon_assess_generation_integrity(
+
+            data = NULL,
+
+            requested = "age",
+
+            n = 10
+
+        )
+
+        invalid = .anon_assess_generation_integrity(
+
+            data = data.frame(age = 1:5),
+
+            requested = "age",
+
+            n = 10
+
+        )
+
+        expect_identical(
+
+            .anon_resolve_execution_status(
+                "generated",
+                "generated",
+                complete
+            ),
+
+            "generated"
+
+        )
+
+        expect_identical(
+
+            .anon_resolve_execution_status(
+                "generated",
+                "generated",
+                partial
+            ),
+
+            "partially_generated"
+
+        )
+
+        expect_identical(
+
+            .anon_resolve_execution_status(
+                "not_generated",
+                "not_generated",
+                unavailable
+            ),
+
+            "unavailable"
+
+        )
+
+        expect_identical(
+
+            .anon_resolve_execution_status(
+                "generated",
+                "generated",
+                invalid
+            ),
+
+            "failed"
+
+        )
+
+        expect_identical(
+
+            .anon_resolve_execution_status(
+                "failed",
+                "failed",
+                complete
+            ),
+
+            "failed"
+
+        )
+
+        expect_identical(
+
+            .anon_resolve_execution_status(
+                "generated",
+                "generated",
+                unavailable
+            ),
+
+            "failed"
+
+        )
+
+        expect_identical(
+
+            .anon_resolve_execution_status(
+                "partially_generated",
+                "partially_generated",
+                complete
+            ),
+
+            "partially_generated"
+
+        )
+
+    }
+)
+
+
+###### 2.8. Generation Finalisation ####
+
+test_that(
+    "Public generation finalisation reconciles execution metadata",
+    {
+
+        generation = list(
+
+            status = "generated",
+
+            performed = TRUE,
+
+            requested_method = "auto",
+
+            actual_method = "conditional",
+
+            diagnostics = list(
+                engine_status = "generated"
+            )
+
+        )
+
+        result = .anon_finalise_public_generation(
+
+            data = data.frame(
+
+                income = 11:20,
+
+                age = 1:10
+
+            ),
+
+            generation = generation,
+
+            requested = c("age", "income"),
+
+            n = 10
+
+        )
+
+        execution = result$generation$diagnostics$execution
+
+        expect_identical(
+
+            names(result$data),
+
+            c("age", "income")
+
+        )
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_true(result$generation$performed)
+
+        expect_identical(
+
+            result$generation$n_generated,
+
+            10L
+
+        )
+
+        expect_identical(
+
+            execution$status,
+
+            "generated"
+
+        )
+
+        expect_identical(
+
+            execution$requested_method,
+
+            "auto"
+
+        )
+
+        expect_identical(
+
+            execution$executed_method,
+
+            "conditional"
+
+        )
+
+        expect_equal(
+
+            execution$variable_coverage,
+
+            1
+
+        )
+
+        expect_true(execution$output_complete)
+
+        expect_false(execution$output_discarded)
+
+    }
+)
+
+
+###### 2.9. Partial Generation Finalisation ####
+
+test_that(
+    "Incomplete output cannot be reported as complete generation",
+    {
+
+        generation = list(
+
+            status = "generated",
+
+            performed = TRUE,
+
+            requested_method = "independent",
+
+            actual_method = "independent",
+
+            diagnostics = list(
+                engine_status = "generated"
+            )
+
+        )
+
+        result = .anon_finalise_public_generation(
+
+            data = data.frame(age = 1:10),
+
+            generation = generation,
+
+            requested = c("age", "income"),
+
+            n = 10
+
+        )
+
+        execution = result$generation$diagnostics$execution
+
+        expect_identical(
+
+            result$generation$status,
+
+            "partially_generated"
+
+        )
+
+        expect_true(result$generation$performed)
+
+        expect_true(execution$output_valid)
+
+        expect_false(execution$output_complete)
+
+        expect_equal(
+
+            execution$variable_coverage,
+
+            0.5
+
+        )
+
+        expect_identical(
+
+            result$generation$diagnostics$omitted,
+
+            "income"
+
+        )
+
+    }
+)
+
+
+###### 2.10. Invalid Output Rejection ####
+
+test_that(
+    "Invalid generated datasets are discarded",
+    {
+
+        generation = list(
+
+            status = "generated",
+
+            performed = TRUE,
+
+            requested_method = "independent",
+
+            actual_method = "independent",
+
+            diagnostics = list(
+                engine_status = "generated"
+            )
+
+        )
+
+        result = .anon_finalise_public_generation(
+
+            data = data.frame(age = 1:5),
+
+            generation = generation,
+
+            requested = "age",
+
+            n = 10
+
+        )
+
+        execution = result$generation$diagnostics$execution
+
+        expect_null(result$data)
+
+        expect_identical(
+
+            result$generation$status,
+
+            "failed"
+
+        )
+
+        expect_false(
+            result$generation$performed
+        )
+
+        expect_identical(
+
+            result$generation$n_generated,
+
+            0L
+
+        )
+
+        expect_true(execution$output_discarded)
+
+        expect_false(execution$output_valid)
+
+        expect_false(execution$output_complete)
+
+        expect_null(execution$executed_method)
+
+        expect_identical(
+
+            execution$attempted_method,
+
+            "independent"
+
+        )
+
+        expect_equal(
+
+            execution$variable_coverage,
+
+            0
+
+        )
+
+    }
+)
+
+
+#### 3. Public Variable-Type Integration ####
+
+###### 3.1. Statistical Generation Families ####
+
+test_that(
+    "Public statistical types resolve to appropriate families",
+    {
+
+        numerical = c(
+
+            "continuous",
+
+            "discrete",
+
+            "count",
+
+            "proportion"
+
+        )
+
+        categorical = c(
+
+            "binary",
+
+            "nominal",
+
+            "ordinal",
+
+            "logical"
+
+        )
+
+        temporal = c(
+
+            "date",
+
+            "datetime",
+
+            "duration"
+
+        )
+
+        for (type in numerical) {
+
+            expect_identical(
+
+                .anon_public_type_family(type),
+
+                "numerical"
+
+            )
+
+        }
+
+        for (type in categorical) {
+
+            expect_identical(
+
+                .anon_public_type_family(type),
+
+                "categorical"
+
+            )
+
+        }
+
+        for (type in temporal) {
+
+            expect_identical(
+
+                .anon_public_type_family(type),
+
+                "temporal"
+
+            )
+
+        }
+
+        expect_identical(
+
+            .anon_public_type_family("identifier"),
+
+            "identifier"
+
+        )
+
+        expect_identical(
+
+            .anon_public_type_family("text"),
+
+            "unsupported"
+
+        )
+
+        expect_identical(
+
+            .anon_public_type_family("unknown"),
+
+            "unsupported"
+
+        )
+
+        expect_identical(
+
+            .anon_public_type_family(
+
+                type = "continuous",
+
+                constant = TRUE
+
+            ),
+
+            "constant"
+
+        )
+
+        expect_identical(
+
+            .anon_public_type_family(
+
+                type = "unknown",
+
+                all_missing = TRUE
+
+            ),
+
+            "all_missing"
+
+        )
+
+    }
+)
+
+
+###### 3.2. Identifier Protection Priority ####
+
+test_that(
+    "Identifier protection takes priority over statistical type",
+    {
+
+        expect_identical(
+
+            .anon_public_type_family(
+
+                type = "discrete",
+
+                potential_identifier = TRUE
+
+            ),
+
+            "potential_identifier"
+
+        )
+
+        expect_identical(
+
+            .anon_public_type_family(
+
+                type = "continuous",
+
+                potential_identifier = TRUE,
+
+                constant = TRUE
+
+            ),
+
+            "potential_identifier"
+
+        )
+
+        expect_identical(
+
+            .anon_public_type_family(
+
+                type = "identifier",
+
+                all_missing = TRUE
+
+            ),
+
+            "identifier"
+
+        )
+
+    }
+)
+
+
+###### 3.3. Selected Manual Type Overrides ####
+
+test_that(
+    "Manual type overrides are restricted to selected variables",
+    {
+
+        types = list(
+
+            age = "continuous",
+
+            income = "continuous",
+
+            children = "count"
+
+        )
+
+        result = .anon_public_type_overrides(
+
+            types = types,
+
+            variables = c("age", "children")
+
+        )
+
+        expect_identical(
+
+            names(result),
+
+            c("age", "children")
+
+        )
+
+        expect_identical(
+
+            result$age,
+
+            "continuous"
+
+        )
+
+        expect_identical(
+
+            result$children,
+
+            "count"
+
+        )
+
+        expect_null(
+
+            .anon_public_type_overrides(
+
+                types = NULL,
+
+                variables = "age"
+
+            )
+
+        )
+
+        expect_null(
+
+            .anon_public_type_overrides(
+
+                types = types,
+
+                variables = "gender"
+
+            )
+
+        )
+
+        expect_null(
+
+            .anon_public_type_overrides(
+
+                types = list(),
+
+                variables = "gender"
+
+            )
+
+        )
+
+    }
+)
+
+
+###### 3.4. Automatic Variable-Type Plan ####
+
+test_that(
+    "Public type planning integrates automatic classifications",
+    {
+
+        dat = data.frame(
+
+            id = 1:60,
+
+            age = rep(20:49, each = 2),
+
+            income = seq(
+                20000,
+                80000,
+                length.out = 60
+            ),
+
+            children = rep(0:3, length.out = 60),
+
+            employed = rep(
+                c(TRUE, FALSE),
+                length.out = 60
+            ),
+
+            gender = factor(
+
+                rep(
+                    c("Female", "Male"),
+                    length.out = 60
+                )
+
+            )
+
+        )
+
+        plan = .anon_create_public_type_plan(
+            data = dat
+        )
+
+        expect_s3_class(
+
+            plan$variables,
+
+            "data.frame"
+
+        )
+
+        expect_equal(
+            plan$summary$total,
+            6
+        )
+
+        expect_equal(
+            plan$summary$automatic,
+            6
+        )
+
+        expect_equal(
+            plan$summary$manual,
+            0
+        )
+
+        expect_false("id" %in% plan$eligible)
+
+        expect_true("id" %in% plan$ineligible)
+
+        expect_true("age" %in% plan$eligible)
+
+        expect_true("income" %in% plan$eligible)
+
+        expect_true("children" %in% plan$eligible)
+
+        expect_true("employed" %in% plan$eligible)
+
+        expect_true("gender" %in% plan$eligible)
+
+        expect_true(plan$local_only)
+
+        expect_false(plan$original_records_retained)
+
+    }
+)
+
+
+###### 3.5. Manual Variable-Type Integration ####
+
+test_that(
+    "Public type planning preserves manual classifications",
+    {
+
+        dat = data.frame(
+
+            age = rep(20:49, each = 2),
+
+            income = seq(
+                20000,
+                80000,
+                length.out = 60
+            )
+
+        )
+
+        plan = .anon_create_public_type_plan(
+
+            data = dat,
+
+            types = list(
+
+                age = "continuous"
+
+            )
+
+        )
+
+        age = plan$variables[
+            plan$variables$variable == "age",
+            ,
+            drop = FALSE
+        ]
+
+        expect_identical(
+
+            age$type,
+
+            "continuous"
+
+        )
+
+        expect_identical(
+
+            age$source,
+
+            "manual"
+
+        )
+
+        expect_identical(
+
+            age$family,
+
+            "numerical"
+
+        )
+
+        expect_true(age$eligible)
+
+        expect_equal(
+
+            plan$summary$manual,
+
+            1
+
+        )
+
+        expect_equal(
+
+            plan$summary$automatic,
+
+            1
+
+        )
+
+    }
+)
+
+
+###### 3.6. Constant and Entirely Missing Variables ####
+
+test_that(
+    "Constant and entirely missing variables receive special handling",
+    {
+
+        dat = data.frame(
+
+            constant_value = rep(7.5, 60),
+
+            missing_value = rep(NA_real_, 60)
+
+        )
+
+        plan = .anon_create_public_type_plan(
+            data = dat
+        )
+
+        expect_identical(
+
+            plan$variables$family,
+
+            c("constant", "all_missing")
+
+        )
+
+        expect_true(
+
+            all(plan$variables$eligible)
+
+        )
+
+        expect_equal(
+            plan$summary$constant,
+            1
+        )
+
+        expect_equal(
+            plan$summary$all_missing,
+            1
+        )
+
+    }
+)
+
+
+###### 3.7. Temporal Variable-Type Integration ####
+
+test_that(
+    "Date datetime and duration variables remain eligible",
+    {
+
+        dat = data.frame(
+
+            interview_date = as.Date(
+
+                rep(0:29, each = 2),
+
+                origin = "2020-01-01"
+
+            ),
+
+            interview_time = as.POSIXct(
+
+                rep(0:29, each = 2) * 3600,
+
+                origin = "2020-01-01",
+
+                tz = "UTC"
+
+            ),
+
+            travel_duration = as.difftime(
+
+                rep(1:10, length.out = 60),
+
+                units = "mins"
+
+            )
+
+        )
+
+        plan = .anon_create_public_type_plan(
+            data = dat
+        )
+
+        expect_identical(
+
+            plan$variables$type,
+
+            c("date", "datetime", "duration")
+
+        )
+
+        expect_true(
+
+            all(plan$variables$family == "temporal")
+
+        )
+
+        expect_true(
+
+            all(plan$variables$eligible)
+
+        )
+
+    }
+)
+
+
+###### 3.8. Type-Compatible Engine Inputs ####
+
+test_that(
+    "Protected variables are removed before engine execution",
+    {
+
+        dat = data.frame(
+
+            id = 1:60,
+
+            age = rep(20:49, each = 2),
+
+            income = seq(
+                20000,
+                80000,
+                length.out = 60
+            )
+
+        )
+
+        original = dat
+
+        result = .anon_prepare_public_type_inputs(
+
+            data = dat,
+
+            types = list(
+
+                id = "identifier",
+
+                age = "continuous"
+
+            )
+
+        )
+
+        expect_identical(
+
+            names(result$data),
+
+            c("age", "income")
+
+        )
+
+        expect_identical(
+
+            names(result$types),
+
+            "age"
+
+        )
+
+        expect_identical(
+
+            result$types$age,
+
+            "continuous"
+
+        )
+
+        expect_identical(
+
+            result$plan$identifiers,
+
+            "id"
+
+        )
+
+        expect_equal(
+
+            nrow(result$data),
+
+            nrow(dat)
+
+        )
+
+        expect_identical(
+
+            dat,
+
+            original
+
+        )
+
+    }
+)
+
+
+###### 3.9. Potential Identifier Integration ####
+
+test_that(
+    "Manual type overrides do not bypass identifier protection",
+    {
+
+        dat = data.frame(
+
+            age = 20:79,
+
+            income = seq(
+                20000,
+                80000,
+                length.out = 60
+            )
+
+        )
+
+        result = .anon_prepare_public_type_inputs(
+
+            data = dat,
+
+            types = list(
+
+                age = "continuous"
+
+            )
+
+        )
+
+        expect_true(
+
+            "age" %in% result$plan$ineligible
+
+        )
+
+        expect_false(
+
+            "age" %in% names(result$data)
+
+        )
+
+        expect_null(result$types)
+
+        expect_identical(
+
+            names(result$data),
+
+            "income"
+
+        )
+
+    }
+)
+
+
+###### 3.10. Empty Eligible Generation Scope ####
+
+test_that(
+    "Datasets without eligible variables are handled explicitly",
+    {
+
+        dat = data.frame(id = 1:60)
+
+        result = .anon_prepare_public_type_inputs(
+
+            data = dat,
+
+            types = list(
+                id = "identifier"
+            )
+
+        )
+
+        expect_s3_class(
+
+            result$data,
+
+            "data.frame"
+
+        )
+
+        expect_equal(
+
+            ncol(result$data),
+
+            0
+
+        )
+
+        expect_equal(
+
+            nrow(result$data),
+
+            60
+
+        )
+
+        expect_length(
+
+            result$plan$eligible,
+
+            0
+
+        )
+
+        expect_identical(
+
+            result$plan$ineligible,
+
+            "id"
+
+        )
+
+    }
+)
+
+
+###### 3.11. Type Generation Outcome Assessment ####
+
+test_that(
+    "Type outcomes distinguish generated and ineligible variables",
+    {
+
+        dat = data.frame(
+
+            id = 1:60,
+
+            age = rep(20:49, each = 2),
+
+            income = seq(
+                20000,
+                80000,
+                length.out = 60
+            )
+
+        )
+
+        plan = .anon_create_public_type_plan(
+
+            data = dat,
+
+            types = list(id = "identifier")
+
+        )
+
+        synthetic = data.frame(
+
+            age = rep(20:29, each = 2)
+
+        )
+
+        result = .anon_assess_public_type_outcomes(
+
+            plan = plan,
+
+            data = synthetic
+
+        )
+
+        expect_identical(
+
+            result$variables$status,
+
+            c(
+                "ineligible",
+                "generated",
+                "not_generated"
+            )
+
+        )
+
+        expect_equal(
+            result$summary$requested,
+            3
+        )
+
+        expect_equal(
+            result$summary$eligible,
+            2
+        )
+
+        expect_equal(
+            result$summary$generated,
+            1
+        )
+
+        expect_equal(
+            result$summary$omitted,
+            2
+        )
+
+        expect_true(
+
+            result$identifier_protection_satisfied
+
+        )
+
+        expect_false(
+
+            result$original_records_retained
+
+        )
+
+        expect_false(
+
+            result$fitted_models_retained
+
+        )
+
+    }
+)
+
+
+###### 3.12. Unexpected Identifier Output ####
+
+test_that(
+    "Unexpected generation of protected variables is detected",
+    {
+
+        dat = data.frame(
+
+            id = 1:60,
+
+            age = rep(20:49, each = 2)
+
+        )
+
+        plan = .anon_create_public_type_plan(
+
+            data = dat,
+
+            types = list(id = "identifier")
+
+        )
+
+        synthetic = data.frame(
+
+            id = 1:10,
+
+            age = rep(20:24, each = 2)
+
+        )
+
+        result = .anon_assess_public_type_outcomes(
+
+            plan = plan,
+
+            data = synthetic
+
+        )
+
+        expect_false(
+
+            result$identifier_protection_satisfied
+
+        )
+
+        expect_identical(
+
+            result$unexpected_ineligible,
+
+            "id"
+
+        )
+
+    }
+)
+
+
+#### 4. Special Variable Generation ####
+
+###### 4.1. Constant Numerical Variables ####
+
+test_that(
+    "Constant numerical variables receive the requested sample size",
+    {
+
+        result = .anon_generate_special_values(
+
+            x = rep(7.5, 60),
+
+            family = "constant",
+
+            n = 100
+
+        )
+
+        expect_length(result, 100)
+
+        expect_equal(
+
+            result,
+
+            rep(7.5, 100)
+
+        )
+
+        expect_type(result, "double")
+
+    }
+)
+
+
+###### 4.2. Entirely Missing Numerical Variables ####
+
+test_that(
+    "Entirely missing numerical variables preserve their storage type",
+    {
+
+        result = .anon_generate_special_values(
+
+            x = rep(NA_real_, 60),
+
+            family = "all_missing",
+
+            n = 100
+
+        )
+
+        expect_length(result, 100)
+
+        expect_true(all(is.na(result)))
+
+        expect_type(result, "double")
+
+    }
+)
+
+
+###### 4.3. Constant Categorical Variables ####
+
+test_that(
+    "Constant factor generation preserves factor levels",
+    {
+
+        x = factor(
+
+            rep("A", 60),
+
+            levels = c("A", "B", "C")
+
+        )
+
+        result = .anon_generate_special_values(
+
+            x = x,
+
+            family = "constant",
+
+            n = 100
+
+        )
+
+        expect_s3_class(result, "factor")
+
+        expect_identical(
+
+            levels(result),
+
+            levels(x)
+
+        )
+
+        expect_length(result, 100)
+
+        expect_true(all(result == "A"))
+
+    }
+)
+
+
+###### 4.4. Constant Temporal Variables ####
+
+test_that(
+    "Constant date generation preserves the Date class",
+    {
+
+        x = rep(
+
+            as.Date("2020-01-01"),
+
+            60
+
+        )
+
+        result = .anon_generate_special_values(
+
+            x = x,
+
+            family = "constant",
+
+            n = 100
+
+        )
+
+        expect_s3_class(result, "Date")
+
+        expect_length(result, 100)
+
+        expect_true(
+
+            all(result == as.Date("2020-01-01"))
+
+        )
+
+    }
+)
+
+
+###### 4.5. Entirely Missing Temporal Variables ####
+
+test_that(
+    "Entirely missing date generation preserves the Date class",
+    {
+
+        x = rep(
+
+            as.Date(NA),
+
+            60
+
+        )
+
+        result = .anon_generate_special_values(
+
+            x = x,
+
+            family = "all_missing",
+
+            n = 100
+
+        )
+
+        expect_s3_class(result, "Date")
+
+        expect_length(result, 100)
+
+        expect_true(all(is.na(result)))
+
+    }
+)
+
+
+###### 4.6. Unsupported Special Generation Families ####
+
+test_that(
+    "Regular numerical variables are not generated by special handling",
+    {
+
+        result = .anon_generate_special_values(
+
+            x = 1:10,
+
+            family = "numerical",
+
+            n = 100
+
+        )
+
+        expect_null(result)
+
+    }
+)
+
+
+#### 5. Special Generation Summary ####
+
+###### 5.1. Existing Generation Summary ####
+
+test_that(
+    "Existing generation summary statuses are updated",
+    {
+
+        summary = data.frame(
+
+            variable = c("income", "constant"),
+
+            status = c(
+                "generated",
+                "not_generated"
+            )
+
+        )
+
+        result = .anon_update_special_generation_summary(
+
+            summary = summary,
+
+            generated = "constant"
+
+        )
+
+        expect_identical(
+
+            result$status,
+
+            c("generated", "generated")
+
+        )
+
+        expect_identical(
+
+            result$variable,
+
+            summary$variable
+
+        )
+
+        expect_equal(nrow(result), 2)
+
+    }
+)
+
+
+###### 5.2. Additional Generation Summary Entries ####
+
+test_that(
+    "Special generation appends missing summary entries",
+    {
+
+        summary = data.frame(
+
+            variable = "income",
+
+            status = "generated"
+
+        )
+
+        result = .anon_update_special_generation_summary(
+
+            summary = summary,
+
+            generated = c(
+
+                "constant",
+
+                "missing"
+
+            )
+
+        )
+
+        expect_identical(
+
+            result$variable,
+
+            c(
+                "income",
+                "constant",
+                "missing"
+            )
+
+        )
+
+        expect_true(
+
+            all(result$status == "generated")
+
+        )
+
+        expect_equal(nrow(result), 3)
+
+    }
+)
+
+
+#### 6. Special Generation Completion ####
+
+###### 6.1. Complete Special-Only Dataset ####
+
+test_that(
+    "Special-only datasets can be completed without model fitting",
+    {
+
+        arguments = list(
+
+            data = data.frame(
+
+                constant_value = rep(7.5, 60),
+
+                missing_value = rep(NA_real_, 60)
+
+            ),
+
+            n = 100
+
+        )
+
+        result = .anon_complete_special_generation(
+
+            result = list(
+
+                status = "not_generated",
+
+                data = NULL,
+
+                summary = NULL
+
+            ),
+
+            arguments = arguments
+
+        )
+
+        expect_identical(
+
+            result$status,
+
+            "generated"
+
+        )
+
+        expect_s3_class(
+
+            result$data,
+
+            "data.frame"
+
+        )
+
+        expect_equal(
+
+            nrow(result$data),
+
+            100
+
+        )
+
+        expect_identical(
+
+            names(result$data),
+
+            names(arguments$data)
+
+        )
+
+        expect_equal(
+
+            result$data$constant_value,
+
+            rep(7.5, 100)
+
+        )
+
+        expect_length(
+
+            result$data$missing_value,
+
+            100
+
+        )
+
+        expect_true(
+
+            all(is.na(result$data$missing_value))
+
+        )
+
+        expect_identical(
+
+            result$special_generated,
+
+            c(
+
+                "constant_value",
+
+                "missing_value"
+
+            )
+
+        )
+
+    }
+)
+
+
+###### 6.2. Mixed Statistical and Special Generation ####
+
+test_that(
+    "Special generation completes partially generated mixed datasets",
+    {
+
+        arguments = list(
+
+            data = data.frame(
+
+                income = seq(
+                    1000,
+                    2000,
+                    length.out = 60
+                ),
+
+                constant_value = rep(7.5, 60)
+
+            ),
+
+            n = 100
+
+        )
+
+        generated_income = seq(
+
+            1200,
+
+            2500,
+
+            length.out = 100
+
+        )
+
+        result = .anon_complete_special_generation(
+
+            result = list(
+
+                status = "partially_generated",
+
+                data = data.frame(
+
+                    income = generated_income
+
+                )
+
+            ),
+
+            arguments = arguments
+
+        )
+
+        expect_identical(
+
+            result$status,
+
+            "generated"
+
+        )
+
+        expect_identical(
+
+            result$data$income,
+
+            generated_income
+
+        )
+
+        expect_equal(
+
+            result$data$constant_value,
+
+            rep(7.5, 100)
+
+        )
+
+        expect_identical(
+
+            names(result$data),
+
+            names(arguments$data)
+
+        )
+
+    }
+)
+
+
+###### 6.3. Failed Engine Protection ####
+
+test_that(
+    "Special generation does not override engine failures",
+    {
+
+        initial = list(
+
+            status = "failed",
+
+            data = NULL
+
+        )
+
+        result = .anon_complete_special_generation(
+
+            result = initial,
+
+            arguments = list(
+
+                data = data.frame(
+
+                    constant_value = rep(7.5, 60)
+
+                ),
+
+                n = 100
+
+            )
+
+        )
+
+        expect_identical(result, initial)
+
+    }
+)
+
+
+###### 6.4. Invalid Sample Size Protection ####
+
+test_that(
+    "Special generation does not repair malformed sample sizes",
+    {
+
+        initial = list(
+
+            status = "partially_generated",
+
+            data = data.frame(
+
+                income = 1:10
+
+            )
+
+        )
+
+        result = .anon_complete_special_generation(
+
+            result = initial,
+
+            arguments = list(
+
+                data = data.frame(
+
+                    income = rep(1:10, 6),
+
+                    constant_value = rep(7.5, 60)
+
+                ),
+
+                n = 100
+
+            )
+
+        )
+
+        expect_identical(result, initial)
+
+    }
+)
+
+
+###### 6.5. Composition Protection ####
+
+test_that(
+    "Special generation does not independently generate composition components",
+    {
+
+        initial = list(
+
+            status = "not_generated",
+
+            data = NULL
+
+        )
+
+        result = .anon_complete_special_generation(
+
+            result = initial,
+
+            arguments = list(
+
+                data = data.frame(
+
+                    share_a = rep(0.4, 60),
+
+                    share_b = rep(0.6, 60)
+
+                ),
+
+                compositions = list(
+
+                    shares = c(
+                        "share_a",
+                        "share_b"
+                    )
+
+                ),
+
+                n = 100
+
+            )
+
+        )
+
+        expect_identical(result, initial)
+
+    }
+)
+
+
+###### 6.6. Random Number Generator Preservation ####
+
+test_that(
+    "Deterministic special generation preserves the RNG state",
+    {
+
+        set.seed(123)
+
+        original_seed = .Random.seed
+
+        .anon_generate_special_values(
+
+            x = rep(7.5, 60),
+
+            family = "constant",
+
+            n = 100
+
+        )
+
+        .anon_generate_special_values(
+
+            x = rep(NA_real_, 60),
+
+            family = "all_missing",
+
+            n = 100
+
+        )
+
+        expect_identical(
+
+            .Random.seed,
+
+            original_seed
+
+        )
+
+    }
+)

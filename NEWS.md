@@ -997,3 +997,34 @@
 * Introduced no additional runtime dependencies.
 * Added 90 passing test assertions.
 * Full test suite: 4,777 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+## Stage 20A.3 — Automatic Variable-Type Integration
+
+* Integrated automatic statistical variable-type detection into public generation.
+* Integrated manual statistical type overrides.
+* Implemented selection-aware type override handling.
+* Established unified statistical generation families.
+* Integrated continuous, discrete, count and proportion variables.
+* Integrated binary, nominal, ordinal and logical variables.
+* Integrated Date, datetime and duration variables.
+* Implemented deterministic constant variable generation.
+* Implemented entirely missing variable generation.
+* Preserved supported storage types, factor levels and temporal classes.
+* Implemented explicit variable generation eligibility diagnostics.
+* Distinguished unsupported variables from eligible statistical variables.
+* Distinguished statistical type classifications from potential identifier classifications.
+* Prevented manual statistical type overrides from bypassing identifier protection.
+* Excluded identifiers and unsupported variables before statistical engine execution.
+* Implemented explicit handling of datasets without eligible generation variables.
+* Added safeguards against unexpected generation of protected variables.
+* Integrated special-variable completion with public generation orchestration.
+* Prevented deterministic special-variable generation from overriding statistical engine failures.
+* Preserved compositional generation boundaries during special-variable completion.
+* Implemented variable-level generation outcome diagnostics.
+* Preserved existing generation integrity and privacy safeguards.
+* Established a dedicated public generation test suite in test-public-generation.R.
+* Reorganised internal helper tests and public integration tests without removing existing assertions.
+* Introduced no additional runtime dependencies.
+* Added 157 passing test assertions.
+* Full test suite: 4,934 passed, 0 failures, 0 warnings, 0 skipped.

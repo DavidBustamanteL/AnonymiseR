@@ -7551,6 +7551,181 @@ execution_20a2$output_discarded
 
 execution_20a2$integrity
 
+###### 8.210. Mixed Statistical Variable Types ####
+
+data_20a3 = data.frame(
+
+    id = 1:60,
+
+    age = rep(20:49, each = 2),
+
+    income = seq(
+        20000,
+        80000,
+        length.out = 60
+    ),
+
+    children = rep(
+        0:3,
+        length.out = 60
+    ),
+
+    employed = rep(
+        c(TRUE, FALSE),
+        length.out = 60
+    ),
+
+    share = rep(
+
+        seq(
+            0.1,
+            0.9,
+            length.out = 20
+        ),
+
+        each = 3
+
+    ),
+
+    education = ordered(
+
+        rep(
+            c("Low", "Medium", "High"),
+            length.out = 60
+        ),
+
+        levels = c(
+            "Low",
+            "Medium",
+            "High"
+        )
+
+    ),
+
+    interview_date = as.Date(
+
+        rep(0:29, each = 2),
+
+        origin = "2020-01-01"
+
+    ),
+
+    constant_value = rep(7.5, 60),
+
+    missing_value = rep(NA_real_, 60)
+
+)
+
+str(data_20a3)
+
+
+###### 8.211. Automatic Public Type Planning ####
+
+type_plan_20a3 =
+
+    AnonymiseR:::.anon_create_public_type_plan(
+
+        data = data_20a3
+
+    )
+
+type_plan_20a3$variables
+
+type_plan_20a3$summary
+
+
+###### 8.212. Manual Statistical Type Overrides ####
+
+manual_plan_20a3 =
+
+    AnonymiseR:::.anon_create_public_type_plan(
+
+        data = data_20a3,
+
+        types = list(
+
+            id = "identifier",
+
+            age = "discrete",
+
+            children = "count",
+
+            share = "proportion"
+
+        )
+
+    )
+
+manual_plan_20a3$variables
+
+
+###### 8.213. Generation Eligibility ####
+
+manual_plan_20a3$eligible
+
+manual_plan_20a3$ineligible
+
+manual_plan_20a3$identifiers
+
+manual_plan_20a3$potential_identifiers
+
+
+###### 8.214. Public Mixed-Type Generation ####
+
+result_20a3 = anonymise(
+
+    data = data_20a3,
+
+    n = 100,
+
+    types = list(
+
+        id = "identifier",
+
+        children = "count",
+
+        share = "proportion"
+
+    ),
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+head(result_20a3$data)
+
+str(result_20a3$data)
+
+
+###### 8.215. Public Type Integration Diagnostics ####
+
+result_20a3$generation$diagnostics$type_integration
+
+result_20a3$generation$diagnostics$type_integration$variables
+
+
+###### 8.216. Actual Generation Coverage ####
+
+result_20a3$generation$diagnostics$execution
+
+result_20a3$generation$diagnostics$type_integration$summary
+
+
+###### 8.217. Identifier Protection ####
+
+result_20a3$generation$diagnostics$type_integration$identifiers
+
+result_20a3$generation$diagnostics$type_integration$
+    identifier_protection_satisfied
+
+"id" %in% names(result_20a3$data)
+
 
 #### 9. Statistical Utility ####
 
