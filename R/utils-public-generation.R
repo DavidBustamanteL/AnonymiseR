@@ -539,10 +539,392 @@
 
     ###### 6.9. Return Generation Result ####
 
+.anon_finalise_public_generation(
+    data = synthetic,
+    generation = generation,
+    requested = selection$anonymise,
+    n = arguments$n
+)
+}
+
+
+#### 7. Generation Execution Integrity ####
+
+###### 7.1. Assess Generated Output Integrity ####
+
+.anon_assess_generation_integrity = function(
+    data,
+    requested,
+    n
+) {
+
+    available = !is.null(data)
+
+    valid_structure = is.data.frame(data)
+
+    generated = if (valid_structure) {
+        names(data)
+    } else {
+        character(0)
+    }
+
+    n_generated = if (valid_structure) {
+        nrow(data)
+    } else {
+        0L
+    }
+
+    omitted = setdiff(
+        requested,
+        generated
+    )
+
+    unexpected = setdiff(
+        generated,
+        requested
+    )
+
+    duplicate_names = anyDuplicated(generated) > 0L
+
+    valid_names = (
+        !anyNA(generated) &&
+        all(nzchar(generated))
+    )
+
+    valid_sample_size = (
+        valid_structure &&
+        n_generated == n
+    )
+
+    valid_variables = (
+        valid_structure &&
+        length(generated) > 0L &&
+        length(unexpected) == 0L &&
+        !duplicate_names &&
+        valid_names
+    )
+
+    valid = (
+        available &&
+        valid_structure &&
+        valid_sample_size &&
+        valid_variables
+    )
+
+    complete = (
+        valid &&
+        length(omitted) == 0L
+    )
+
     list(
 
-        data = synthetic,
+        available = available,
+
+        valid = valid,
+
+        complete = complete,
+
+        valid_structure = valid_structure,
+
+        valid_sample_size = valid_sample_size,
+
+        valid_variables = valid_variables,
+
+        duplicate_names = duplicate_names,
+
+        valid_names = valid_names,
+
+        n_requested = as.integer(n),
+
+        n_generated = as.integer(n_generated),
+
+        p_requested = length(requested),
+
+        p_generated = length(generated),
+
+        requested = requested,
+
+        generated = generated,
+
+        omitted = omitted,
+
+        unexpected = unexpected
+
+    )
+}
+
+
+###### 7.2. Resolve Final Execution Status ####
+
+.anon_resolve_execution_status = function(
+    status,
+    engine_status,
+    integrity
+) {
+
+    if (
+        identical(status, "failed") ||
+        identical(engine_status, "failed")
+    ) {
+
+        return("failed")
+
+    }
+
+    if (
+        integrity$available &&
+        !integrity$valid
+    ) {
+
+        return("failed")
+
+    }
+
+    if (!integrity$available) {
+
+        if (
+            status %in% c(
+                "generated",
+                "partially_generated"
+            )
+        ) {
+
+            return("failed")
+
+        }
+
+        return("unavailable")
+
+    }
+
+    if (
+        integrity$complete &&
+        identical(status, "generated") &&
+        identical(engine_status, "generated")
+    ) {
+
+        return("generated")
+
+    }
+
+    if (integrity$valid) {
+
+        return("partially_generated")
+
+    }
+
+    "failed"
+}
+
+
+###### 7.3. Construct Execution Integrity Diagnostics ####
+
+.anon_create_execution_integrity = function(
+    generation,
+    integrity,
+    execution_status
+) {
+
+    usable = execution_status %in% c(
+        "generated",
+        "partially_generated"
+    )
+
+    requested_method = generation$requested_method
+
+    attempted_method = generation$actual_method
+
+    executed_method = if (usable) {
+        attempted_method
+    } else {
+        NULL
+    }
+
+    n_returned = if (usable) {
+        integrity$n_generated
+    } else {
+        0L
+    }
+
+    p_returned = if (usable) {
+        integrity$p_generated
+    } else {
+        0L
+    }
+
+    coverage = if (integrity$p_requested > 0L) {
+
+        p_returned / integrity$p_requested
+
+    } else {
+
+        NA_real_
+
+    }
+
+    list(
+
+        status = execution_status,
+
+        requested_method = requested_method,
+
+        attempted_method = attempted_method,
+
+        executed_method = executed_method,
+
+        n_requested = integrity$n_requested,
+
+        n_returned = n_returned,
+
+        p_requested = integrity$p_requested,
+
+        p_returned = p_returned,
+
+        variable_coverage = coverage,
+
+        output_valid = (
+            usable &&
+            integrity$valid
+        ),
+
+        output_complete = identical(
+            execution_status,
+            "generated"
+        ),
+
+        output_discarded = (
+            integrity$available &&
+            !usable
+        ),
+
+        integrity = integrity,
+
+        local_only = TRUE,
+
+        original_records_retained = FALSE,
+
+        fitted_models_retained = FALSE
+
+    )
+}
+
+
+###### 7.4. Finalise Public Generation Result ####
+
+.anon_finalise_public_generation = function(
+    data,
+    generation,
+    requested,
+    n
+) {
+
+    integrity = .anon_assess_generation_integrity(
+
+        data = data,
+
+        requested = requested,
+
+        n = n
+
+    )
+
+    if (is.null(generation$diagnostics)) {
+
+        generation$diagnostics = list()
+
+    }
+
+    engine_status = generation$diagnostics$engine_status
+
+    execution_status = .anon_resolve_execution_status(
+
+        status = generation$status,
+
+        engine_status = engine_status,
+
+        integrity = integrity
+
+    )
+
+    execution = .anon_create_execution_integrity(
+
+        generation = generation,
+
+        integrity = integrity,
+
+        execution_status = execution_status
+
+    )
+
+    usable = execution_status %in% c(
+        "generated",
+        "partially_generated"
+    )
+
+    if (!usable) {
+
+        data = NULL
+
+    } else {
+
+        ordered = requested[
+            requested %in% names(data)
+        ]
+
+        data = data[
+            ,
+            ordered,
+            drop = FALSE
+        ]
+
+    }
+
+    generation$status = switch(
+
+        execution_status,
+
+        generated = "generated",
+
+        partially_generated = "partially_generated",
+
+        unavailable = "not_generated",
+
+        failed = "failed"
+
+    )
+
+    generation$performed = usable
+
+    generation$n_requested = as.integer(n)
+
+    generation$n_generated = if (usable) {
+        as.integer(nrow(data))
+    } else {
+        0L
+    }
+
+    returned = if (usable) {
+        names(data)
+    } else {
+        character(0)
+    }
+
+    generation$diagnostics$requested = requested
+
+    generation$diagnostics$generated = returned
+
+    generation$diagnostics$omitted = setdiff(
+        requested,
+        returned
+    )
+
+    generation$diagnostics$execution = execution
+
+    list(
+
+        data = data,
 
         generation = generation
+
     )
 }

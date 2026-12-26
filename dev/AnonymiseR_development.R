@@ -7475,6 +7475,83 @@ devtools::test(
 )
 
 
+###### 8.204. Public Generation Execution ####
+
+result_20a2 = anonymise(
+
+    data = data.frame(
+
+        age = rep(20:49, each = 2),
+
+        income = seq(
+            20000,
+            80000,
+            length.out = 60
+        )
+
+    ),
+
+    n = 100,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+head(result_20a2$data)
+
+result_20a2$generation$status
+
+
+###### 8.205. Generation Execution Diagnostics ####
+
+result_20a2$generation$diagnostics$execution
+
+
+###### 8.206. Generation Method Reconciliation ####
+
+execution_20a2 =
+    result_20a2$generation$diagnostics$execution
+
+execution_20a2$requested_method
+
+execution_20a2$attempted_method
+
+execution_20a2$executed_method
+
+
+###### 8.207. Generation Sample Size Reconciliation ####
+
+execution_20a2$n_requested
+
+execution_20a2$n_returned
+
+
+###### 8.208. Generation Variable Coverage ####
+
+execution_20a2$p_requested
+
+execution_20a2$p_returned
+
+execution_20a2$variable_coverage
+
+
+###### 8.209. Generation Output Integrity ####
+
+execution_20a2$output_valid
+
+execution_20a2$output_complete
+
+execution_20a2$output_discarded
+
+execution_20a2$integrity
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####
