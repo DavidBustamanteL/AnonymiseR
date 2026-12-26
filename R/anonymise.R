@@ -208,6 +208,8 @@
             overall_score_available = TRUE,
             diagnostics = NULL
         ),
+
+        disclosure = .anon_disclosure_metadata(),
         
         models = NULL,
 

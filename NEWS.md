@@ -845,3 +845,36 @@
 * Added explicit limitations concerning inference on synthetic data.
 * Added 68 passing test assertions.
 * Full test suite: 4,075 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+## Stage 19A — Record-Level Disclosure-Risk Assessment
+
+* Implemented a dedicated record-level disclosure-risk assessment engine.
+* Added configurable disclosure-risk assessment thresholds.
+* Implemented numerical, categorical, binary and temporal variable compatibility checks.
+* Integrated potential identifier exclusion into record-level distance calculations.
+* Implemented original-reference-range normalised Gower distances.
+* Added mixed-type observation similarity comparisons.
+* Added constant-variable and extreme numerical range handling.
+* Implemented configurable minimum record comparison coverage.
+* Distinguished complete and partial record comparisons.
+* Implemented exact original-record matching diagnostics.
+* Distinguished the number of matching synthetic observations from the total number of matching record pairs.
+* Added unique original-record matching diagnostics.
+* Implemented configurable rare original-record matching diagnostics.
+* Added exact duplicate detection for original and synthetic datasets.
+* Preserved numerical precision during duplicate detection.
+* Implemented Distance to Closest Record (DCR) diagnostics.
+* Implemented Nearest Neighbour Distance Ratio (NNDR) diagnostics.
+* Added explicit handling of undefined nearest-neighbour distance ratios.
+* Implemented aggregated distance distribution summaries and configurable quantiles.
+* Added configurable low-distance threshold diagnostics.
+* Implemented conservative nearest-neighbour comparison coverage diagnostics.
+* Added computational candidate-pair limits without silent subsampling.
+* Distinguished unavailable, partial and completed disclosure assessments.
+* Prevented individual record distances, matching indices and original observations from being returned in disclosure assessment results.
+* Preserved original and synthetic input datasets and the random number generator state.
+* Extended public generation metadata with record-level disclosure assessment capabilities.
+* Added explicit limitations concerning anonymity and differential privacy guarantees.
+* Added 185 passing test assertions.
+* Full test suite: 4,260 passed, 0 failures, 0 warnings, 0 skipped.

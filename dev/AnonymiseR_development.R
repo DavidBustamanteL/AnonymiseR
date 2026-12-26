@@ -8451,6 +8451,222 @@ complete_analytical_utility$analytical$assessment
 
 #### 10. Privacy Assessment ####
 
+###### 10.1. Disclosure-Risk Configuration ####
+
+disclosure_config = .anon_disclosure_config(
+    min_coverage = 1,
+    dcr_threshold = 0.05,
+    nndr_threshold = 0.10,
+    rare_max_count = 2,
+    max_pairs = 1000000,
+    quantiles = c(
+        0.05,
+        0.25,
+        0.50,
+        0.75,
+        0.95
+    )
+)
+
+disclosure_config
+
+
+###### 10.2. Disclosure Variable Preparation ####
+
+disclosure_variables = c(
+    "age",
+    "income",
+    "height",
+    "children",
+    "gender",
+    "education",
+    "employed",
+    "country",
+    "year"
+)
+
+disclosure_prepared =
+    .anon_disclosure_prepare(
+        original = example_data,
+        synthetic = joint_missingness_result$data,
+        variables = disclosure_variables
+    )
+
+disclosure_prepared$diagnostics
+
+
+###### 10.3. Numerical Gower Distance ####
+
+reference_values = c(
+    1000,
+    2000,
+    3000,
+    4000,
+    5000
+)
+
+reference_scaling =
+    .anon_disclosure_numeric_scale(
+        reference_values
+    )
+
+.anon_disclosure_numeric_distance(
+    x = reference_values,
+    y = 2500,
+    scaling = reference_scaling
+)
+
+
+###### 10.4. Categorical Gower Distance ####
+
+.anon_disclosure_categorical_distance(
+    x = c(
+        "Female",
+        "Male",
+        "Female",
+        "Male"
+    ),
+    y = "Female"
+)
+
+
+###### 10.5. Complete Record-Level Disclosure Assessment ####
+
+record_disclosure_result =
+    .anon_assess_record_disclosure(
+        original = example_data,
+        synthetic = joint_missingness_result$data,
+        variables = disclosure_variables,
+        config = disclosure_config
+    )
+
+record_disclosure_result$status
+
+record_disclosure_result$assessment
+
+record_disclosure_result$variables
+
+
+###### 10.6. Exact Record Matching ####
+
+record_disclosure_result$exact_matches
+
+
+###### 10.7. Original and Synthetic Duplicate Diagnostics ####
+
+record_disclosure_result$duplicates$original
+
+record_disclosure_result$duplicates$synthetic
+
+
+###### 10.8. Distance to Closest Record ####
+
+record_disclosure_result$dcr
+
+
+###### 10.9. Nearest-Neighbour Distance Ratio ####
+
+record_disclosure_result$nndr
+
+record_disclosure_result$nndr_unavailable_despite_dcr
+
+
+###### 10.10. Comparison Coverage ####
+
+record_disclosure_result$coverage
+
+
+###### 10.11. Partial Record Comparison ####
+
+partial_disclosure_config =
+    .anon_disclosure_config(
+        min_coverage = 0.75
+    )
+
+partial_disclosure_result =
+    .anon_assess_record_disclosure(
+        original = example_data,
+        synthetic = joint_missingness_result$data,
+        variables = disclosure_variables,
+        config = partial_disclosure_config
+    )
+
+partial_disclosure_result$status
+
+partial_disclosure_result$dcr
+
+partial_disclosure_result$nndr
+
+partial_disclosure_result$coverage
+
+
+###### 10.12. Controlled Exact Match experiment ####
+
+# Local test fixture only.
+# Intentionally reproduce original observations
+# to verify the disclosure detection engine.
+# This dataset must not be shared.
+
+disclosure_control_data =
+    head(
+        example_data[
+            complete.cases(
+                example_data[, disclosure_variables]
+            ),
+            disclosure_variables,
+            drop = FALSE
+        ],
+        50
+    )
+
+controlled_disclosure_result =
+    .anon_assess_record_disclosure(
+        original = example_data,
+        synthetic = disclosure_control_data,
+        variables = disclosure_variables
+    )
+
+controlled_disclosure_result$exact_matches
+
+controlled_disclosure_result$dcr
+
+controlled_disclosure_result$nndr
+
+
+###### 10.13. Computational Limit Assessment ####
+
+limited_disclosure_result =
+    .anon_assess_record_disclosure(
+        original = example_data,
+        synthetic = joint_missingness_result$data,
+        variables = disclosure_variables,
+        config = .anon_disclosure_config(
+            max_pairs = 100
+        )
+    )
+
+limited_disclosure_result$status
+
+limited_disclosure_result$assessment
+
+
+###### 10.14. Disclosure Privacy Safeguards ####
+
+record_disclosure_result$privacy
+
+
+###### 10.15. Public Generation Disclosure Metadata ####
+
+disclosure_plan = anonymise(
+    data = example_data,
+    n = 500,
+    seed = 123,
+    warn = FALSE
+)
+
+disclosure_plan$generation$disclosure
+
+
 #### 11. Package Testing ####
 
 devtools::document()

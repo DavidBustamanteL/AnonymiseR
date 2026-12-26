@@ -3399,3 +3399,70 @@ test_that("Public utility metadata reflects EconR backend availability", {
         metadata$local_only
     )
 })
+
+
+#### 41. Record-Level Disclosure Metadata ####
+
+test_that("Public generation metadata includes disclosure capabilities", {
+
+    data = data.frame(
+        age = rep(
+            c(20, 30, 40, 50),
+            each = 25
+        ),
+        income = rep(
+            c(1000, 2000, 3000, 4000),
+            times = 25
+        )
+    )
+
+    result = anonymise(
+        data = data,
+        n = 50,
+        seed = 123,
+        warn = FALSE
+    )
+
+    disclosure =
+        result$generation$disclosure
+
+    expect_type(
+        disclosure,
+        "list"
+    )
+
+    expect_true(disclosure$available)
+
+    expect_true(disclosure$local_only)
+
+    expect_true(disclosure$record_level_available)
+
+    expect_true(disclosure$exact_match_available)
+
+    expect_true(disclosure$duplicate_detection_available)
+
+    expect_true(disclosure$rare_match_available)
+
+    expect_true(disclosure$distance_available)
+
+    expect_true(disclosure$dcr_available)
+
+    expect_true(disclosure$nndr_available)
+
+    expect_false(disclosure$identity_available)
+
+    expect_false(disclosure$attribute_available)
+
+    expect_false(disclosure$performed)
+
+    expect_false(disclosure$record_level_assessed)
+
+    expect_identical(
+        disclosure$status,
+        "not_performed"
+    )
+
+    expect_null(
+        disclosure$diagnostics
+    )
+})
