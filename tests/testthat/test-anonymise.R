@@ -184,7 +184,10 @@ test_that("The public function has the expected arguments", {
             "epsilon",
             "delta",
             "seed",
-            "warn"
+            "warn",
+            "generate",
+            "compositions",
+            "totals"
         )
     )
 
@@ -3619,4 +3622,594 @@ test_that("Public generation metadata includes integrated privacy capabilities",
     expect_null(
         disclosure$diagnostics
     )
+})
+
+
+#### 44. Public Synthetic Generation ####
+
+###### 44.1. Generation Test Data ####
+
+public_generation_test_data = function() {
+
+    data.frame(
+
+        income = rep(
+            seq(
+                20000.5,
+                50000.5,
+                length.out = 60
+            ),
+            5
+        ),
+
+        height = rep(
+            seq(
+                150.1,
+                190.1,
+                length.out = 60
+            ),
+            5
+        ),
+
+        children = rep(
+            0:4,
+            60
+        ),
+
+        gender = factor(
+            rep(
+                c("A", "B"),
+                150
+            )
+        ),
+
+        employed = rep(
+            c(TRUE, FALSE, TRUE),
+            100
+        )
+    )
+}
+
+
+###### 44.2. Generation Strategy Resolution ####
+
+test_that("Public generation strategies resolve correctly", {
+
+    expect_identical(
+        .anon_resolve_generation_method("auto"),
+        "conditional"
+    )
+
+    expect_identical(
+        .anon_resolve_generation_method("independent"),
+        "independent"
+    )
+
+    expect_identical(
+        .anon_resolve_generation_method("conditional"),
+        "conditional"
+    )
+
+    expect_identical(
+        .anon_resolve_generation_method("copula"),
+        "copula"
+    )
+
+    expect_error(
+        .anon_resolve_generation_method("invalid"),
+        "ANON-G013"
+    )
+
+})
+
+
+###### 44.3. Planning Compatibility ####
+
+test_that("Planning remains available", {
+
+    result = anonymise(
+        data = public_generation_test_data(),
+        generate = FALSE,
+        warn = FALSE
+    )
+
+    expect_s3_class(
+        result,
+        "anonymiser"
+    )
+
+    expect_null(
+        result$data
+    )
+
+    expect_false(
+        result$generation$performed
+    )
+
+    expect_identical(
+        result$metadata$status,
+        "planned"
+    )
+
+    expect_true(
+        .anon_validate_planned_result(result)
+    )
+
+})
+
+
+###### 44.4. Independent Public Generation ####
+
+test_that("Independent public generation produces synthetic data", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+        data = data,
+        n = 150,
+        method = "independent",
+        generate = TRUE,
+        seed = 123,
+        warn = FALSE
+    )
+
+    expect_s3_class(
+        result,
+        "anonymiser"
+    )
+
+    expect_s3_class(
+        result$data,
+        "data.frame"
+    )
+
+    expect_equal(
+        nrow(result$data),
+        150
+    )
+
+    expect_identical(
+        names(result$data),
+        names(data)
+    )
+
+    expect_true(
+        result$generation$performed
+    )
+
+    expect_identical(
+        result$generation$status,
+        "generated"
+    )
+
+    expect_identical(
+        result$generation$actual_method,
+        "independent"
+    )
+
+    expect_true(
+        .anon_validate_generated_result(result)
+    )
+
+})
+
+
+###### 44.5. Automatic Public Generation ####
+
+test_that("Automatic generation selects the complete engine", {
+
+    result = anonymise(
+        data = public_generation_test_data(),
+        n = 100,
+        method = "auto",
+        generate = TRUE,
+        seed = 123,
+        warn = FALSE
+    )
+
+    expect_identical(
+        result$generation$requested_method,
+        "auto"
+    )
+
+    expect_identical(
+        result$generation$actual_method,
+        "conditional"
+    )
+
+    expect_equal(
+        nrow(result$data),
+        100
+    )
+
+    expect_true(
+        result$generation$performed
+    )
+
+})
+
+
+###### 44.6. Generation Reproducibility ####
+
+test_that("Public generation is reproducible", {
+
+    data = public_generation_test_data()
+
+    first = anonymise(
+        data = data,
+        n = 100,
+        method = "independent",
+        generate = TRUE,
+        seed = 123,
+        warn = FALSE
+    )
+
+    second = anonymise(
+        data = data,
+        n = 100,
+        method = "independent",
+        generate = TRUE,
+        seed = 123,
+        warn = FALSE
+    )
+
+    third = anonymise(
+        data = data,
+        n = 100,
+        method = "independent",
+        generate = TRUE,
+        seed = 456,
+        warn = FALSE
+    )
+
+    expect_identical(
+        first$data,
+        second$data
+    )
+
+    expect_false(
+        identical(
+            first$data,
+            third$data
+        )
+    )
+
+})
+
+
+###### 44.7. Random Number Generator Preservation ####
+
+test_that("Explicit generation seeds preserve the RNG state", {
+
+    data = public_generation_test_data()
+
+    set.seed(123)
+
+    original_seed = .Random.seed
+
+    result = anonymise(
+        data = data,
+        n = 100,
+        method = "independent",
+        generate = TRUE,
+        seed = 456,
+        warn = FALSE
+    )
+
+    expect_true(
+        result$generation$performed
+    )
+
+    expect_identical(
+        .Random.seed,
+        original_seed
+    )
+
+})
+
+
+###### 44.8. Original Data Preservation ####
+
+test_that("Public generation does not modify original data", {
+
+    data = public_generation_test_data()
+
+    original = data
+
+    anonymise(
+        data = data,
+        n = 100,
+        method = "independent",
+        generate = TRUE,
+        seed = 123,
+        warn = FALSE
+    )
+
+    expect_identical(
+        data,
+        original
+    )
+
+})
+
+
+###### 44.9. Dataset Assembly ####
+
+test_that("Generated datasets retain requested column ordering", {
+
+    data = data.frame(
+        y = 1:5,
+        x = 6:10
+    )
+
+    synthetic = .anon_assemble_generated_dataset(
+        data = data,
+        requested = c("x", "y"),
+        n = 5
+    )
+
+    expect_identical(
+        names(synthetic),
+        c("x", "y")
+    )
+
+    expect_equal(
+        nrow(synthetic),
+        5
+    )
+
+    expect_identical(
+        synthetic$x,
+        data$x
+    )
+
+})
+
+
+###### 44.10. Invalid Synthetic Datasets ####
+
+test_that("Invalid generated dataset structures are rejected", {
+
+    expect_false(
+        .anon_validate_generated_dataset(
+            data = NULL,
+            requested = "x",
+            n = 10
+        )
+    )
+
+    expect_false(
+        .anon_validate_generated_dataset(
+            data = data.frame(y = 1:10),
+            requested = "x",
+            n = 10
+        )
+    )
+
+    expect_false(
+        .anon_validate_generated_dataset(
+            data = data.frame(x = 1:20),
+            requested = "x",
+            n = 10
+        )
+    )
+
+    expect_false(
+        .anon_validate_generated_dataset(
+            data = data.frame(x = numeric(0)),
+            requested = "x",
+            n = 10
+        )
+    )
+
+})
+
+
+###### 44.11. Partial Generation ####
+
+test_that("Incomplete generation is not reported as successful", {
+
+    expect_identical(
+
+        .anon_public_generation_status(
+            data = data.frame(x = 1:10),
+            requested = c("x", "y"),
+            n = 10,
+            engine_status = "generated"
+        ),
+
+        "partially_generated"
+    )
+
+    expect_identical(
+
+        .anon_public_generation_status(
+            data = data.frame(x = 1:5),
+            requested = "x",
+            n = 10,
+            engine_status = "generated"
+        ),
+
+        "partially_generated"
+    )
+
+})
+
+
+###### 44.12. Generation Failure ####
+
+test_that("Generation failures are explicitly recorded", {
+
+    generator = function() {
+
+        stop("Test generation failure.")
+
+    }
+
+    result = .anon_execute_generation_engine(
+        engine = generator,
+        arguments = list()
+    )
+
+    expect_identical(
+        result$status,
+        "failed"
+    )
+
+    expect_null(
+        result$data
+    )
+
+    expect_true(
+        is.character(result$error_class)
+    )
+
+})
+
+
+###### 44.13. Unavailable Integrations ####
+
+test_that("Unimplemented execution options are not silently ignored", {
+
+    data = public_generation_test_data()
+
+    expect_error(
+
+        anonymise(
+            data = data,
+            preserve = "gender",
+            generate = TRUE,
+            warn = FALSE
+        ),
+
+        "ANON-G013"
+    )
+
+    expect_error(
+
+        anonymise(
+            data = data,
+            methods = list(income = "normal"),
+            generate = TRUE,
+            warn = FALSE
+        ),
+
+        "ANON-G013"
+    )
+
+    expect_error(
+
+        anonymise(
+            data = data,
+            generate = "TRUE",
+            warn = FALSE
+        ),
+
+        "ANON-S313"
+    )
+
+})
+
+
+###### 44.14. Generation Privacy Safeguards ####
+
+test_that("Public generation does not authorise external release", {
+
+    result = anonymise(
+        data = public_generation_test_data(),
+        method = "independent",
+        generate = TRUE,
+        n = 100,
+        seed = 123,
+        warn = FALSE
+    )
+
+    expect_false(
+        result$metadata$export_eligible
+    )
+
+    expect_false(
+        result$privacy$assessment_complete
+    )
+
+    expect_false(
+        result$utility$assessment_complete
+    )
+
+    expect_null(
+        result$generation$models
+    )
+
+    expect_false(
+        result$generation$diagnostics$
+            fitted_models_retained
+    )
+
+    expect_false(
+        result$generation$diagnostics$
+            original_records_retained
+    )
+
+})
+
+
+###### 44.15. Compositional Generation ####
+
+test_that("Public generation supports compositional groups", {
+
+    set.seed(123)
+
+    x = runif(
+        300,
+        min = 0.1,
+        max = 0.9
+    )
+
+    data = data.frame(
+        share_a = x,
+        share_b = 1 - x
+    )
+
+    result = anonymise(
+        data = data,
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        compositions = list(
+            shares = c(
+                "share_a",
+                "share_b"
+            )
+        ),
+
+        totals = 1,
+
+        seed = 123,
+
+        warn = FALSE
+    )
+
+    expect_equal(
+        nrow(result$data),
+        100
+    )
+
+    expect_true(
+        all(result$data$share_a >= 0)
+    )
+
+    expect_true(
+        all(result$data$share_b >= 0)
+    )
+
+    expect_equal(
+        rowSums(result$data),
+        rep(1, 100),
+        tolerance = 1e-8
+    )
+
 })

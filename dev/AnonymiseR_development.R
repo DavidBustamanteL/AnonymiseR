@@ -7332,8 +7332,150 @@ complete_missingness_result$generation
 complete_missingness_result$privacy
 
 
-#### 9. Statistical Utility ####
+###### 8.198. Public Independent Synthetic Generation ####
 
+public_independent =
+    anonymise(
+        data = example_data[
+            ,
+            setdiff(
+                names(example_data),
+                "id"
+            )
+        ],
+
+        n = 500,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+    )
+
+public_independent$generation$status
+
+public_independent$generation$diagnostics
+
+head(public_independent$data)
+
+
+###### 8.199. Public Automatic Synthetic Generation ####
+
+public_automatic =
+    anonymise(
+        data = example_data[
+            ,
+            setdiff(
+                names(example_data),
+                "id"
+            )
+        ],
+
+        n = 500,
+
+        method = "auto",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+    )
+
+public_automatic$generation$requested_method
+
+public_automatic$generation$actual_method
+
+head(public_automatic$data)
+
+
+###### 8.200. Public Generation with Protected Identifiers ####
+
+public_identifier =
+    anonymise(
+        data = example_data,
+
+        n = 500,
+
+        method = "auto",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+    )
+
+public_identifier$generation$status
+
+public_identifier$generation$diagnostics$omitted
+
+
+###### 8.201. Public Compositional Generation ####
+
+public_compositional =
+    anonymise(
+        data = example_data_extended,
+
+        n = 500,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        compositions = list(
+            expenditure = c(
+                "housing",
+                "food",
+                "transport",
+                "other"
+            )
+        ),
+
+        seed = 123,
+
+        warn = FALSE
+    )
+
+public_compositional$generation$status
+
+summary(
+    rowSums(
+        public_compositional$data[
+            ,
+            c(
+                "housing",
+                "food",
+                "transport",
+                "other"
+            )
+        ]
+    )
+)
+
+
+###### 8.202. Public Generation Privacy Status ####
+
+public_automatic$metadata
+
+public_automatic$privacy$assessment_complete
+
+public_automatic$utility$assessment_complete
+
+public_automatic$metadata$export_eligible
+
+
+###### 8.203. Public Generation Tests ####
+
+devtools::test(
+    filter = "anonymise"
+)
+
+
+#### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####
 

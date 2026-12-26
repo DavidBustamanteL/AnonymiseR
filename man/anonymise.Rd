@@ -21,7 +21,10 @@ anonymise(
   epsilon = NULL,
   delta = NULL,
   seed = NULL,
-  warn = TRUE
+  warn = TRUE,
+  generate = FALSE,
+  compositions = list(),
+  totals = 1
 )
 }
 \arguments{
@@ -76,6 +79,16 @@ strictly less than one.}
 
 \item{warn}{Logical indicating whether preliminary
 privacy diagnostics should be emitted.}
+
+\item{generate}{Logical indicating whether synthetic data
+generation should be executed. If FALSE, the function
+returns an anonymisation planning result.}
+
+\item{compositions}{Named list specifying groups of
+compositional variables for joint Dirichlet generation.}
+
+\item{totals}{Positive numerical value or supported
+group-specific specification of compositional totals.}
 }
 \value{
 An object of class anonymiser containing the
@@ -95,9 +108,20 @@ The current development version validates an anonymisation
 specification and constructs a preliminary privacy
 assessment.
 
-Synthetic data generation has not yet been implemented.
-Consequently, the data component of the returned object
-is NULL.
+Synthetic generation is available through the independent,
+Gaussian copula and complete multivariate generation
+engines when generate is TRUE.
+
+If generate is FALSE, the data component of the returned
+object is NULL.
+
+Incomplete generation is explicitly identified. Generated
+data do not constitute a formal guarantee of anonymity.
+
+Automatic missingness generation, structural constraint
+enforcement, selective preservation and automatic utility
+and disclosure-risk assessment are not yet integrated into
+the public execution pipeline.
 
 If variables is NULL, all variables are selected for
 anonymisation unless explicitly preserved, excluded or

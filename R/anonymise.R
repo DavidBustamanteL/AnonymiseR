@@ -299,6 +299,49 @@
 }
 
 
+###### 4.1. Update Generation Metadata ####
+
+.anon_update_generation_metadata = function(
+    metadata,
+    generation,
+    data
+) {
+
+    metadata$n_generated =
+        generation$n_generated
+
+    metadata$p_generated =
+        if (is.null(data)) {
+
+            0L
+
+        } else {
+
+            ncol(data)
+        }
+
+    metadata$generation_performed =
+        generation$performed
+
+    metadata$status =
+        generation$status
+
+    metadata$fully_synthetic_generated = (
+        identical(
+            generation$status,
+            "generated"
+        ) &&
+        isTRUE(
+            metadata$fully_synthetic_requested
+        )
+    )
+
+    metadata$export_eligible = FALSE
+
+    metadata
+}
+
+
 #### 5. S3 Result Construction ####
 
 ###### 5.1. Construct Anonymiser Object ####
@@ -562,6 +605,115 @@
 }
 
 
+###### 6.2. Generated Result Validation ####
+
+.anon_validate_generated_result = function(
+    object
+) {
+
+    .anon_validate_anonymiser(
+        object
+    )
+
+    valid = TRUE
+
+    status = object$generation$status
+
+    data = object$data
+
+    if (
+        !status %in% c(
+            "generated",
+            "partially_generated",
+            "not_generated",
+            "failed"
+        )
+    ) {
+
+        valid = FALSE
+    }
+
+    if (is.null(data)) {
+
+        valid = valid &&
+            status %in% c(
+                "not_generated",
+                "failed"
+            ) &&
+            !object$generation$performed &&
+            !object$metadata$generation_performed &&
+            object$metadata$n_generated == 0L &&
+            object$metadata$p_generated == 0L &&
+            object$generation$n_generated == 0L
+
+    } else {
+
+        valid = valid &&
+            .anon_validate_generated_dataset(
+                data = data,
+                requested =
+                    object$metadata$output_variables,
+                n =
+                    object$metadata$n_requested
+            ) &&
+            object$generation$performed &&
+            object$metadata$generation_performed &&
+            object$generation$n_generated ==
+                nrow(data) &&
+            object$metadata$n_generated ==
+                nrow(data) &&
+            object$metadata$p_generated ==
+                ncol(data) &&
+            status %in% c(
+                "generated",
+                "partially_generated"
+            )
+
+        if (identical(status, "generated")) {
+
+            valid = valid &&
+                identical(
+                    names(data),
+                    object$metadata$output_variables
+                ) &&
+                nrow(data) ==
+                    object$metadata$n_requested
+        }
+    }
+
+    valid = valid &&
+        identical(
+            object$metadata$status,
+            status
+        ) &&
+        identical(
+            object$metadata$export_eligible,
+            FALSE
+        ) &&
+        identical(
+            object$privacy$assessment_complete,
+            FALSE
+        ) &&
+        identical(
+            object$utility$assessment_complete,
+            FALSE
+        )
+
+    if (!isTRUE(valid)) {
+
+        .anon_error(
+            message = paste0(
+                "Invalid public synthetic ",
+                "generation result."
+            ),
+            code = "ANON-G015"
+        )
+    }
+
+    invisible(TRUE)
+}
+
+
 #### 7. Public Anonymisation Function ####
 
 #' Anonymise a Dataset
@@ -622,15 +774,36 @@
 #'
 #' @param warn Logical indicating whether preliminary
 #'   privacy diagnostics should be emitted.
+#' 
+#' @param generate Logical indicating whether synthetic data
+#'   generation should be executed. If FALSE, the function
+#'   returns an anonymisation planning result.
+#'
+#' @param compositions Named list specifying groups of
+#'   compositional variables for joint Dirichlet generation.
+#'
+#' @param totals Positive numerical value or supported
+#'   group-specific specification of compositional totals.
 #'
 #' @details
 #' The current development version validates an anonymisation
 #' specification and constructs a preliminary privacy
 #' assessment.
 #'
-#' Synthetic data generation has not yet been implemented.
-#' Consequently, the data component of the returned object
-#' is NULL.
+#' Synthetic generation is available through the independent,
+#' Gaussian copula and complete multivariate generation
+#' engines when generate is TRUE.
+#'
+#' If generate is FALSE, the data component of the returned
+#' object is NULL.
+#'
+#' Incomplete generation is explicitly identified. Generated
+#' data do not constitute a formal guarantee of anonymity.
+#'
+#' Automatic missingness generation, structural constraint
+#' enforcement, selective preservation and automatic utility
+#' and disclosure-risk assessment are not yet integrated into
+#' the public execution pipeline.
 #'
 #' If variables is NULL, all variables are selected for
 #' anonymisation unless explicitly preserved, excluded or
@@ -693,7 +866,10 @@ anonymise = function(
     epsilon = NULL,
     delta = NULL,
     seed = NULL,
-    warn = TRUE
+    warn = TRUE,
+    generate = FALSE,
+    compositions = list(),
+    totals = 1
 ) {
 
     ###### 7.1. Input Validation ####
@@ -721,6 +897,11 @@ anonymise = function(
         seed = seed,
 
         warn = warn
+    )
+
+    .anon_validate_logical(
+        value = generate,
+        argument = "generate"
     )
 
 
@@ -778,13 +959,44 @@ anonymise = function(
         types = type_classification
     )
 
+    specification$generate = generate
 
-    ###### 7.6. Generation Status ####
+    specification$compositions = compositions
 
-    generation = .anon_create_generation(
+    specification$totals = totals
 
-        arguments = arguments
-    )
+
+    ###### 7.6. Generation Execution ####
+
+    synthetic = NULL
+
+    if (generate) {
+
+        execution =
+            .anon_execute_public_generation(
+                data = data,
+
+                arguments = arguments,
+
+                selection = selection,
+
+                types = types,
+
+                compositions = compositions,
+
+                totals = totals
+            )
+
+        synthetic = execution$data
+
+        generation = execution$generation
+
+    } else {
+
+        generation = .anon_create_generation(
+            arguments = arguments
+        )
+    }
 
 
     ###### 7.7. Statistical Utility Status ####
@@ -801,12 +1013,22 @@ anonymise = function(
         selection = selection
     )
 
+    if (generate) {
+
+        metadata =
+            .anon_update_generation_metadata(
+                metadata = metadata,
+                generation = generation,
+                data = synthetic
+            )
+    }
+
 
     ###### 7.9. Construct Result Object ####
 
     result = .anon_new_anonymiser(
 
-        data = NULL,
+        data = synthetic,
 
         specification = specification,
 
@@ -828,9 +1050,18 @@ anonymise = function(
 
     ###### 7.10. Validate Result Integrity ####
 
-    .anon_validate_planned_result(
-        result
-    )
+    if (generate) {
+
+        .anon_validate_generated_result(
+            result
+        )
+
+    } else {
+
+        .anon_validate_planned_result(
+            result
+        )
+    }
 
 
     ###### 7.11. Emit Consolidated Diagnostics ####

@@ -960,3 +960,16 @@
 * Introduced no additional runtime dependencies.
 * Added 173 passing test assertions.
 * Full test suite: 4,635 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+## Stage 20A.1 — Public Generation Architecture Review and Preparation
+
+* Reviewed the existing public anonymise() architecture.
+* Reviewed generation argument validation and metadata construction.
+* Reviewed variable selection and automatic variable-type detection.
+* Established the architectural foundation for public generation orchestration.
+* Identified the integration requirements for existing statistical generation engines.
+* Reviewed compatibility with existing generation-planning behaviour.
+* Prepared the public interface for subsequent generation engine integration.
+* Added 52 passing test assertions.
+* Full test suite: 4,687 passed, 0 failures, 0 warnings, 0 skipped.
