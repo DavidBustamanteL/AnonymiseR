@@ -3098,7 +3098,7 @@ test_that("Public generation metadata includes synthetic missingness generation"
         metadata$joint_available
     )
 
-    expect_false(
+    expect_true(
         metadata$conditional_available
     )
 
@@ -3120,6 +3120,75 @@ test_that("Public generation metadata includes synthetic missingness generation"
 
     expect_false(
         metadata$constraints_reassessed
+    )
+
+    expect_null(
+        metadata$diagnostics
+    )
+})
+
+
+#### 37. Complete Missingness Generation Metadata ####
+
+test_that("Public metadata includes complete missingness generation capabilities", {
+
+    data = data.frame(
+
+        age =
+            rep(18:67, 2),
+
+        income =
+            seq(
+                from = 10000,
+                to = 100000,
+                length.out = 100
+            )
+    )
+
+    data$income[1:10] =
+        NA
+
+    result =
+
+        anonymise(
+            data = data,
+            n = 50,
+            warn = FALSE
+        )
+
+    metadata =
+        result$generation$missing_generation
+
+    expect_true(
+        metadata$conditional_available
+    )
+
+    expect_true(
+        metadata$composition_groups_available
+    )
+
+    expect_true(
+        metadata$constraint_reassessment_available
+    )
+
+    expect_true(
+        metadata$dependence_utility_available
+    )
+
+    expect_false(
+        metadata$performed
+    )
+
+    expect_false(
+        metadata$missingness_generated
+    )
+
+    expect_false(
+        metadata$constraints_reassessed
+    )
+
+    expect_false(
+        metadata$utility_assessed
     )
 
     expect_null(

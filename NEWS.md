@@ -754,3 +754,27 @@
 - Added explicit statistical and privacy limitations concerning missingness mechanism identification and anonymity.
 - Added 188 passing test assertions.
 - Full test suite: 3,618 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+### Stage 17B — Conditional Missingness Generation and Structural Compatibility
+
+- Implemented logistic regression-based conditional missingness generation.
+- Added numerical and categorical missingness predictors.
+- Implemented user-specified candidate predictor selection using BIC improvement.
+- Added predictor eligibility checks and identifier exclusion.
+- Implemented safeguards for sparse categorical cells, separation, rank deficiency and non-convergent models.
+- Added independent fallback for unavailable conditional models.
+- Implemented observation-level fallback for missing or unsupported synthetic predictor values.
+- Added synchronized group-level missingness for compositional variables.
+- Implemented group-level missingness probability estimation.
+- Added validation of overlapping and partially selected missingness groups.
+- Integrated post-generation structural constraint reassessment.
+- Distinguished evaluated constraint violations from constraints that cannot be assessed because of missing values.
+- Added pairwise missingness dependency assessment using phi correlation.
+- Implemented original and synthetic joint missingness probability comparisons.
+- Added missingness dependency utility summaries.
+- Implemented a complete missingness generation engine integrating independent, joint and conditional methods.
+- Preserved existing Stage 17A functionality and interfaces.
+- Extended public generation metadata with conditional missingness, compositional compatibility and structural reassessment capabilities.
+- Added 113 passing test assertions.
+- Full test suite: 3,731 passed, 0 failures, 0 warnings, 0 skipped.

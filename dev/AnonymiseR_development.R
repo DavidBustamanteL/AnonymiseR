@@ -6886,6 +6886,451 @@ joint_missingness_result$privacy
 joint_missingness_result$generation
 
 
+###### 8.177. Conditional Missingness Configuration ####
+
+conditional_missingness_config =
+    AnonymiseR:::.anon_missing_conditional_config(
+        min_complete = 50,
+        min_cell = 5,
+        min_bic_improvement = 2
+    )
+
+conditional_missingness_config
+
+
+###### 8.178. Generate Conditionally Missing Data ####
+
+set.seed(123)
+
+conditional_missingness_data =
+    example_data
+
+income_missing_probability =
+    ifelse(
+        conditional_missingness_data$age < 40,
+        0.10,
+        0.40
+    )
+
+income_missing_indicator =
+    rbinom(
+        n = nrow(conditional_missingness_data),
+        size = 1,
+        prob = income_missing_probability
+    ) == 1
+
+conditional_missingness_data$income[
+    income_missing_indicator
+] = NA
+
+
+###### 8.179. Conditional Missingness Probability Inspection ####
+
+conditional_missingness_data %>%
+
+    mutate(
+        age_group =
+            ifelse(
+                age < 40,
+                "Younger",
+                "Older"
+            )
+    ) %>%
+
+    group_by(age_group) %>%
+
+    summarise(
+        missing_rate =
+            mean(is.na(income)),
+
+        .groups = "drop"
+    )
+
+
+###### 8.180. Conditional Predictor Specification ####
+
+missingness_predictors = list(
+
+    income = c(
+        "age",
+        "employed",
+        "gender"
+    )
+)
+
+missingness_predictors
+
+
+###### 8.181. Conditional Missingness Model Fitting ####
+
+conditional_missingness_model =
+    AnonymiseR:::.anon_fit_conditional_missingness(
+        data = conditional_missingness_data,
+        variables = "income",
+        predictors = missingness_predictors
+    )
+
+conditional_missingness_model
+
+
+###### 8.182. Selected Missingness Predictor ####
+
+conditional_missingness_model$models$income$predictor
+
+conditional_missingness_model$models$income$coefficients
+
+conditional_missingness_model$models$income$bic_improvement
+
+
+###### 8.183. Conditional Missingness Predictions ####
+
+selected_missingness_predictor =
+    conditional_missingness_model$models$income$predictor
+
+if (!is.null(selected_missingness_predictor)) {
+
+    conditional_probabilities =
+        AnonymiseR:::.anon_missing_conditional_predict(
+
+            model =
+                conditional_missingness_model$models$income,
+
+            x =
+                complete_synthetic_data[[selected_missingness_predictor]]
+        )
+
+    summary(
+        conditional_probabilities
+    )
+}
+
+
+###### 8.184. Conditional Synthetic Missingness Generation ####
+
+conditional_missingness_result =
+    AnonymiseR:::.anon_generate_missingness_complete(
+        original = conditional_missingness_data,
+        synthetic = complete_synthetic_data,
+        variables = "income",
+        method = "conditional",
+        predictors = missingness_predictors,
+        seed = 123
+    )
+
+head(
+    conditional_missingness_result$data
+)
+
+
+###### 8.185. Conditional Missingness Diagnostics ####
+
+conditional_missingness_result$diagnostics
+
+conditional_missingness_result$conditional_diagnostics
+
+conditional_missingness_result$summary
+
+
+###### 8.186. Conditional Missingness Probability Comparison ####
+
+conditional_missingness_result$data %>%
+
+    mutate(
+        age_group =
+            ifelse(
+                age < 40,
+                "Younger",
+                "Older"
+            )
+    ) %>%
+
+    group_by(age_group) %>%
+
+    summarise(
+        missing_rate =
+            mean(is.na(income)),
+
+        .groups = "drop"
+    )
+
+
+###### 8.187. Compare Independent and Conditional Missingness ####
+
+comparison_independent_missingness =
+    AnonymiseR:::.anon_generate_missingness_complete(
+        original = conditional_missingness_data,
+        synthetic = complete_synthetic_data,
+        variables = "income",
+        method = "independent",
+        seed = 123
+    )
+
+missingness_method_comparison =
+
+    bind_rows(
+
+        conditional_missingness_data %>%
+            mutate(Method = "Original"),
+
+        comparison_independent_missingness$data %>%
+            mutate(Method = "Independent"),
+
+        conditional_missingness_result$data %>%
+            mutate(Method = "Conditional")
+    ) %>%
+
+    mutate(
+        age_group =
+            ifelse(
+                age < 40,
+                "Younger",
+                "Older"
+            )
+    ) %>%
+
+    group_by(
+        Method,
+        age_group
+    ) %>%
+
+    summarise(
+
+        missing_rate =
+            mean(is.na(income)),
+
+        .groups = "drop"
+    )
+
+missingness_method_comparison
+
+
+###### 8.188. Conditional Missingness Visualisation ####
+
+ggplot(
+
+    missingness_method_comparison,
+
+    aes(
+        x = age_group,
+        y = missing_rate,
+        fill = Method
+    )
+) +
+
+    geom_col(
+        position = "dodge"
+    ) +
+
+    scale_y_continuous(
+        labels = scales::label_percent()
+    ) +
+
+    labs(
+        title = "Independent and Conditional Missingness",
+        x = "Age group",
+        y = "Missingness probability",
+        fill = "Method"
+    ) +
+
+    theme_minimal()
+
+
+###### 8.189. Compositional Missingness Example ####
+
+composition_missingness_data =
+    expenditure_shares
+
+composition_missingness_data$housing[
+    1:100
+] = NA
+
+composition_missingness_groups =
+    list(
+
+        expenditure = c(
+            "housing",
+            "food",
+            "transport",
+            "other"
+        )
+    )
+
+
+###### 8.190. Synchronized Compositional Missingness ####
+
+composition_missingness_result =
+    AnonymiseR:::.anon_generate_missingness_complete(
+        original = composition_missingness_data,
+        synthetic = expenditure_shares,
+        method = "joint",
+        groups = composition_missingness_groups,
+        seed = 123
+    )
+
+head(
+    composition_missingness_result$data
+)
+
+composition_missingness_result$group_diagnostics
+
+
+###### 8.191. Compositional Total Constraint Reassessment ####
+
+composition_missingness_constraints =
+
+    list(
+
+        expenditure_total = list(
+
+            type = "sum",
+
+            components = c(
+                "housing",
+                "food",
+                "transport",
+                "other"
+            ),
+
+            total = 1
+        )
+    )
+
+composition_constraint_assessment =
+    AnonymiseR:::.anon_missing_generation_reassess_constraints(
+
+        before =
+            expenditure_shares,
+
+        after =
+            composition_missingness_result$data,
+
+        rules =
+            composition_missingness_constraints
+    )
+
+composition_constraint_assessment$status
+
+composition_constraint_assessment$after$summary
+
+
+###### 8.192. Independent Missingness Dependence Utility ####
+
+independent_missingness_dependence =
+    AnonymiseR:::.anon_assess_missingness_dependence(
+
+        original =
+            example_data,
+
+        synthetic =
+            independent_missingness_result$data
+    )
+
+independent_missingness_dependence$summary
+
+
+###### 8.193. Joint Missingness Dependence Utility ####
+
+joint_missingness_dependence =
+    AnonymiseR:::.anon_assess_missingness_dependence(
+
+        original =
+            example_data,
+
+        synthetic =
+            joint_missingness_result$data
+    )
+
+joint_missingness_dependence$summary
+
+
+###### 8.194. Comparison of Missingness Dependence Utility ####
+
+missingness_dependence_comparison =
+
+    data.frame(
+
+        Method = c(
+            "Independent",
+            "Joint"
+        ),
+
+        Phi_MAE = c(
+
+            independent_missingness_dependence$
+                summary$mean_absolute_phi_difference,
+
+            joint_missingness_dependence$
+                summary$mean_absolute_phi_difference
+        ),
+
+        Joint_Missingness_MAE = c(
+
+            independent_missingness_dependence$
+                summary$mean_absolute_joint_difference,
+
+            joint_missingness_dependence$
+                summary$mean_absolute_joint_difference
+        )
+    )
+
+missingness_dependence_comparison
+
+
+###### 8.195. Complete Missingness Generation with Constraints ####
+
+complete_missingness_result =
+    AnonymiseR:::.anon_generate_missingness_complete(
+
+        original =
+            conditional_missingness_data,
+
+        synthetic =
+            complete_synthetic_data,
+
+        method =
+            "conditional",
+
+        predictors =
+            missingness_predictors,
+
+        constraints = list(
+
+            age = list(
+                min = 18,
+                max = 80
+            ),
+
+            income = list(
+                min = 0
+            )
+        ),
+
+        seed = 123
+    )
+
+complete_missingness_result$constraint_assessment$status
+
+complete_missingness_result$constraint_assessment$after$summary
+
+
+###### 8.196. Complete Missingness Generation Diagnostics ####
+
+complete_missingness_result$diagnostics
+
+complete_missingness_result$conditional_diagnostics
+
+complete_missingness_result$dependence_utility$summary
+
+complete_missingness_result$summary
+
+
+###### 8.197. Complete Missingness Generation Privacy Diagnostics ####
+
+complete_missingness_result$generation
+
+complete_missingness_result$privacy
+
+
 #### 9. Statistical Utility ####
 
 #### 10. Privacy Assessment ####
