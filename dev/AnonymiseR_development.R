@@ -6570,14 +6570,332 @@ devtools::test(
 )
 
 
+###### 8.156. Synthetic Missingness Generation Configuration ####
+
+missing_generation_config =
+    AnonymiseR:::.anon_missing_generation_config(
+        min_pattern_count = 5,
+        max_patterns = 1000
+    )
+
+missing_generation_config
+
+###### 8.157. Supported Missingness Generation Methods ####
+
+AnonymiseR:::.anon_missing_generation_methods()
+
+###### 8.158. Original Data Missingness Matrix ####
+
+original_missingness =
+    AnonymiseR:::.anon_missing_generation_matrix(
+        data = example_data
+    )
+
+head(original_missingness)
+
+###### 8.159. Original Data Missingness Probabilities ####
+
+original_missingness_probabilities =
+    AnonymiseR:::.anon_missing_generation_probabilities(
+        original_missingness
+    )
+
+original_missingness_probabilities
+
+###### 8.160. Independent Missingness Model Fitting ####
+
+independent_missingness_model =
+    AnonymiseR:::.anon_fit_missing_generation(
+        data = example_data,
+        method = "independent"
+    )
+
+independent_missingness_model
+
+###### 8.161. Joint Missingness Pattern Frequencies ####
+
+joint_missingness_counts =
+    AnonymiseR:::.anon_missing_generation_pattern_counts(
+        original_missingness
+    )
+
+joint_missingness_counts
+
+###### 8.162. Joint Missingness Model Fitting ####
+
+joint_missingness_model =
+    AnonymiseR:::.anon_fit_missing_generation(
+        data = example_data,
+        method = "joint"
+    )
+
+joint_missingness_model$joint
+
+###### 8.163. Joint Missingness Pattern Probabilities ####
+
+joint_missingness_model$joint$patterns
+
+joint_missingness_model$joint$pattern_probabilities
+
+###### 8.164. Independent Synthetic Missingness Mask ####
+
+independent_missing_mask =
+    AnonymiseR:::.anon_generate_missing_mask(
+        model = independent_missingness_model,
+        n = 500,
+        seed = 123
+    )
+
+head(independent_missing_mask)
+
+colMeans(independent_missing_mask)
+
+###### 8.165. Joint Synthetic Missingness Mask ####
+
+joint_missing_mask =
+    AnonymiseR:::.anon_generate_missing_mask(
+        model = joint_missingness_model,
+        n = 500,
+        seed = 123
+    )
+
+head(joint_missing_mask)
+
+colMeans(joint_missing_mask)
+
+###### 8.166. Complete Synthetic Data Generation ####
+
+complete_missingness_example =
+    AnonymiseR:::.anon_generate_multivariate_complete(
+
+        data = example_data,
+
+        n = 500,
+
+        variables = setdiff(
+            names(example_data),
+            "id"
+        ),
+
+        seed = 123,
+
+        assess_dependence = FALSE
+    )
+
+complete_synthetic_data =
+    complete_missingness_example$data
+
+head(complete_synthetic_data)
+
+colSums(
+    is.na(complete_synthetic_data)
+)
+
+###### 8.167. Independent Synthetic Missingness Generation ####
+
+independent_missingness_result =
+    AnonymiseR:::.anon_generate_missingness(
+        original = example_data,
+        synthetic = complete_synthetic_data,
+        method = "independent",
+        seed = 123
+    )
+
+head(
+    independent_missingness_result$data
+)
+
+###### 8.168. Independent Missingness Generation Diagnostics ####
+
+independent_missingness_result$diagnostics
+
+independent_missingness_result$summary
+
+###### 8.169. Joint Synthetic Missingness Generation ####
+
+joint_missingness_result =
+    AnonymiseR:::.anon_generate_missingness(
+        original = example_data,
+        synthetic = complete_synthetic_data,
+        method = "joint",
+        seed = 123
+    )
+
+head(
+    joint_missingness_result$data
+)
+
+###### 8.170. Joint Missingness Generation Diagnostics ####
+
+joint_missingness_result$diagnostics
+
+joint_missingness_result$summary
+
+###### 8.171. Comparison of Missingness Probabilities ####
+
+common_missingness_variables =
+    intersect(
+        names(example_data),
+        names(complete_synthetic_data)
+    )
+
+missingness_comparison =
+    data.frame(
+
+        Variable =
+            common_missingness_variables,
+
+        Original = colMeans(
+            is.na(
+                example_data[
+                    common_missingness_variables
+                ]
+            )
+        ),
+
+        Complete = colMeans(
+            is.na(
+                complete_synthetic_data[
+                    common_missingness_variables
+                ]
+            )
+        ),
+
+        Independent = colMeans(
+            is.na(
+                independent_missingness_result$data[
+                    common_missingness_variables
+                ]
+            )
+        ),
+
+        Joint = colMeans(
+            is.na(
+                joint_missingness_result$data[
+                    common_missingness_variables
+                ]
+            )
+        ),
+
+        row.names = NULL
+    )
+
+missingness_comparison
+
+###### 8.172. Missingness Probability Visualisation ####
+
+missingness_comparison %>%
+
+    pivot_longer(
+        cols = -Variable,
+        names_to = "Method",
+        values_to = "Missingness"
+    ) %>%
+
+    ggplot(
+        aes(
+            x = Variable,
+            y = Missingness,
+            fill = Method
+        )
+    ) +
+
+    geom_col(
+        position = "dodge"
+    ) +
+
+    scale_y_continuous(
+        labels = scales::label_percent()
+    ) +
+
+    labs(
+        title = "Original and Synthetic Missingness",
+        x = NULL,
+        y = "Missingness probability",
+        fill = "Method"
+    ) +
+
+    theme_minimal()
+
+###### 8.173. Selective Missingness Generation ####
+
+selective_missingness_result =
+    AnonymiseR:::.anon_generate_missingness(
+
+        original = example_data,
+
+        synthetic = complete_synthetic_data,
+
+        variables = c(
+            "income",
+            "education"
+        ),
+
+        method = "joint",
+
+        seed = 123
+    )
+
+selective_missingness_result$diagnostics
+
+###### 8.174. Disabled Missingness Generation ####
+
+disabled_missingness_result =
+    AnonymiseR:::.anon_generate_missingness(
+        original = example_data,
+        synthetic = complete_synthetic_data,
+        method = "none"
+    )
+
+identical(
+    disabled_missingness_result$data,
+    complete_synthetic_data
+)
+
+###### 8.175. Joint Missingness Fallback ####
+
+fallback_missingness_result =
+    AnonymiseR:::.anon_generate_missingness(
+
+        original = example_data,
+
+        synthetic = complete_synthetic_data,
+
+        method = "joint",
+
+        seed = 123,
+
+        config =
+            AnonymiseR:::.anon_missing_generation_config(
+                min_pattern_count = 2000
+            )
+    )
+
+fallback_missingness_result$method_requested
+
+fallback_missingness_result$method_used
+
+fallback_missingness_result$fallback
+
+fallback_missingness_result$fallback_reason
+
+###### 8.176. Missingness Generation Privacy Diagnostics ####
+
+joint_missingness_result$privacy
+
+joint_missingness_result$generation
+
+
 #### 9. Statistical Utility ####
 
 #### 10. Privacy Assessment ####
 
 #### 11. Package Testing ####
 
+devtools::document()
+
 devtools::load_all()
 devtools::test()
-devtools::document()
+
 devtools::check()
 devtools::install()

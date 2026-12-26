@@ -90,6 +90,22 @@
             missingness_generated = FALSE
         ),
 
+        missing_generation = list(
+            available = TRUE,
+            performed = FALSE,
+            status = "not_performed",
+            local_only = TRUE,
+            independent_available = TRUE,
+            joint_available = TRUE,
+            conditional_available = FALSE,
+            model_fitted = FALSE,
+            missingness_generated = FALSE,
+            mechanism_identified = FALSE,
+            utility_assessed = FALSE,
+            constraints_reassessed = FALSE,
+            diagnostics = NULL
+        ),
+
         dependence = list(
             available = TRUE,
             performed = FALSE,

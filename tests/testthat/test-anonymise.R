@@ -3038,3 +3038,91 @@ test_that("Constraint enforcement is available in generation metadata", {
             constraints_satisfied
     )
 })
+
+
+#### 36. Synthetic Missingness Generation Metadata ####
+
+test_that("Public generation metadata includes synthetic missingness generation", {
+
+    data = data.frame(
+
+        age =
+            rep(18:67, 2),
+
+        income =
+            seq(
+                from = 10000,
+                to = 100000,
+                length.out = 100
+            )
+    )
+
+    data$income[1:10] = NA
+
+    result =
+        anonymise(
+            data = data,
+            n = 50,
+            warn = FALSE
+        )
+
+    metadata =
+        result$generation$missing_generation
+
+    expect_true(
+        is.list(metadata)
+    )
+
+    expect_true(
+        metadata$available
+    )
+
+    expect_false(
+        metadata$performed
+    )
+
+    expect_identical(
+        metadata$status,
+        "not_performed"
+    )
+
+    expect_true(
+        metadata$local_only
+    )
+
+    expect_true(
+        metadata$independent_available
+    )
+
+    expect_true(
+        metadata$joint_available
+    )
+
+    expect_false(
+        metadata$conditional_available
+    )
+
+    expect_false(
+        metadata$model_fitted
+    )
+
+    expect_false(
+        metadata$missingness_generated
+    )
+
+    expect_false(
+        metadata$mechanism_identified
+    )
+
+    expect_false(
+        metadata$utility_assessed
+    )
+
+    expect_false(
+        metadata$constraints_reassessed
+    )
+
+    expect_null(
+        metadata$diagnostics
+    )
+})

@@ -732,3 +732,25 @@
 - Preserved privacy safeguards and explicit limitations concerning anonymity guarantees.
 - Added 110 passing test assertions.
 - Full test suite: 3,430 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+### Stage 17A — Independent and Joint Synthetic Missingness Generation
+
+- Implemented independent synthetic missingness generation based on Bernoulli distributions.
+- Added marginal missingness probability estimation.
+- Implemented multivariate missingness pattern encoding and decoding.
+- Added joint missingness generation using estimated pattern probabilities.
+- Implemented minimum-frequency filtering of rare missingness patterns.
+- Added configurable limits on missingness pattern complexity.
+- Implemented automatic fallback from joint to independent missingness generation.
+- Added selective missingness generation for user-specified variables.
+- Added support for disabling synthetic missingness generation.
+- Implemented class-preserving and storage-preserving missingness application.
+- Added diagnostics distinguishing existing and newly generated missing observations.
+- Implemented original and synthetic missingness probability comparisons.
+- Added reproducible generation through explicit random seeds.
+- Preserved both original and input synthetic datasets.
+- Extended public generation metadata with synthetic missingness generation capabilities.
+- Added explicit statistical and privacy limitations concerning missingness mechanism identification and anonymity.
+- Added 188 passing test assertions.
+- Full test suite: 3,618 passed, 0 failures, 0 warnings, 0 skipped.
