@@ -3449,9 +3449,9 @@ test_that("Public generation metadata includes disclosure capabilities", {
 
     expect_true(disclosure$nndr_available)
 
-    expect_false(disclosure$identity_available)
+    expect_true(disclosure$identity_available)
 
-    expect_false(disclosure$attribute_available)
+    expect_true(disclosure$attribute_available)
 
     expect_false(disclosure$performed)
 
@@ -3465,4 +3465,72 @@ test_that("Public generation metadata includes disclosure capabilities", {
     expect_null(
         disclosure$diagnostics
     )
+})
+
+
+#### 42. Identity and Attribute Disclosure Metadata ####
+
+test_that("Public generation metadata includes identity and attribute disclosure capabilities", {
+
+    data = data.frame(
+        age = rep(
+            c(20, 30, 40, 50),
+            each = 25
+        ),
+
+        income = rep(
+            c(1000, 2000, 3000, 4000),
+            times = 25
+        )
+    )
+
+    result = anonymise(
+        data = data,
+        n = 50,
+        seed = 123,
+        warn = FALSE
+    )
+
+    disclosure =
+        result$generation$disclosure
+
+    expect_true(disclosure$identity_available)
+
+    expect_true(disclosure$attribute_available)
+
+    expect_true(
+        disclosure$equivalence_classes_available
+    )
+
+    expect_true(
+        disclosure$k_anonymity_available
+    )
+
+    expect_true(
+        disclosure$l_diversity_available
+    )
+
+    expect_true(
+        disclosure$t_closeness_available
+    )
+
+    expect_true(
+        disclosure$reference_linkage_available
+    )
+
+    expect_true(
+        disclosure$attribute_concentration_available
+    )
+
+    expect_true(
+        disclosure$preserved_disclosure_available
+    )
+
+    expect_false(disclosure$identity_assessed)
+
+    expect_false(disclosure$attribute_assessed)
+
+    expect_false(disclosure$performed)
+
+    expect_null(disclosure$diagnostics)
 })

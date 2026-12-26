@@ -8667,6 +8667,259 @@ disclosure_plan = anonymise(
 disclosure_plan$generation$disclosure
 
 
+###### 10.16. Identity Disclosure Configuration ####
+
+identity_config = .anon_identity_config(
+    k = 5,
+    l = 2,
+    t = 0.20,
+    dominance_threshold = 0.80,
+    min_sensitive_coverage = 1
+)
+
+identity_config
+
+
+###### 10.17. Quasi-Identifier and Sensitive Variable Selection ####
+
+quasi_identifiers = c(
+    "age",
+    "gender",
+    "education",
+    "country"
+)
+
+sensitive_variables = c(
+    "income",
+    "employed",
+    "children"
+)
+
+identity_roles = .anon_identity_roles(
+    original = example_data,
+    synthetic = joint_missingness_result$data,
+    quasi_identifiers = quasi_identifiers,
+    sensitive = sensitive_variables
+)
+
+identity_roles
+
+
+###### 10.18. Quasi-Identifier Candidate Assessment ####
+
+identity_candidate_result =
+    .anon_assess_identity_disclosure(
+        original = example_data,
+        synthetic = joint_missingness_result$data
+    )
+
+identity_candidate_result$candidates
+
+
+###### 10.19. Complete Identity and Attribute Disclosure Assessment ####
+
+identity_disclosure_result =
+    .anon_assess_identity_disclosure(
+        original = example_data,
+        synthetic = joint_missingness_result$data,
+        quasi_identifiers = quasi_identifiers,
+        sensitive = sensitive_variables,
+        config = identity_config
+    )
+
+identity_disclosure_result$status
+
+identity_disclosure_result$roles
+
+
+###### 10.20. Original k-Anonymity Assessment ####
+
+identity_disclosure_result$identity$original
+
+
+###### 10.21. Synthetic k-Anonymity Assessment ####
+
+identity_disclosure_result$identity$synthetic
+
+
+###### 10.22. Original Reference Linkage ####
+
+identity_disclosure_result$identity$reference_linkage
+
+
+###### 10.23. Distinct l-Diversity ####
+
+identity_disclosure_result$
+    attributes$employed$
+        original$distinct_l_diversity
+
+identity_disclosure_result$
+    attributes$employed$
+        synthetic$distinct_l_diversity
+
+
+###### 10.24. Entropy-Based l-Diversity ####
+
+identity_disclosure_result$
+    attributes$employed$
+        original$entropy_l_diversity
+
+identity_disclosure_result$
+    attributes$employed$
+        synthetic$entropy_l_diversity
+
+
+###### 10.25. Categorical t-Closeness ####
+
+identity_disclosure_result$
+    attributes$employed$
+        original$t_closeness
+
+identity_disclosure_result$
+    attributes$employed$
+        synthetic$t_closeness
+
+
+###### 10.26. Numerical t-Closeness ####
+
+identity_disclosure_result$
+    attributes$income$
+        original$t_closeness
+
+identity_disclosure_result$
+    attributes$income$
+        synthetic$t_closeness
+
+
+###### 10.27. Sensitive Attribute Concentration ####
+
+identity_disclosure_result$
+    attributes$employed$
+        original$concentration
+
+identity_disclosure_result$
+    attributes$employed$
+        synthetic$concentration
+
+
+###### 10.28. Linked Original Attribute Concentration ####
+
+identity_disclosure_result$
+    attributes$employed$
+        original$linked_concentration
+
+
+###### 10.29. Reduced Quasi-Identifier Specification ####
+
+reduced_identity_result =
+    .anon_assess_identity_disclosure(
+        original = example_data,
+        synthetic = joint_missingness_result$data,
+        quasi_identifiers = c(
+            "gender",
+            "country"
+        ),
+        sensitive = c(
+            "income",
+            "employed"
+        ),
+        config = identity_config
+    )
+
+reduced_identity_result$identity$original
+
+reduced_identity_result$identity$synthetic
+
+reduced_identity_result$identity$reference_linkage
+
+
+###### 10.30. Preserved Variable Disclosure Assessment ####
+
+# Local controlled test fixture.
+# Intentionally preserved original identifiers.
+# Do not export or share this dataset.
+
+preserved_disclosure_data =
+    head(
+        example_data,
+        100
+    )
+
+preserved_disclosure_result =
+    .anon_assess_identity_disclosure(
+        original = example_data,
+        synthetic = preserved_disclosure_data,
+        quasi_identifiers = c(
+            "gender",
+            "country"
+        ),
+        sensitive = c(
+            "income",
+            "employed"
+        ),
+        preserved = c(
+            "id",
+            "age",
+            "gender",
+            "country"
+        ),
+        config = identity_config
+    )
+
+preserved_disclosure_result$preserved$variables
+
+preserved_disclosure_result$preserved$joint_overlap
+
+
+###### 10.31. Partial Sensitive Attribute Coverage ####
+
+partial_identity_config =
+    .anon_identity_config(
+        k = 5,
+        l = 2,
+        t = 0.20,
+        min_sensitive_coverage = 0.75
+    )
+
+partial_identity_result =
+    .anon_assess_identity_disclosure(
+        original = example_data,
+        synthetic = joint_missingness_result$data,
+        quasi_identifiers = c(
+            "gender",
+            "country"
+        ),
+        sensitive = c(
+            "income",
+            "employed"
+        ),
+        config = partial_identity_config
+    )
+
+partial_identity_result$
+    attributes$income$original$coverage
+
+partial_identity_result$
+    attributes$income$synthetic$coverage
+
+
+###### 10.32. Identity Disclosure Privacy Safeguards ####
+
+identity_disclosure_result$privacy
+
+
+###### 10.33. Public Identity Disclosure Capabilities ####
+
+identity_plan = anonymise(
+    data = example_data,
+    n = 500,
+    seed = 123,
+    warn = FALSE
+)
+
+identity_plan$generation$disclosure
+
+
 #### 11. Package Testing ####
 
 devtools::document()

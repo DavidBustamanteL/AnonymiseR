@@ -878,3 +878,43 @@
 * Added explicit limitations concerning anonymity and differential privacy guarantees.
 * Added 185 passing test assertions.
 * Full test suite: 4,260 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+## Stage 19B — Identity and Attribute Disclosure Assessment
+
+* Implemented a dedicated identity and attribute disclosure assessment engine.
+* Added configurable k-anonymity, l-diversity, t-closeness and sensitive attribute concentration thresholds.
+* Implemented explicit quasi-identifier, sensitive attribute and preserved variable selection.
+* Added disclosure variable role validation and role compatibility checks.
+* Implemented statistical quasi-identifier candidate eligibility diagnostics.
+* Prevented automatic assignment of quasi-identifier roles without user specification.
+* Implemented exact equivalence class construction for mixed-type variables.
+* Added shared original and synthetic equivalence class identification.
+* Preserved numerical precision during equivalence class construction.
+* Implemented original and synthetic k-anonymity diagnostics.
+* Added equivalence class size and unique observation diagnostics.
+* Implemented reciprocal equivalence class size diagnostics.
+* Added observation-weighted and class-weighted privacy threshold violation rates.
+* Implemented original-reference quasi-identifier linkage diagnostics.
+* Distinguished matched, unmatched and unavailable original-reference comparisons.
+* Added unique original-reference match diagnostics.
+* Implemented distinct l-diversity assessment for categorical sensitive attributes.
+* Implemented entropy-based l-diversity and effective diversity diagnostics.
+* Added sensitive attribute concentration diagnostics.
+* Implemented categorical t-closeness using total variation distance.
+* Implemented numerical t-closeness using range-normalised Wasserstein distance.
+* Added configurable sensitive attribute coverage requirements.
+* Implemented computational limits for numerical t-closeness assessment.
+* Added linked original sensitive attribute concentration diagnostics.
+* Implemented individual preserved-variable original-value overlap assessment.
+* Implemented joint preserved-variable combination overlap assessment.
+* Added dedicated preserved potential identifier diagnostics.
+* Identified preserved quasi-identifiers and preserved sensitive attributes.
+* Distinguished complete, partial and unavailable identity disclosure assessments.
+* Prevented individual equivalence class identifiers and sensitive values from being returned in disclosure assessment results.
+* Preserved original and synthetic input datasets and the random number generator state.
+* Extended public generation metadata with identity and attribute disclosure assessment capabilities.
+* Preserved existing Stage 19A record-level disclosure assessment functionality.
+* Added explicit limitations concerning identity disclosure, anonymity and differential privacy guarantees.
+* Added 202 passing test assertions.
+* Full test suite: 4,462 passed, 0 failures, 0 warnings, 0 skipped.

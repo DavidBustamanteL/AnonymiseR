@@ -1166,6 +1166,7 @@
         performed = FALSE,
         status = "not_performed",
         local_only = TRUE,
+
         record_level_available = TRUE,
         exact_match_available = TRUE,
         duplicate_detection_available = TRUE,
@@ -1173,9 +1174,1862 @@
         distance_available = TRUE,
         dcr_available = TRUE,
         nndr_available = TRUE,
-        identity_available = FALSE,
-        attribute_available = FALSE,
+
+        identity_available = TRUE,
+        attribute_available = TRUE,
+        equivalence_classes_available = TRUE,
+        k_anonymity_available = TRUE,
+        l_diversity_available = TRUE,
+        t_closeness_available = TRUE,
+        reference_linkage_available = TRUE,
+        attribute_concentration_available = TRUE,
+        preserved_disclosure_available = TRUE,
+
         record_level_assessed = FALSE,
+        identity_assessed = FALSE,
+        attribute_assessed = FALSE,
+
         diagnostics = NULL
+    )
+}
+
+
+#### 9. Identity and Attribute Disclosure Configuration ####
+
+###### 9.1. Default Configuration ####
+
+.anon_identity_config = function(
+    k = 5L,
+    l = 2L,
+    t = 0.20,
+    dominance_threshold = 0.80,
+    min_sensitive_coverage = 1,
+    max_t_work = 1000000
+) {
+
+    .anon_disclosure_validate_number(
+        k,
+        "k",
+        minimum = 1,
+        integer = TRUE
+    )
+
+    .anon_disclosure_validate_number(
+        l,
+        "l",
+        minimum = 1,
+        integer = TRUE
+    )
+
+    .anon_disclosure_validate_number(
+        t,
+        "t",
+        minimum = 0,
+        maximum = 1
+    )
+
+    .anon_disclosure_validate_number(
+        dominance_threshold,
+        "dominance_threshold",
+        minimum = 0,
+        maximum = 1,
+        strictly_positive = TRUE
+    )
+
+    .anon_disclosure_validate_number(
+        min_sensitive_coverage,
+        "min_sensitive_coverage",
+        minimum = 0,
+        maximum = 1,
+        strictly_positive = TRUE
+    )
+
+    .anon_disclosure_validate_number(
+        max_t_work,
+        "max_t_work",
+        minimum = 1,
+        integer = TRUE
+    )
+
+    structure(
+        list(
+            k = k,
+            l = l,
+            t = t,
+            dominance_threshold = dominance_threshold,
+            min_sensitive_coverage = min_sensitive_coverage,
+            max_t_work = max_t_work
+        ),
+        class = "anonymiser_identity_config"
+    )
+}
+
+
+###### 9.2. Configuration Revalidation ####
+
+.anon_identity_validate_config = function(
+    config
+) {
+
+    if (
+        !inherits(
+            config,
+            "anonymiser_identity_config"
+        )
+    ) {
+
+        stop(
+            "Invalid identity disclosure configuration.",
+            call. = FALSE
+        )
+    }
+
+    do.call(
+        .anon_identity_config,
+        unclass(config)
+    )
+}
+
+
+#### 10. Disclosure Variable Roles ####
+
+###### 10.1. Role Selection Validation ####
+
+.anon_identity_validate_role = function(
+    variables,
+    available,
+    argument
+) {
+
+    if (is.null(variables)) {
+
+        return(character(0))
+    }
+
+    if (
+        !is.character(variables) ||
+        anyNA(variables) ||
+        any(!nzchar(variables))
+    ) {
+
+        stop(
+            paste0(
+                "Invalid disclosure variable selection: ",
+                argument,
+                "."
+            ),
+            call. = FALSE
+        )
+    }
+
+    if (anyDuplicated(variables)) {
+
+        stop(
+            paste0(
+                "Duplicated variables in ",
+                argument,
+                "."
+            ),
+            call. = FALSE
+        )
+    }
+
+    unknown = setdiff(
+        variables,
+        available
+    )
+
+    if (length(unknown) > 0L) {
+
+        stop(
+            paste0(
+                "Unknown or unavailable variables in ",
+                argument,
+                ": ",
+                paste(unknown, collapse = ", "),
+                "."
+            ),
+            call. = FALSE
+        )
+    }
+
+    available[available %in% variables]
+}
+
+
+###### 10.2. Disclosure Role Preparation ####
+
+.anon_identity_roles = function(
+    original,
+    synthetic,
+    quasi_identifiers = NULL,
+    sensitive = NULL,
+    preserved = NULL
+) {
+
+    available = intersect(
+        names(original),
+        names(synthetic)
+    )
+
+    quasi_identifiers =
+        .anon_identity_validate_role(
+            quasi_identifiers,
+            available,
+            "quasi_identifiers"
+        )
+
+    sensitive =
+        .anon_identity_validate_role(
+            sensitive,
+            available,
+            "sensitive"
+        )
+
+    preserved =
+        .anon_identity_validate_role(
+            preserved,
+            available,
+            "preserved"
+        )
+
+    overlap = intersect(
+        quasi_identifiers,
+        sensitive
+    )
+
+    if (length(overlap) > 0L) {
+
+        stop(
+            paste0(
+                "Variables cannot simultaneously be ",
+                "quasi-identifiers and sensitive attributes: ",
+                paste(overlap, collapse = ", "),
+                "."
+            ),
+            call. = FALSE
+        )
+    }
+
+    list(
+        quasi_identifiers = quasi_identifiers,
+        sensitive = sensitive,
+        preserved = preserved
+    )
+}
+
+
+###### 10.3. Quasi-Identifier Candidate Detection ####
+
+.anon_identity_candidates = function(
+    prepared,
+    roles
+) {
+
+    result = prepared$diagnostics
+
+    result$eligible_candidate =
+        result$status == "eligible"
+
+    result$selected_quasi_identifier =
+        result$variable %in%
+        roles$quasi_identifiers
+
+    result$selected_sensitive =
+        result$variable %in%
+        roles$sensitive
+
+    result$preserved =
+        result$variable %in%
+        roles$preserved
+
+    result
+}
+
+
+###### 10.4. Explicit Role Eligibility ####
+
+.anon_identity_validate_eligibility = function(
+    prepared,
+    roles
+) {
+
+    requested = union(
+        roles$quasi_identifiers,
+        roles$sensitive
+    )
+
+    unavailable = setdiff(
+        requested,
+        prepared$variables
+    )
+
+    if (length(unavailable) > 0L) {
+
+        stop(
+            paste0(
+                "Ineligible disclosure variables: ",
+                paste(unavailable, collapse = ", "),
+                "."
+            ),
+            call. = FALSE
+        )
+    }
+
+    invisible(TRUE)
+}
+
+
+#### 11. Equivalence Class Construction ####
+
+###### 11.1. Exact Equivalence Class Identifiers ####
+
+.anon_equivalence_ids = function(
+    values,
+    n
+) {
+
+    ids = rep(
+        NA_integer_,
+        n
+    )
+
+    complete =
+        .anon_disclosure_complete_records(
+            values,
+            n
+        )
+
+    n_complete = sum(complete)
+
+    if (n_complete == 0L) {
+
+        return(ids)
+    }
+
+    observed = lapply(
+        values,
+        function(x) x[complete]
+    )
+
+    ordering = do.call(
+        order,
+        c(
+            unname(observed),
+            list(method = "radix")
+        )
+    )
+
+    sorted = lapply(
+        observed,
+        function(x) x[ordering]
+    )
+
+    if (n_complete == 1L) {
+
+        groups = 1L
+
+    } else {
+
+        equal_previous = Reduce(
+            `&`,
+            lapply(
+                sorted,
+                function(x) {
+
+                    x[-1L] ==
+                        x[-length(x)]
+                }
+            )
+        )
+
+        groups = cumsum(
+            c(
+                TRUE,
+                !equal_previous
+            )
+        )
+    }
+
+    ids[
+        which(complete)[ordering]
+    ] = groups
+
+    ids
+}
+
+
+###### 11.2. Shared Original and Synthetic Classes ####
+
+.anon_equivalence_shared = function(
+    original_values,
+    synthetic_values,
+    n_original,
+    n_synthetic
+) {
+
+    combined = Map(
+        function(x, y) c(x, y),
+        original_values,
+        synthetic_values
+    )
+
+    ids = .anon_equivalence_ids(
+        values = combined,
+        n = n_original + n_synthetic
+    )
+
+    original_ids =
+        ids[seq_len(n_original)]
+
+    synthetic_ids =
+        ids[
+            n_original +
+                seq_len(n_synthetic)
+        ]
+
+    n_groups = max(
+        c(0L, ids),
+        na.rm = TRUE
+    )
+
+    original_counts = tabulate(
+        original_ids[!is.na(original_ids)],
+        nbins = n_groups
+    )
+
+    synthetic_counts = tabulate(
+        synthetic_ids[!is.na(synthetic_ids)],
+        nbins = n_groups
+    )
+
+    list(
+        original_ids = original_ids,
+        synthetic_ids = synthetic_ids,
+        original_counts = original_counts,
+        synthetic_counts = synthetic_counts,
+        n_groups = n_groups
+    )
+}
+
+
+###### 11.3. Equivalence Class Grouping ####
+
+.anon_equivalence_groups = function(
+    ids
+) {
+
+    valid = !is.na(ids)
+
+    split(
+        which(valid),
+        ids[valid],
+        drop = TRUE
+    )
+}
+
+
+###### 11.4. Aggregated Threshold Diagnostics ####
+
+.anon_disclosure_flag_summary = function(
+    flagged,
+    weights
+) {
+
+    assessed =
+        !is.na(flagged) &
+        weights > 0
+
+    n_assessed = sum(assessed)
+
+    assessed_rows = sum(
+        weights[assessed]
+    )
+
+    if (n_assessed == 0L) {
+
+        return(
+            list(
+                n_assessed_classes = 0L,
+                n_assessed_rows = 0L,
+                n_flagged_classes = NA_integer_,
+                n_flagged_rows = NA_integer_,
+                flagged_class_rate = NA_real_,
+                flagged_row_rate = NA_real_
+            )
+        )
+    }
+
+    violations =
+        assessed & !is.na(flagged) & flagged
+
+    flagged_rows = sum(
+        weights[violations]
+    )
+
+    list(
+        n_assessed_classes = n_assessed,
+        n_assessed_rows = assessed_rows,
+
+        n_flagged_classes =
+            sum(violations),
+
+        n_flagged_rows =
+            flagged_rows,
+
+        flagged_class_rate =
+            sum(violations) / n_assessed,
+
+        flagged_row_rate =
+            flagged_rows / assessed_rows
+    )
+}
+
+
+#### 12. Identity Disclosure Diagnostics ####
+
+###### 12.1. k-Anonymity Assessment ####
+
+.anon_assess_k_anonymity = function(
+    counts,
+    n_total,
+    k = 5L
+) {
+
+    sizes = counts[counts > 0L]
+
+    n_complete = sum(sizes)
+
+    threshold =
+        .anon_disclosure_flag_summary(
+            flagged = sizes < k,
+            weights = sizes
+        )
+
+    if (length(sizes) == 0L) {
+
+        return(
+            list(
+                status = "not_assessed",
+                k = k,
+                n_total = n_total,
+                n_complete = 0L,
+                n_incomplete = n_total,
+                coverage = 0,
+                n_classes = 0L,
+                minimum_class_size = NA_integer_,
+                maximum_class_size = NA_integer_,
+                median_class_size = NA_real_,
+                n_unique_records = NA_integer_,
+                unique_record_rate = NA_real_,
+                mean_reciprocal_class_size = NA_real_,
+                threshold_satisfied = NA,
+                violations = threshold
+            )
+        )
+    }
+
+    list(
+        status = if (n_complete == n_total) {
+            "assessed"
+        } else {
+            "partially_assessed"
+        },
+
+        k = k,
+
+        n_total = n_total,
+
+        n_complete = n_complete,
+
+        n_incomplete =
+            n_total - n_complete,
+
+        coverage =
+            n_complete / n_total,
+
+        n_classes =
+            length(sizes),
+
+        minimum_class_size =
+            min(sizes),
+
+        maximum_class_size =
+            max(sizes),
+
+        median_class_size =
+            stats::median(sizes),
+
+        n_unique_records =
+            sum(sizes == 1L),
+
+        unique_record_rate =
+            sum(sizes == 1L) / n_complete,
+
+        mean_reciprocal_class_size =
+            length(sizes) / n_complete,
+
+        threshold_satisfied = if (
+            any(sizes < k)
+        ) {
+            FALSE
+        } else if (n_complete < n_total) {
+            NA
+        } else {
+            TRUE
+        },
+
+        violations = threshold
+    )
+}
+
+
+###### 12.2. Original Reference Linkage ####
+
+.anon_assess_reference_linkage = function(
+    shared,
+    k = 5L
+) {
+
+    synthetic_ids =
+        shared$synthetic_ids
+
+    n_total = length(synthetic_ids)
+
+    complete = !is.na(synthetic_ids)
+
+    n_complete = sum(complete)
+
+    reference_available =
+        sum(shared$original_counts) > 0L
+
+    if (
+        n_complete == 0L ||
+        !reference_available
+    ) {
+
+        return(
+            list(
+                status = "not_assessed",
+                n_synthetic = n_total,
+                n_complete = n_complete,
+                n_assessed = 0L,
+                n_matched = NA_integer_,
+                n_unmatched = NA_integer_,
+                match_rate = NA_real_,
+                n_unique_matches = NA_integer_,
+                unique_match_rate = NA_real_,
+                n_below_k = NA_integer_,
+                below_k_rate = NA_real_,
+                mean_reciprocal_class_size = NA_real_
+            )
+        )
+    }
+
+    reference_sizes =
+        shared$original_counts[
+            synthetic_ids[complete]
+        ]
+
+    matched =
+        reference_sizes > 0L
+
+    matched_sizes =
+        reference_sizes[matched]
+
+    n_matched = sum(matched)
+
+    list(
+        status = if (
+            n_complete == n_total &&
+            !anyNA(shared$original_ids)
+        ) {
+            "assessed"
+        } else {
+            "partially_assessed"
+        },
+
+        n_synthetic = n_total,
+
+        n_complete = n_complete,
+
+        n_assessed = n_complete,
+
+        n_matched = n_matched,
+
+        n_unmatched =
+            sum(!matched),
+
+        match_rate =
+            mean(matched),
+
+        n_unique_matches =
+            sum(matched_sizes == 1L),
+
+        unique_match_rate = if (
+            n_matched > 0L
+        ) {
+            mean(matched_sizes == 1L)
+        } else {
+            NA_real_
+        },
+
+        n_below_k =
+            sum(matched_sizes < k),
+
+        below_k_rate = if (
+            n_matched > 0L
+        ) {
+            mean(matched_sizes < k)
+        } else {
+            NA_real_
+        },
+
+        mean_reciprocal_class_size = if (
+            n_matched > 0L
+        ) {
+            mean(1 / matched_sizes)
+        } else {
+            NA_real_
+        }
+    )
+}
+
+
+#### 13. Sensitive Attribute Disclosure Diagnostics ####
+
+###### 13.1. Categorical Attribute Diversity ####
+
+.anon_attribute_diversity = function(
+    x
+) {
+
+    x = x[!is.na(x)]
+
+    if (length(x) == 0L) {
+
+        return(
+            list(
+                distinct = NA_integer_,
+                entropy = NA_real_,
+                effective_diversity = NA_real_,
+                dominance = NA_real_
+            )
+        )
+    }
+
+    probabilities = tabulate(
+        match(
+            x,
+            unique(x)
+        )
+    ) / length(x)
+
+    entropy = -sum(
+        probabilities *
+            log(probabilities)
+    )
+
+    list(
+        distinct =
+            length(probabilities),
+
+        entropy =
+            entropy,
+
+        effective_diversity =
+            exp(entropy),
+
+        dominance =
+            max(probabilities)
+    )
+}
+
+
+###### 13.2. Sensitive Attribute Reference Distribution ####
+
+.anon_attribute_reference = function(
+    x,
+    family
+) {
+
+    observed = x[!is.na(x)]
+
+    support = sort(
+        unique(observed)
+    )
+
+    probabilities = if (
+        length(observed) > 0L
+    ) {
+
+        tabulate(
+            match(observed, support),
+            nbins = length(support)
+        ) / length(observed)
+
+    } else {
+
+        numeric(0)
+    }
+
+    scaling = if (
+        identical(family, "numeric")
+    ) {
+
+        .anon_disclosure_numeric_scale(
+            observed
+        )
+
+    } else {
+
+        NULL
+    }
+
+    list(
+        family = family,
+        support = support,
+        probabilities = probabilities,
+        scaling = scaling,
+        n_observed = length(observed)
+    )
+}
+
+
+###### 13.3. Categorical t-Closeness ####
+
+.anon_attribute_t_categorical = function(
+    x,
+    reference
+) {
+
+    x = x[!is.na(x)]
+
+    if (
+        length(x) == 0L ||
+        reference$n_observed == 0L
+    ) {
+
+        return(NA_real_)
+    }
+
+    positions = match(
+        x,
+        reference$support
+    )
+
+    if (anyNA(positions)) {
+
+        return(NA_real_)
+    }
+
+    active = sort(
+        unique(positions)
+    )
+
+    probabilities = tabulate(
+        match(positions, active),
+        nbins = length(active)
+    ) / length(x)
+
+    distance = 1 - sum(
+        pmin(
+            probabilities,
+            reference$probabilities[active]
+        )
+    )
+
+    min(
+        max(distance, 0),
+        1
+    )
+}
+
+
+###### 13.4. Numerical t-Closeness ####
+
+.anon_attribute_t_numeric = function(
+    x,
+    reference
+) {
+
+    x = x[!is.na(x)]
+
+    if (
+        length(x) == 0L ||
+        reference$n_observed == 0L
+    ) {
+
+        return(NA_real_)
+    }
+
+    positions = match(
+        x,
+        reference$support
+    )
+
+    if (anyNA(positions)) {
+
+        return(NA_real_)
+    }
+
+    if (
+        length(reference$support) == 1L
+    ) {
+
+        return(0)
+    }
+
+    if (
+        is.null(reference$scaling) ||
+        reference$scaling$range <= 0
+    ) {
+
+        return(NA_real_)
+    }
+
+    probabilities = tabulate(
+        positions,
+        nbins = length(
+            reference$support
+        )
+    ) / length(x)
+
+    cumulative_difference = abs(
+        cumsum(
+            probabilities -
+                reference$probabilities
+        )
+    )
+
+    support_scaled =
+        reference$support /
+        reference$scaling$scale
+
+    intervals =
+        diff(support_scaled) /
+        reference$scaling$range
+
+    distance = sum(
+        cumulative_difference[
+            -length(cumulative_difference)
+        ] * intervals
+    )
+
+    min(
+        max(distance, 0),
+        1
+    )
+}
+
+
+###### 13.5. Equivalence Class Attribute Assessment ####
+
+.anon_assess_attribute_classes = function(
+    x,
+    ids,
+    family,
+    config,
+    linked_counts = NULL
+) {
+
+    groups =
+        .anon_equivalence_groups(ids)
+
+    sizes = lengths(groups)
+
+    n_groups = length(groups)
+
+    coverage = rep(
+        NA_real_,
+        n_groups
+    )
+
+    distinct = rep(
+        NA_real_,
+        n_groups
+    )
+
+    entropy = rep(
+        NA_real_,
+        n_groups
+    )
+
+    effective_diversity = rep(
+        NA_real_,
+        n_groups
+    )
+
+    dominance = rep(
+        NA_real_,
+        n_groups
+    )
+
+    closeness = rep(
+        NA_real_,
+        n_groups
+    )
+
+    reference =
+        .anon_attribute_reference(
+            x = x,
+            family = family
+        )
+
+    categorical =
+        identical(family, "categorical")
+
+    numeric_t_available =
+        !categorical &&
+        as.double(n_groups) *
+            length(reference$support) <=
+            config$max_t_work
+
+    for (i in seq_along(groups)) {
+
+        values = x[groups[[i]]]
+
+        observed =
+            values[!is.na(values)]
+
+        coverage[i] =
+            length(observed) /
+            length(values)
+
+        if (
+            coverage[i] <
+                config$min_sensitive_coverage ||
+            length(observed) == 0L
+        ) {
+
+            next
+        }
+
+        if (categorical) {
+
+            diversity =
+                .anon_attribute_diversity(
+                    observed
+                )
+
+            distinct[i] =
+                diversity$distinct
+
+            entropy[i] =
+                diversity$entropy
+
+            effective_diversity[i] =
+                diversity$effective_diversity
+
+            dominance[i] =
+                diversity$dominance
+
+            closeness[i] =
+                .anon_attribute_t_categorical(
+                    observed,
+                    reference
+                )
+
+        } else if (numeric_t_available) {
+
+            closeness[i] =
+                .anon_attribute_t_numeric(
+                    observed,
+                    reference
+                )
+        }
+    }
+
+    list(
+        coverage = coverage,
+        sizes = sizes,
+        distinct = distinct,
+        entropy = entropy,
+        effective_diversity = effective_diversity,
+        dominance = dominance,
+        closeness = closeness,
+
+        t_work_limited =
+            !categorical &&
+            !numeric_t_available,
+
+        linked_weights = if (
+            !is.null(linked_counts)
+        ) {
+
+            linked_counts[
+                as.integer(names(groups))
+            ]
+
+        } else {
+
+            NULL
+        }
+    )
+}
+
+
+###### 13.6. Aggregated Attribute Metric Summary ####
+
+.anon_attribute_metric_summary = function(
+    values,
+    weights
+) {
+
+    valid =
+        is.finite(values) &
+        weights > 0
+
+    if (!any(valid)) {
+
+        return(
+            list(
+                n_assessed_classes = 0L,
+                n_assessed_rows = 0L,
+                minimum = NA_real_,
+                maximum = NA_real_,
+                mean = NA_real_,
+                weighted_mean = NA_real_
+            )
+        )
+    }
+
+    list(
+        n_assessed_classes =
+            sum(valid),
+
+        n_assessed_rows =
+            sum(weights[valid]),
+
+        minimum =
+            min(values[valid]),
+
+        maximum =
+            max(values[valid]),
+
+        mean =
+            mean(values[valid]),
+
+        weighted_mean =
+            stats::weighted.mean(
+                values[valid],
+                weights[valid]
+            )
+    )
+}
+
+
+###### 13.7. Complete Sensitive Attribute Assessment ####
+
+.anon_assess_sensitive_attribute = function(
+    x,
+    ids,
+    family,
+    config,
+    linked_counts = NULL
+) {
+
+    classes =
+        .anon_assess_attribute_classes(
+            x = x,
+            ids = ids,
+            family = family,
+            config = config,
+            linked_counts = linked_counts
+        )
+
+    sizes = classes$sizes
+
+    covered =
+        !is.na(classes$coverage) &
+        classes$coverage >=
+            config$min_sensitive_coverage
+
+    n_covered = sum(covered)
+
+    categorical =
+        identical(family, "categorical")
+
+    qualified_dominance =
+        classes$dominance >=
+        config$dominance_threshold
+
+    linked_concentration = if (
+        !is.null(classes$linked_weights) &&
+        categorical
+    ) {
+
+        .anon_disclosure_flag_summary(
+            flagged = qualified_dominance,
+            weights = classes$linked_weights
+        )
+
+    } else {
+
+        NULL
+    }
+
+    status = if (
+        n_covered == 0L
+    ) {
+
+        "not_assessed"
+
+    } else if (
+        n_covered < length(sizes) ||
+        anyNA(ids) ||
+        classes$t_work_limited ||
+        anyNA(classes$closeness)
+    ) {
+
+        "partially_assessed"
+
+    } else {
+
+        "assessed"
+    }
+
+    list(
+        status = status,
+
+        family = family,
+
+        n_total = length(x),
+
+        n_sensitive_observed =
+            sum(!is.na(x)),
+
+        n_complete_quasi_identifiers =
+            sum(!is.na(ids)),
+
+        n_classes =
+            length(sizes),
+
+        n_covered_classes =
+            n_covered,
+
+        n_covered_rows =
+            sum(sizes[covered]),
+
+        coverage =
+            .anon_attribute_metric_summary(
+                classes$coverage,
+                sizes
+            ),
+
+        distinct_l_diversity = list(
+            applicable = categorical,
+
+            threshold = config$l,
+
+            distribution =
+                .anon_attribute_metric_summary(
+                    classes$distinct,
+                    sizes
+                ),
+
+            violations =
+                .anon_disclosure_flag_summary(
+                    flagged =
+                        classes$distinct < config$l,
+                    weights = sizes
+                )
+        ),
+
+        entropy_l_diversity = list(
+            applicable = categorical,
+
+            threshold = log(config$l),
+
+            entropy =
+                .anon_attribute_metric_summary(
+                    classes$entropy,
+                    sizes
+                ),
+
+            effective_diversity =
+                .anon_attribute_metric_summary(
+                    classes$effective_diversity,
+                    sizes
+                ),
+
+            violations =
+                .anon_disclosure_flag_summary(
+                    flagged =
+                        classes$entropy <
+                        log(config$l) - 1e-12,
+                    weights = sizes
+                )
+        ),
+
+        t_closeness = list(
+            metric = if (categorical) {
+                "total_variation"
+            } else {
+                "normalised_wasserstein"
+            },
+
+            reference = "dataset_marginal",
+
+            threshold = config$t,
+
+            work_limit_exceeded =
+                classes$t_work_limited,
+
+            distribution =
+                .anon_attribute_metric_summary(
+                    classes$closeness,
+                    sizes
+                ),
+
+            violations =
+                .anon_disclosure_flag_summary(
+                    flagged =
+                        classes$closeness > config$t,
+                    weights = sizes
+                )
+        ),
+
+        concentration = list(
+            applicable = categorical,
+
+            threshold =
+                config$dominance_threshold,
+
+            distribution =
+                .anon_attribute_metric_summary(
+                    classes$dominance,
+                    sizes
+                ),
+
+            violations =
+                .anon_disclosure_flag_summary(
+                    flagged =
+                        qualified_dominance,
+                    weights = sizes
+                )
+        ),
+
+        linked_concentration =
+            linked_concentration
+    )
+}
+
+
+#### 14. Preserved Variable Disclosure Assessment ####
+
+###### 14.1. Preserved Variable Compatibility ####
+
+.anon_preserved_prepare = function(
+    original,
+    synthetic,
+    variables
+) {
+
+    original_values = list()
+
+    synthetic_values = list()
+
+    diagnostics = data.frame(
+        variable = variables,
+        status = rep(
+            NA_character_,
+            length(variables)
+        ),
+        stringsAsFactors = FALSE
+    )
+
+    for (i in seq_along(variables)) {
+
+        variable = variables[i]
+
+        x = original[[variable]]
+
+        y = synthetic[[variable]]
+
+        numeric_family =
+            .anon_utility_numeric_family(x)
+
+        categorical_family =
+            .anon_utility_categorical_family(x)
+
+        if (
+            !is.null(numeric_family) &&
+            .anon_disclosure_compatibility(
+                x,
+                y,
+                family = "numeric"
+            )
+        ) {
+
+            original_values[[variable]] =
+                .anon_disclosure_numeric(x)
+
+            synthetic_values[[variable]] =
+                .anon_disclosure_numeric(y)
+
+        } else if (
+            !is.null(categorical_family) &&
+            .anon_disclosure_compatibility(
+                x,
+                y,
+                family = "categorical"
+            )
+        ) {
+
+            original_values[[variable]] =
+                .anon_disclosure_categorical(
+                    x,
+                    categorical_family
+                )
+
+            synthetic_values[[variable]] =
+                .anon_disclosure_categorical(
+                    y,
+                    categorical_family
+                )
+
+        } else {
+
+            diagnostics$status[i] =
+                "incompatible"
+
+            next
+        }
+
+        diagnostics$status[i] =
+            "eligible"
+    }
+
+    list(
+        original = original_values,
+        synthetic = synthetic_values,
+        diagnostics = diagnostics
+    )
+}
+
+
+###### 14.2. Preserved Value Overlap Assessment ####
+
+.anon_preserved_overlap = function(
+    original_values,
+    synthetic_values,
+    n_original,
+    n_synthetic,
+    k
+) {
+
+    shared =
+        .anon_equivalence_shared(
+            original_values = original_values,
+            synthetic_values = synthetic_values,
+            n_original = n_original,
+            n_synthetic = n_synthetic
+        )
+
+    .anon_assess_reference_linkage(
+        shared = shared,
+        k = k
+    )
+}
+
+
+###### 14.3. Complete Preserved Variable Assessment ####
+
+.anon_assess_preserved_disclosure = function(
+    original,
+    synthetic,
+    roles,
+    candidates,
+    config
+) {
+
+    variables =
+        roles$preserved
+
+    prepared =
+        .anon_preserved_prepare(
+            original = original,
+            synthetic = synthetic,
+            variables = variables
+        )
+
+    diagnostics =
+        prepared$diagnostics
+
+    diagnostics$potential_identifier =
+        diagnostics$variable %in%
+        candidates$variable[
+            candidates$status ==
+                "identifier_excluded"
+        ]
+
+    diagnostics$quasi_identifier =
+        diagnostics$variable %in%
+        roles$quasi_identifiers
+
+    diagnostics$sensitive =
+        diagnostics$variable %in%
+        roles$sensitive
+
+    diagnostics$n_assessed =
+        rep(0L, length(variables))
+
+    diagnostics$n_original_value_matches =
+        rep(NA_integer_, length(variables))
+
+    diagnostics$original_value_match_rate =
+        rep(NA_real_, length(variables))
+
+    diagnostics$n_unique_original_matches =
+        rep(NA_integer_, length(variables))
+
+    for (i in seq_along(variables)) {
+
+        if (
+            diagnostics$status[i] !=
+                "eligible"
+        ) {
+
+            next
+        }
+
+        variable = variables[i]
+
+        overlap =
+            .anon_preserved_overlap(
+                original_values =
+                    prepared$original[variable],
+
+                synthetic_values =
+                    prepared$synthetic[variable],
+
+                n_original =
+                    nrow(original),
+
+                n_synthetic =
+                    nrow(synthetic),
+
+                k =
+                    config$k
+            )
+
+        diagnostics$status[i] =
+            overlap$status
+
+        diagnostics$n_assessed[i] =
+            overlap$n_assessed
+
+        diagnostics$n_original_value_matches[i] =
+            overlap$n_matched
+
+        diagnostics$original_value_match_rate[i] =
+            overlap$match_rate
+
+        diagnostics$n_unique_original_matches[i] =
+            overlap$n_unique_matches
+    }
+
+    joint = NULL
+
+    joint_status = "not_requested"
+
+    if (length(variables) > 0L) {
+
+        if (
+            length(prepared$original) ==
+                length(variables)
+        ) {
+
+            joint =
+                .anon_preserved_overlap(
+                    original_values =
+                        prepared$original,
+
+                    synthetic_values =
+                        prepared$synthetic,
+
+                    n_original =
+                        nrow(original),
+
+                    n_synthetic =
+                        nrow(synthetic),
+
+                    k =
+                        config$k
+                )
+
+            joint_status = joint$status
+
+        } else {
+
+            joint_status =
+                "incompatible_variables"
+        }
+    }
+
+    list(
+        requested =
+            length(variables) > 0L,
+
+        n_preserved =
+            length(variables),
+
+        n_potential_identifiers =
+            sum(
+                diagnostics$potential_identifier
+            ),
+
+        n_quasi_identifiers =
+            sum(
+                diagnostics$quasi_identifier
+            ),
+
+        n_sensitive =
+            sum(
+                diagnostics$sensitive
+            ),
+
+        variables =
+            diagnostics,
+
+        joint_status =
+            joint_status,
+
+        joint_overlap =
+            joint
+    )
+}
+
+
+#### 15. Complete Identity and Attribute Disclosure Assessment ####
+
+###### 15.1. Complete Assessment Engine ####
+
+.anon_assess_identity_disclosure = function(
+    original,
+    synthetic,
+    quasi_identifiers = NULL,
+    sensitive = NULL,
+    preserved = NULL,
+    types = NULL,
+    config = .anon_identity_config()
+) {
+
+    .anon_validate_data(original)
+
+    .anon_validate_data(synthetic)
+
+    config =
+        .anon_identity_validate_config(
+            config
+        )
+
+    roles =
+        .anon_identity_roles(
+            original = original,
+            synthetic = synthetic,
+            quasi_identifiers = quasi_identifiers,
+            sensitive = sensitive,
+            preserved = preserved
+        )
+
+    prepared =
+        .anon_disclosure_prepare(
+            original = original,
+            synthetic = synthetic,
+            types = types
+        )
+
+    .anon_identity_validate_eligibility(
+        prepared = prepared,
+        roles = roles
+    )
+
+    candidates =
+        .anon_identity_candidates(
+            prepared = prepared,
+            roles = roles
+        )
+
+    shared =
+        .anon_equivalence_shared(
+            original_values =
+                prepared$original[
+                    roles$quasi_identifiers
+                ],
+
+            synthetic_values =
+                prepared$synthetic[
+                    roles$quasi_identifiers
+                ],
+
+            n_original =
+                nrow(original),
+
+            n_synthetic =
+                nrow(synthetic)
+        )
+
+    original_identity =
+        .anon_assess_k_anonymity(
+            counts = shared$original_counts,
+            n_total = nrow(original),
+            k = config$k
+        )
+
+    synthetic_identity =
+        .anon_assess_k_anonymity(
+            counts = shared$synthetic_counts,
+            n_total = nrow(synthetic),
+            k = config$k
+        )
+
+    reference_linkage =
+        .anon_assess_reference_linkage(
+            shared = shared,
+            k = config$k
+        )
+
+    attributes = list()
+
+    for (variable in roles$sensitive) {
+
+        family =
+            prepared$specifications[[variable]]$family
+
+        attributes[[variable]] = list(
+            original =
+                .anon_assess_sensitive_attribute(
+                    x =
+                        prepared$original[[variable]],
+
+                    ids =
+                        shared$original_ids,
+
+                    family =
+                        family,
+
+                    config =
+                        config,
+
+                    linked_counts =
+                        shared$synthetic_counts
+                ),
+
+            synthetic =
+                .anon_assess_sensitive_attribute(
+                    x =
+                        prepared$synthetic[[variable]],
+
+                    ids =
+                        shared$synthetic_ids,
+
+                    family =
+                        family,
+
+                    config =
+                        config
+                )
+        )
+    }
+
+    preserved_assessment =
+        .anon_assess_preserved_disclosure(
+            original = original,
+            synthetic = synthetic,
+            roles = roles,
+            candidates = candidates,
+            config = config
+        )
+
+    attribute_complete = all(
+        vapply(
+            attributes,
+            function(x) {
+
+                identical(
+                    x$original$status,
+                    "assessed"
+                ) &&
+                identical(
+                    x$synthetic$status,
+                    "assessed"
+                )
+            },
+            logical(1)
+        )
+    )
+
+    status = if (
+        length(roles$quasi_identifiers) == 0L
+    ) {
+
+        "no_quasi_identifiers"
+
+    } else if (
+        original_identity$n_complete == 0L &&
+        synthetic_identity$n_complete == 0L
+    ) {
+
+        "insufficient_comparable_records"
+
+    } else if (
+        original_identity$status != "assessed" ||
+        synthetic_identity$status != "assessed" ||
+        reference_linkage$status != "assessed" ||
+        !attribute_complete ||
+        (
+            preserved_assessment$requested &&
+            preserved_assessment$joint_status !=
+                "assessed"
+        )
+    ) {
+
+        "partially_assessed"
+
+    } else {
+
+        "assessed"
+    }
+
+    structure(
+        list(
+            status = status,
+
+            roles = roles,
+
+            candidates = candidates,
+
+            identity = list(
+                original =
+                    original_identity,
+
+                synthetic =
+                    synthetic_identity,
+
+                reference_linkage =
+                    reference_linkage
+            ),
+
+            attributes = attributes,
+
+            preserved = preserved_assessment,
+
+            configuration = config,
+
+            privacy = list(
+                local_only = TRUE,
+                aggregate_only = TRUE,
+                equivalence_class_ids_returned = FALSE,
+                original_records_returned = FALSE,
+                synthetic_records_returned = FALSE,
+                sensitive_values_returned = FALSE,
+                matching_indices_returned = FALSE,
+                anonymity_guaranteed = FALSE,
+                differential_privacy_guaranteed = FALSE
+            )
+        ),
+        class = "anonymiser_identity_disclosure"
     )
 }
