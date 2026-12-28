@@ -1028,3 +1028,28 @@
 * Introduced no additional runtime dependencies.
 * Added 157 passing test assertions.
 * Full test suite: 4,934 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+## Stage 20A.4 — Automatic Distribution Selection
+
+* Integrated existing statistical distribution fitting into public generation diagnostics.
+* Integrated automatic reference distribution selection.
+* Implemented explicit variable-specific numerical distribution overrides.
+* Added statistical type and distribution compatibility validation.
+* Integrated continuous, discrete, count, proportion and numerical binary distribution methods.
+* Integrated existing fitted distribution parameters with synthetic observation generation.
+* Implemented validation of distribution-specific fitting arguments.
+* Added generated observation and distribution support validation.
+* Preserved compatible integer storage types.
+* Implemented deterministic variable-specific seed derivation.
+* Added unsuccessful model fitting and generation diagnostics.
+* Implemented explicitly authorised automatic distribution fallbacks.
+* Prevented silent substitution of unsuccessful explicit distribution methods.
+* Distinguished requested, selected reference and actual explicitly executed distribution models.
+* Prevented incompatible distribution overrides for compositional components.
+* Restricted explicit distribution overrides to independent generation pending multivariate integration.
+* Preserved identifier protection and existing generation integrity safeguards.
+* Prevented fitted statistical models and original records from being retained in distribution diagnostics.
+* Introduced no additional runtime dependencies.
+* Added 61 passing test assertions.
+* Full test suite: 4,995 passed, 0 failures, 0 warnings, 0 skipped.

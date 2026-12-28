@@ -7727,6 +7727,122 @@ result_20a3$generation$diagnostics$type_integration$
 "id" %in% names(result_20a3$data)
 
 
+###### 8.218. Automatic Public Distribution Selection ####
+
+result_20a4_auto = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+result_20a4_auto$generation$diagnostics$
+    distribution_selection
+
+
+###### 8.219. Explicit Numerical Distribution Selection ####
+
+result_20a4 = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    types = list(
+
+        children = "count"
+
+    ),
+
+    methods = list(
+
+        income = "lognormal",
+
+        height = "normal",
+
+        children = "poisson"
+
+    ),
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+head(result_20a4$data)
+
+
+###### 8.220. Distribution Selection Diagnostics ####
+
+distribution_diagnostics_20a4 =
+
+    result_20a4$generation$diagnostics$
+        distribution_selection
+
+distribution_diagnostics_20a4$variables
+
+distribution_diagnostics_20a4$summary
+
+
+###### 8.221. Automatic Distribution Fitting Diagnostics ####
+
+distribution_diagnostics_20a4$reference_fitting
+
+
+###### 8.222. Distribution Fallback Configuration ####
+
+result_20a4_fallback = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    types = list(
+
+        children = "count"
+
+    ),
+
+    methods = list(
+
+        children = list(
+
+            method = "normal",
+
+            fallback = "auto"
+
+        )
+
+    ),
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+result_20a4_fallback$generation$diagnostics$
+    distribution_selection
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####

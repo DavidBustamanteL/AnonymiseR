@@ -4804,3 +4804,435 @@ test_that(
 
     }
 )
+
+
+#### 46. Public Distribution Selection Integration ####
+
+###### 46.1. Explicit Numerical Distribution Generation ####
+
+test_that(
+    "Public generation supports explicit numerical distributions",
+    {
+
+        dat = data.frame(
+
+            income = rep(
+
+                seq(
+
+                    20000.5,
+
+                    80000.5,
+
+                    length.out = 60
+
+                ),
+
+                2
+
+            ),
+
+            children = rep(
+
+                0:5,
+
+                20
+
+            )
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 200,
+
+            types = list(
+
+                children = "count"
+
+            ),
+
+            methods = list(
+
+                income = "lognormal",
+
+                children = "poisson"
+
+            ),
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        diagnostics =
+
+            result$generation$diagnostics$
+                distribution_selection
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_equal(nrow(result$data), 200)
+
+        expect_identical(
+
+            names(result$data),
+
+            names(dat)
+
+        )
+
+        expect_true(
+
+            all(result$data$income > 0)
+
+        )
+
+        expect_true(
+
+            all(result$data$children >= 0)
+
+        )
+
+        expect_identical(
+
+            diagnostics$variables$actual_model,
+
+            c("lognormal", "poisson")
+
+        )
+
+        expect_true(
+
+            all(diagnostics$variables$fitted)
+
+        )
+
+        expect_equal(
+
+            diagnostics$summary$explicit,
+
+            2
+
+        )
+
+        expect_false(
+
+            diagnostics$fitted_models_retained
+
+        )
+
+        expect_false(
+
+            result$metadata$export_eligible
+
+        )
+
+    }
+)
+
+
+###### 46.2. Automatic Distribution Diagnostics ####
+
+test_that(
+    "Public automatic generation provides fitting diagnostics",
+    {
+
+        dat = data.frame(
+
+            income = rep(
+
+                seq(
+
+                    20000.5,
+
+                    80000.5,
+
+                    length.out = 60
+
+                ),
+
+                2
+
+            )
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 100,
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        diagnostics =
+
+            result$generation$diagnostics$
+                distribution_selection
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_identical(
+
+            diagnostics$variables$requested_model,
+
+            "auto"
+
+        )
+
+        expect_true(
+
+            diagnostics$variables$fitted
+
+        )
+
+        expect_false(
+
+            is.na(
+
+                diagnostics$variables$selected_model
+
+            )
+
+        )
+
+        expect_equal(
+
+            diagnostics$summary$automatic,
+
+            1
+
+        )
+
+    }
+)
+
+
+###### 46.3. Explicit Distribution Failure Without Fallback ####
+
+test_that(
+    "Incompatible explicit methods are not silently replaced",
+    {
+
+        dat = data.frame(
+
+            income = rep(
+
+                seq(
+
+                    20000.5,
+
+                    80000.5,
+
+                    length.out = 60
+
+                ),
+
+                2
+
+            ),
+
+            children = rep(
+
+                0:5,
+
+                20
+
+            )
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 100,
+
+            types = list(
+
+                children = "count"
+
+            ),
+
+            methods = list(
+
+                children = "normal"
+
+            ),
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        diagnostics =
+
+            result$generation$diagnostics$
+                distribution_selection$variables
+
+        children = diagnostics[
+            diagnostics$variable == "children",
+            ,
+            drop = FALSE
+        ]
+
+        expect_identical(
+
+            result$generation$status,
+
+            "partially_generated"
+
+        )
+
+        expect_identical(
+
+            names(result$data),
+
+            "income"
+
+        )
+
+        expect_identical(
+
+            children$status,
+
+            "incompatible"
+
+        )
+
+        expect_identical(
+
+            children$fallback,
+
+            "none"
+
+        )
+
+    }
+)
+
+
+###### 46.4. Explicit Distribution Fallback ####
+
+test_that(
+    "Authorised automatic fallback is reported explicitly",
+    {
+
+        dat = data.frame(
+
+            children = rep(
+
+                0:5,
+
+                20
+
+            )
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 100,
+
+            types = list(
+
+                children = "count"
+
+            ),
+
+            methods = list(
+
+                children = list(
+
+                    method = "normal",
+
+                    fallback = "auto"
+
+                )
+
+            ),
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        diagnostics =
+
+            result$generation$diagnostics$
+                distribution_selection
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_identical(
+
+            diagnostics$variables$status,
+
+            "fallback_generated"
+
+        )
+
+        expect_equal(
+
+            diagnostics$summary$fallbacks,
+
+            1
+
+        )
+
+        expect_equal(nrow(result$data), 100)
+
+        expect_true(
+
+            all(result$data$children >= 0)
+
+        )
+
+    }
+)

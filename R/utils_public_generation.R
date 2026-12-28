@@ -10,68 +10,91 @@
 ) {
 
     if (
+
         length(selection$preserve) > 0L ||
+
         length(selection$exclude) > 0L ||
+
         length(selection$transform) > 0L
+
     ) {
 
         .anon_error(
+
             message = paste0(
-                "Selective anonymisation, preservation, ",
-                "exclusion and transformation are not yet ",
-                "integrated into public generation."
+
+                "Selective variable handling is not yet ",
+                "available for public generation."
+
             ),
+
             code = "ANON-G013"
+
         )
+
     }
 
     if (length(selection$anonymise) == 0L) {
 
         .anon_error(
-            message = paste0(
-                "Public generation requires at least ",
-                "one variable selected for anonymisation."
-            ),
-            code = "ANON-G013"
-        )
-    }
 
-    if (length(methods) > 0L) {
-
-        .anon_error(
             message = paste0(
-                "Variable-specific statistical methods are ",
-                "not yet integrated into public generation."
+
+                "At least one variable must be ",
+                "selected for generation."
+
             ),
+
             code = "ANON-G013"
+
         )
+
     }
 
     if (!is.list(compositions)) {
 
         .anon_error(
-            message = paste0(
-                "Compositional variable specifications ",
-                "must be supplied as a list."
-            ),
+
+            message = "Compositions must be specified as a list.",
+
             code = "ANON-G013"
+
         )
+
     }
 
     if (
+
         identical(method, "copula") &&
+
         length(compositions) > 0L
+
     ) {
 
         .anon_error(
+
             message = paste0(
-                "Compositional generation requires ",
-                "independent, conditional or automatic ",
-                "generation."
+
+                "Compositional generation is not available ",
+                "with the copula generation method."
+
             ),
+
             code = "ANON-G013"
+
         )
+
     }
+
+    .anon_validate_public_distribution_methods(
+
+        methods = methods,
+
+        method = method,
+
+        compositions = compositions
+
+    )
 
     invisible(TRUE)
 }
@@ -676,6 +699,30 @@
         }
 
     }
+
+        distribution_result =
+
+        .anon_integrate_public_distributions(
+
+            data = type_inputs$data,
+
+            synthetic = synthetic,
+
+            generation = generation,
+
+            type_plan = type_plan,
+
+            methods = selection$methods,
+
+            n = arguments$n,
+
+            seed = arguments$seed
+
+        )
+
+    synthetic = distribution_result$data
+
+    generation = distribution_result$generation
 
     type_outcomes = .anon_assess_public_type_outcomes(
 
@@ -1934,4 +1981,1107 @@
     result$special_generated = completed
 
     result
+}
+
+
+#### 9. Public Distribution Selection ####
+
+###### 9.1. Supported Explicit Distribution Models ####
+
+.anon_public_distribution_models = function() {
+
+    list(
+
+        continuous = c(
+
+            "normal",
+
+            "lognormal",
+
+            "exponential",
+
+            "gamma",
+
+            "weibull",
+
+            "logistic"
+
+        ),
+
+        discrete = c(
+
+            "discretised_normal"
+
+        ),
+
+        count = c(
+
+            "poisson",
+
+            "negative_binomial",
+
+            "geometric",
+
+            "binomial"
+
+        ),
+
+        proportion = c(
+
+            "beta"
+
+        ),
+
+        binary = c(
+
+            "bernoulli"
+
+        )
+
+    )
+}
+
+
+###### 9.2. Resolve Explicit Distribution Specifications ####
+
+.anon_public_distribution_specs = function(
+    methods
+) {
+
+    if (
+        is.null(methods) ||
+        length(methods) == 0L
+    ) {
+
+        return(list())
+
+    }
+
+    result = list()
+
+    for (variable in names(methods)) {
+
+        specification = methods[[variable]]
+
+        model = if (is.character(specification)) {
+
+            specification
+
+        } else {
+
+            specification$method
+
+        }
+
+        if (identical(model, "auto")) {
+
+            next
+
+        }
+
+        arguments = if (is.list(specification)) {
+
+            specification$arguments
+
+        } else {
+
+            NULL
+
+        }
+
+        if (is.null(arguments)) {
+
+            arguments = list()
+
+        }
+
+        fallback = arguments$fallback
+
+        if (is.null(fallback)) {
+
+            fallback = "none"
+
+        }
+
+        arguments$fallback = NULL
+
+        result[[variable]] = list(
+
+            model = model,
+
+            arguments = arguments,
+
+            fallback = fallback
+
+        )
+
+    }
+
+    result
+}
+
+
+###### 9.3. Validate Explicit Distribution Specifications ####
+
+.anon_validate_public_distribution_methods = function(
+    methods,
+    method,
+    compositions = list()
+) {
+
+    specifications =
+        .anon_public_distribution_specs(methods)
+
+    if (length(specifications) == 0L) {
+
+        return(invisible(TRUE))
+
+    }
+
+    if (
+        !identical(
+
+            .anon_resolve_generation_method(method),
+
+            "independent"
+
+        )
+    ) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "Explicit numerical distribution overrides ",
+                "currently require independent generation."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    supported = unique(
+
+        unlist(
+
+            .anon_public_distribution_models(),
+
+            use.names = FALSE
+
+        )
+
+    )
+
+    composition_variables = unique(
+
+        unlist(
+
+            compositions,
+
+            use.names = FALSE
+
+        )
+
+    )
+
+    for (variable in names(specifications)) {
+
+        specification = specifications[[variable]]
+
+        if (!specification$model %in% supported) {
+
+            .anon_error(
+
+                message = paste0(
+
+                    "Unsupported public distribution method ",
+                    "for variable: ",
+                    variable,
+                    "."
+
+                ),
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        if (
+            !specification$fallback %in% c(
+                "none",
+                "auto"
+            )
+        ) {
+
+            .anon_error(
+
+                message = paste0(
+
+                    "Invalid distribution fallback ",
+                    "specification for variable: ",
+                    variable,
+                    "."
+
+                ),
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        if (variable %in% composition_variables) {
+
+            .anon_error(
+
+                message = paste0(
+
+                    "Individual distribution overrides ",
+                    "cannot be applied to composition ",
+                    "components: ",
+                    variable,
+                    "."
+
+                ),
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        supplied = names(specification$arguments)
+
+        available = setdiff(
+
+            names(formals(.anon_fit_model)),
+
+            c("x", "model", "...")
+
+        )
+
+        if (!all(supplied %in% available)) {
+
+            .anon_error(
+
+                message = paste0(
+
+                    "Unsupported distribution fitting ",
+                    "arguments for variable: ",
+                    variable,
+                    "."
+
+                ),
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+    }
+
+    invisible(TRUE)
+}
+
+
+###### 9.4. Distribution and Statistical Type Compatibility ####
+
+.anon_public_distribution_compatible = function(
+    model,
+    type
+) {
+
+    supported = .anon_public_distribution_models()
+
+    if (!type %in% names(supported)) {
+
+        return(FALSE)
+
+    }
+
+    model %in% supported[[type]]
+}
+
+
+###### 9.5. Automatic Distribution Fitting Diagnostics ####
+
+.anon_public_distribution_fit_diagnostics = function(
+    data,
+    types = NULL
+) {
+
+    empty = data.frame(
+
+        variable = character(0),
+
+        selected_model = character(0),
+
+        fitted = logical(0),
+
+        stringsAsFactors = FALSE
+
+    )
+
+    if (
+        !is.data.frame(data) ||
+        ncol(data) == 0L
+    ) {
+
+        return(empty)
+
+    }
+
+    arguments = list(
+
+        data = data
+
+    )
+
+    if ("types" %in% names(formals(.anon_fit_data))) {
+
+        arguments$types =
+
+            .anon_public_type_overrides(
+
+                types = types,
+
+                variables = names(data)
+
+            )
+
+    }
+
+    fitted = tryCatch(
+
+        do.call(
+
+            what = .anon_fit_data,
+
+            args = arguments
+
+        ),
+
+        error = function(e) NULL
+
+    )
+
+    if (
+        is.null(fitted) ||
+        !is.data.frame(fitted$summary)
+    ) {
+
+        return(empty)
+
+    }
+
+    summary = fitted$summary
+
+    required = c(
+
+        "variable",
+
+        "selected_model",
+
+        "fitted"
+
+    )
+
+    if (!all(required %in% names(summary))) {
+
+        return(empty)
+
+    }
+
+    summary[
+        ,
+        required,
+        drop = FALSE
+    ]
+}
+
+
+###### 9.6. Distribution Override Seed ####
+
+.anon_public_distribution_seed = function(
+    seed,
+    index
+) {
+
+    if (is.null(seed)) {
+
+        return(NULL)
+
+    }
+
+    as.integer(
+
+        (
+
+            as.double(seed) +
+
+            104729 * as.double(index)
+
+        ) %% .Machine$integer.max
+
+    )
+}
+
+
+###### 9.7. Execute Individual Distribution Override ####
+
+.anon_execute_distribution_override = function(
+    x,
+    type,
+    specification,
+    n,
+    seed = NULL
+) {
+
+    result = list(
+
+        status = "not_generated",
+
+        requested_model = specification$model,
+
+        actual_model = NA_character_,
+
+        fitted = FALSE,
+
+        values = NULL
+
+    )
+
+    if (
+        !is.numeric(x) ||
+        !.anon_public_distribution_compatible(
+
+            model = specification$model,
+
+            type = type
+
+        )
+    ) {
+
+        result$status = "incompatible"
+
+        return(result)
+
+    }
+
+    fit = tryCatch(
+
+        do.call(
+
+            what = .anon_fit_model,
+
+            args = c(
+
+                list(
+
+                    x = x,
+
+                    model = specification$model
+
+                ),
+
+                specification$arguments
+
+            )
+
+        ),
+
+        error = function(e) NULL
+
+    )
+
+    if (
+
+        is.null(fit) ||
+
+        is.null(fit$parameters) ||
+
+        !identical(
+
+            fit$model,
+
+            specification$model
+
+        )
+
+    ) {
+
+        result$status = "fit_failed"
+
+        return(result)
+
+    }
+
+    result$fitted = TRUE
+
+    generated = tryCatch(
+
+        .anon_generate_model(
+
+            fit = fit,
+
+            n = n,
+
+            seed = seed
+
+        ),
+
+        error = function(e) NULL
+
+    )
+
+    values = generated$values
+
+    if (
+
+        is.null(values) ||
+
+        !is.numeric(values) ||
+
+        length(values) != n ||
+
+        !all(is.finite(values))
+
+    ) {
+
+        result$status = "generation_failed"
+
+        return(result)
+
+    }
+
+    if (
+        type %in% c(
+            "discrete",
+            "count",
+            "binary"
+        )
+    ) {
+
+        if (
+            any(
+
+                abs(values - round(values)) >
+
+                    sqrt(.Machine$double.eps)
+
+            )
+        ) {
+
+            result$status = "invalid_output"
+
+            return(result)
+
+        }
+
+    }
+
+    if (
+        identical(type, "count") &&
+        any(values < 0)
+    ) {
+
+        result$status = "invalid_output"
+
+        return(result)
+
+    }
+
+    if (
+        identical(type, "proportion") &&
+        any(values < 0 | values > 1)
+    ) {
+
+        result$status = "invalid_output"
+
+        return(result)
+
+    }
+
+    if (
+        identical(type, "binary") &&
+        !all(values %in% c(0, 1))
+    ) {
+
+        result$status = "invalid_output"
+
+        return(result)
+
+    }
+
+    if (
+        is.integer(x) &&
+        type %in% c(
+            "discrete",
+            "count",
+            "binary"
+        ) &&
+        all(abs(values) <= .Machine$integer.max)
+    ) {
+
+        values = as.integer(round(values))
+
+    }
+
+    result$status = "generated"
+
+    result$actual_model = specification$model
+
+    result$values = values
+
+    result
+}
+
+
+###### 9.8. Integrate Public Distribution Selection ####
+
+.anon_integrate_public_distributions = function(
+    data,
+    synthetic,
+    generation,
+    type_plan,
+    methods,
+    n,
+    seed = NULL
+) {
+
+    information = type_plan$variables
+
+    specifications =
+
+        .anon_public_distribution_specs(methods)
+
+    numerical = information$variable[
+
+        information$eligible &
+
+        information$family == "numerical"
+
+    ]
+
+    automatic = setdiff(
+
+        numerical,
+
+        names(specifications)
+
+    )
+
+    fitting = .anon_public_distribution_fit_diagnostics(
+
+        data = data[
+            ,
+            automatic,
+            drop = FALSE
+        ],
+
+        types = type_plan$overrides
+
+    )
+
+    diagnostics = data.frame(
+
+        variable = information$variable,
+
+        requested_model = rep(
+
+            "auto",
+
+            nrow(information)
+
+        ),
+
+        selected_model = rep(
+
+            NA_character_,
+
+            nrow(information)
+
+        ),
+
+        actual_model = rep(
+
+            NA_character_,
+
+            nrow(information)
+
+        ),
+
+        fitted = rep(
+
+            NA,
+
+            nrow(information)
+
+        ),
+
+        fallback = rep(
+
+            "none",
+
+            nrow(information)
+
+        ),
+
+        status = rep(
+
+            "not_applicable",
+
+            nrow(information)
+
+        ),
+
+        stringsAsFactors = FALSE
+
+    )
+
+    for (variable in automatic) {
+
+        index = match(
+
+            variable,
+
+            diagnostics$variable
+
+        )
+
+        fit_index = match(
+
+            variable,
+
+            fitting$variable
+
+        )
+
+        if (!is.na(fit_index)) {
+
+            diagnostics$selected_model[index] =
+
+                as.character(
+
+                    fitting$selected_model[fit_index]
+
+                )
+
+            diagnostics$fitted[index] =
+
+                fitting$fitted[fit_index]
+
+        }
+
+        diagnostics$status[index] = if (
+
+            variable %in% names(synthetic)
+
+        ) {
+
+            "generated"
+
+        } else {
+
+            "not_generated"
+
+        }
+
+    }
+
+    if (
+
+        !identical(generation$status, "failed") &&
+
+        (
+
+            is.null(synthetic) ||
+
+            (
+
+                is.data.frame(synthetic) &&
+
+                nrow(synthetic) == n
+
+            )
+
+        )
+
+    ) {
+
+        for (variable in names(specifications)) {
+
+            index = match(
+
+                variable,
+
+                diagnostics$variable
+
+            )
+
+            if (is.na(index)) {
+
+                next
+
+            }
+
+            specification = specifications[[variable]]
+
+            diagnostics$requested_model[index] =
+
+                specification$model
+
+            diagnostics$fallback[index] =
+
+                specification$fallback
+
+            if (!information$eligible[index]) {
+
+                diagnostics$status[index] =
+
+                    "ineligible"
+
+                next
+
+            }
+
+            generated = .anon_execute_distribution_override(
+
+                x = data[[variable]],
+
+                type = information$type[index],
+
+                specification = specification,
+
+                n = n,
+
+                seed = .anon_public_distribution_seed(
+
+                    seed = seed,
+
+                    index = index
+
+                )
+
+            )
+
+            diagnostics$fitted[index] =
+
+                generated$fitted
+
+            diagnostics$status[index] =
+
+                generated$status
+
+            diagnostics$actual_model[index] =
+
+                generated$actual_model
+
+            if (
+                identical(
+                    generated$status,
+                    "generated"
+                )
+            ) {
+
+                if (is.null(synthetic)) {
+
+                    synthetic = data.frame(
+
+                        row.names = seq_len(n)
+
+                    )
+
+                }
+
+                synthetic[[variable]] =
+
+                    generated$values
+
+                diagnostics$selected_model[index] =
+
+                    generated$actual_model
+
+            } else if (
+
+                identical(
+
+                    specification$fallback,
+
+                    "auto"
+
+                ) &&
+
+                variable %in% names(synthetic)
+
+            ) {
+
+                diagnostics$status[index] =
+
+                    "fallback_generated"
+
+            } else {
+
+                if (variable %in% names(synthetic)) {
+
+                    synthetic[[variable]] = NULL
+
+                }
+
+            }
+
+        }
+
+        if (
+            length(specifications) > 0L &&
+            !is.null(synthetic)
+        ) {
+
+            if (ncol(synthetic) == 0L) {
+
+                synthetic = NULL
+
+            } else {
+
+                ordered = information$variable[
+
+                    information$variable %in%
+
+                        names(synthetic)
+
+                ]
+
+                synthetic = synthetic[
+                    ,
+                    c(
+
+                        ordered,
+
+                        setdiff(
+
+                            names(synthetic),
+
+                            ordered
+
+                        )
+
+                    ),
+                    drop = FALSE
+                ]
+
+            }
+
+        }
+
+        if (length(specifications) > 0L) {
+
+            generation$diagnostics$
+                previous_engine_status =
+
+                generation$diagnostics$engine_status
+
+            generation$status = if (
+
+                is.null(synthetic)
+
+            ) {
+
+                "not_generated"
+
+            } else if (
+
+                setequal(
+
+                    names(synthetic),
+
+                    information$variable
+
+                ) &&
+
+                all(
+
+                    diagnostics$status[
+                        diagnostics$requested_model != "auto"
+                    ] %in% c(
+
+                        "generated",
+
+                        "fallback_generated"
+
+                    )
+
+                )
+
+            ) {
+
+                "generated"
+
+            } else {
+
+                "partially_generated"
+
+            }
+
+            generation$diagnostics$engine_status =
+
+                generation$status
+
+        }
+
+    }
+
+    generation$diagnostics$distribution_selection = list(
+
+        variables = diagnostics,
+
+        reference_fitting = fitting,
+
+        summary = list(
+
+            automatic = length(automatic),
+
+            explicit = length(specifications),
+
+            fitted = sum(
+
+                diagnostics$fitted,
+
+                na.rm = TRUE
+
+            ),
+
+            fit_failed = sum(
+
+                diagnostics$status == "fit_failed"
+
+            ),
+
+            fallbacks = sum(
+
+                diagnostics$status == "fallback_generated"
+
+            )
+
+        ),
+
+        local_only = TRUE,
+
+        fitted_models_retained = FALSE,
+
+        original_records_retained = FALSE
+
+    )
+
+    list(
+
+        data = synthetic,
+
+        generation = generation
+
+    )
 }

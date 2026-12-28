@@ -2373,3 +2373,539 @@ test_that(
 
     }
 )
+
+
+#### 7. Public Distribution Selection ####
+
+###### 7.1. Distribution Compatibility ####
+
+test_that(
+    "Public distribution compatibility respects statistical types",
+    {
+
+        expect_true(
+
+            .anon_public_distribution_compatible(
+
+                "normal",
+
+                "continuous"
+
+            )
+
+        )
+
+        expect_true(
+
+            .anon_public_distribution_compatible(
+
+                "poisson",
+
+                "count"
+
+            )
+
+        )
+
+        expect_true(
+
+            .anon_public_distribution_compatible(
+
+                "beta",
+
+                "proportion"
+
+            )
+
+        )
+
+        expect_true(
+
+            .anon_public_distribution_compatible(
+
+                "discretised_normal",
+
+                "discrete"
+
+            )
+
+        )
+
+        expect_false(
+
+            .anon_public_distribution_compatible(
+
+                "normal",
+
+                "nominal"
+
+            )
+
+        )
+
+        expect_false(
+
+            .anon_public_distribution_compatible(
+
+                "poisson",
+
+                "continuous"
+
+            )
+
+        )
+
+        expect_false(
+
+            .anon_public_distribution_compatible(
+
+                "normal",
+
+                "identifier"
+
+            )
+
+        )
+
+    }
+)
+
+
+###### 7.2. Explicit Distribution Specifications ####
+
+test_that(
+    "Explicit distribution specifications are normalised correctly",
+    {
+
+        result = .anon_public_distribution_specs(
+
+            methods = list(
+
+                income = list(
+
+                    method = "lognormal",
+
+                    arguments = list(
+
+                        fallback = "auto"
+
+                    )
+
+                ),
+
+                children = "poisson",
+
+                height = "auto"
+
+            )
+
+        )
+
+        expect_identical(
+
+            names(result),
+
+            c("income", "children")
+
+        )
+
+        expect_identical(
+
+            result$income$model,
+
+            "lognormal"
+
+        )
+
+        expect_identical(
+
+            result$income$fallback,
+
+            "auto"
+
+        )
+
+        expect_identical(
+
+            result$children$model,
+
+            "poisson"
+
+        )
+
+        expect_identical(
+
+            result$children$fallback,
+
+            "none"
+
+        )
+
+        expect_length(
+
+            result$income$arguments,
+
+            0
+
+        )
+
+    }
+)
+
+
+###### 7.3. Distribution Validation ####
+
+test_that(
+    "Explicit distribution overrides are validated",
+    {
+
+        expect_true(
+
+            .anon_validate_public_distribution_methods(
+
+                methods = list(
+
+                    income = "normal"
+
+                ),
+
+                method = "independent"
+
+            )
+
+        )
+
+        expect_error(
+
+            .anon_validate_public_distribution_methods(
+
+                methods = list(
+
+                    income = "normal"
+
+                ),
+
+                method = "conditional"
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+        expect_error(
+
+            .anon_validate_public_distribution_methods(
+
+                methods = list(
+
+                    income = "invalid"
+
+                ),
+
+                method = "independent"
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+        expect_error(
+
+            .anon_validate_public_distribution_methods(
+
+                methods = list(
+
+                    share_a = "beta"
+
+                ),
+
+                method = "independent",
+
+                compositions = list(
+
+                    shares = c(
+
+                        "share_a",
+
+                        "share_b"
+
+                    )
+
+                )
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+    }
+)
+
+
+###### 7.4. Distribution Override Seed ####
+
+test_that(
+    "Distribution override seeds are deterministic and distinct",
+    {
+
+        expect_identical(
+
+            .anon_public_distribution_seed(123, 1),
+
+            .anon_public_distribution_seed(123, 1)
+
+        )
+
+        expect_false(
+
+            identical(
+
+                .anon_public_distribution_seed(123, 1),
+
+                .anon_public_distribution_seed(123, 2)
+
+            )
+
+        )
+
+        expect_null(
+
+            .anon_public_distribution_seed(NULL, 1)
+
+        )
+
+    }
+)
+
+
+###### 7.5. Normal Distribution Override ####
+
+test_that(
+    "Explicit normal distribution generation succeeds",
+    {
+
+        x = seq(
+
+            150.1,
+
+            190.1,
+
+            length.out = 100
+
+        )
+
+        result = .anon_execute_distribution_override(
+
+            x = x,
+
+            type = "continuous",
+
+            specification = list(
+
+                model = "normal",
+
+                arguments = list(),
+
+                fallback = "none"
+
+            ),
+
+            n = 200,
+
+            seed = 123
+
+        )
+
+        expect_identical(
+
+            result$status,
+
+            "generated"
+
+        )
+
+        expect_true(result$fitted)
+
+        expect_identical(
+
+            result$actual_model,
+
+            "normal"
+
+        )
+
+        expect_length(result$values, 200)
+
+        expect_true(
+
+            all(is.finite(result$values))
+
+        )
+
+    }
+)
+
+
+###### 7.6. Count Distribution Override ####
+
+test_that(
+    "Explicit count generation preserves count boundaries",
+    {
+
+        result = .anon_execute_distribution_override(
+
+            x = rep(0:5, 20),
+
+            type = "count",
+
+            specification = list(
+
+                model = "poisson",
+
+                arguments = list(),
+
+                fallback = "none"
+
+            ),
+
+            n = 200,
+
+            seed = 123
+
+        )
+
+        expect_identical(
+
+            result$status,
+
+            "generated"
+
+        )
+
+        expect_identical(
+
+            result$actual_model,
+
+            "poisson"
+
+        )
+
+        expect_length(result$values, 200)
+
+        expect_true(
+
+            all(result$values >= 0)
+
+        )
+
+        expect_true(
+
+            all(result$values == round(result$values))
+
+        )
+
+    }
+)
+
+
+###### 7.7. Invalid Distribution Compatibility ####
+
+test_that(
+    "Incompatible distribution overrides produce no observations",
+    {
+
+        result = .anon_execute_distribution_override(
+
+            x = rep(0:5, 20),
+
+            type = "count",
+
+            specification = list(
+
+                model = "normal",
+
+                arguments = list(),
+
+                fallback = "none"
+
+            ),
+
+            n = 200,
+
+            seed = 123
+
+        )
+
+        expect_identical(
+
+            result$status,
+
+            "incompatible"
+
+        )
+
+        expect_false(result$fitted)
+
+        expect_null(result$values)
+
+    }
+)
+
+
+###### 7.8. Automatic Distribution Fitting Diagnostics ####
+
+test_that(
+    "Automatic distribution diagnostics report selected models",
+    {
+
+        dat = data.frame(
+
+            income = rep(
+
+                seq(
+
+                    20000.5,
+
+                    80000.5,
+
+                    length.out = 60
+
+                ),
+
+                2
+
+            )
+
+        )
+
+        result =
+
+            .anon_public_distribution_fit_diagnostics(
+
+                data = dat
+
+            )
+
+        expect_s3_class(result, "data.frame")
+
+        expect_identical(
+
+            result$variable,
+
+            "income"
+
+        )
+
+        expect_true(result$fitted)
+
+        expect_false(
+
+            is.na(result$selected_model)
+
+        )
+
+    }
+)
