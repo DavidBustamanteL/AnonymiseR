@@ -1053,3 +1053,33 @@
 * Introduced no additional runtime dependencies.
 * Added 61 passing test assertions.
 * Full test suite: 4,995 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+## Stage 20A.5 — Bayesian Categorical Generation
+
+* Integrated existing Bayesian categorical generation into the public anonymise() interface.
+* Added explicit Dirichlet-Categorical and Beta-Bernoulli method specifications.
+* Implemented automatic resolution of categorical method aliases.
+* Integrated configurable symmetric Bayesian prior concentrations.
+* Added alpha as an alternative to prior specification.
+* Implemented validation of mutually exclusive prior arguments.
+* Integrated posterior predictive generation using posterior draws or posterior means.
+* Added statistical type and categorical method compatibility validation.
+* Integrated nominal, ordinal, logical and binary variable generation.
+* Preserved supported categorical classes and declared factor ordering.
+* Preserved logical and binary variable semantics.
+* Implemented generated categorical value validation.
+* Preserved rare-category suppression safeguards.
+* Prevented deterministic special-variable generation from bypassing constant-category protection.
+* Implemented explicit authorisation of constant-category generation.
+* Preserved identifier protection during Bayesian categorical model fitting.
+* Integrated mixed numerical and Bayesian categorical method overrides.
+* Added categorical generation and posterior estimation diagnostics.
+* Distinguished automatic and explicitly requested categorical generation.
+* Distinguished default and user-specified prior configurations.
+* Prevented unauthorised categorical generation fallbacks.
+* Prevented original category counts, fitted models and posterior parameters from being retained in public diagnostics.
+* Preserved existing generation integrity and export restrictions.
+* Introduced no additional runtime dependencies.
+* Added 75 passing test assertions.
+* Full test suite: 5,070 passed, 0 failures, 0 warnings, 0 skipped.

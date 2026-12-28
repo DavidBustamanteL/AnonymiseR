@@ -7843,6 +7843,155 @@ result_20a4_fallback$generation$diagnostics$
     distribution_selection
 
 
+###### 8.223. Public Bayesian Categorical Generation ####
+
+result_20a5 = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    methods = list(
+
+        gender = list(
+
+            method = "dirichlet",
+
+            alpha = 1
+
+        ),
+
+        education = list(
+
+            method = "dirichlet",
+
+            prior = 2
+
+        ),
+
+        employed = list(
+
+            method = "beta_bernoulli",
+
+            prior = c(1, 1)
+
+        )
+
+    ),
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+head(result_20a5$data)
+
+str(result_20a5$data)
+
+
+###### 8.224. Bayesian Categorical Generation Diagnostics ####
+
+categorical_diagnostics_20a5 =
+
+    result_20a5$generation$diagnostics$
+        categorical_generation
+
+categorical_diagnostics_20a5$variables
+
+categorical_diagnostics_20a5$summary
+
+
+###### 8.225. Posterior Probability Generation ####
+
+result_20a5_posterior = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    methods = list(
+
+        gender = list(
+
+            method = "dirichlet",
+
+            prior = 1,
+
+            probabilities = "posterior_mean"
+
+        )
+
+    ),
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+result_20a5_posterior$generation$diagnostics$
+    categorical_generation
+
+
+###### 8.226. Mixed Numerical and Bayesian Generation ####
+
+result_20a5_mixed = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    methods = list(
+
+        income = "lognormal",
+
+        height = "normal",
+
+        children = "poisson",
+
+        gender = "dirichlet",
+
+        education = "dirichlet",
+
+        employed = "beta_bernoulli"
+
+    ),
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+result_20a5_mixed$generation$diagnostics$
+    distribution_selection
+
+result_20a5_mixed$generation$diagnostics$
+    categorical_generation
+
+
+###### 8.227. Categorical Class Preservation ####
+
+str(result_20a5$data$gender)
+
+str(result_20a5$data$education)
+
+str(result_20a5$data$employed)
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####

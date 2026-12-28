@@ -5236,3 +5236,508 @@ test_that(
 
     }
 )
+
+
+#### 47. Public Bayesian Categorical Integration ####
+
+###### 47.1. Explicit Dirichlet Generation ####
+
+test_that(
+    "Public generation supports explicit Dirichlet methods",
+    {
+
+        dat = data.frame(
+
+            education = ordered(
+
+                rep(
+
+                    c("Low", "Medium", "High"),
+
+                    each = 40
+
+                ),
+
+                levels = c(
+
+                    "Low",
+
+                    "Medium",
+
+                    "High"
+
+                )
+
+            )
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 200,
+
+            methods = list(
+
+                education = list(
+
+                    method = "dirichlet",
+
+                    alpha = 2,
+
+                    probabilities = "posterior_mean"
+
+                )
+
+            ),
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        diagnostics =
+
+            result$generation$diagnostics$
+                categorical_generation
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_equal(
+
+            nrow(result$data),
+
+            200
+
+        )
+
+        expect_true(
+
+            is.ordered(result$data$education)
+
+        )
+
+        expect_identical(
+
+            levels(result$data$education),
+
+            levels(dat$education)
+
+        )
+
+        expect_identical(
+
+            diagnostics$variables$requested_model,
+
+            "dirichlet"
+
+        )
+
+        expect_identical(
+
+            diagnostics$variables$actual_model,
+
+            "dirichlet_categorical"
+
+        )
+
+        expect_true(
+
+            diagnostics$variables$user_prior
+
+        )
+
+        expect_true(
+
+            diagnostics$variables$posterior_estimated
+
+        )
+
+        expect_identical(
+
+            diagnostics$variables$probabilities,
+
+            "posterior_mean"
+
+        )
+
+        expect_false(
+
+            diagnostics$posterior_parameters_retained
+
+        )
+
+        expect_false(
+
+            result$metadata$export_eligible
+
+        )
+
+    }
+)
+
+
+###### 47.2. Explicit Public Beta-Bernoulli Generation ####
+
+test_that(
+    "Public generation supports Beta-Bernoulli methods",
+    {
+
+        dat = data.frame(
+
+            employed = rep(
+
+                c(TRUE, FALSE),
+
+                times = c(80, 40)
+
+            )
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 200,
+
+            methods = list(
+
+                employed = list(
+
+                    method = "beta_bernoulli",
+
+                    prior = 1
+
+                )
+
+            ),
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        diagnostics =
+
+            result$generation$diagnostics$
+                categorical_generation
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_type(
+
+            result$data$employed,
+
+            "logical"
+
+        )
+
+        expect_length(
+
+            result$data$employed,
+
+            200
+
+        )
+
+        expect_identical(
+
+            diagnostics$variables$actual_model,
+
+            "beta_bernoulli"
+
+        )
+
+        expect_true(
+
+            diagnostics$variables$posterior_estimated
+
+        )
+
+        expect_true(
+
+            diagnostics$variables$user_prior
+
+        )
+
+        expect_true(
+
+            result$generation$categorical$
+                observations_generated
+
+        )
+
+    }
+)
+
+
+###### 47.3. Mixed Numerical and Categorical Overrides ####
+
+test_that(
+    "Public generation combines numerical and Bayesian categorical methods",
+    {
+
+        dat = data.frame(
+
+            income = rep(
+
+                seq(
+
+                    20000.5,
+
+                    80000.5,
+
+                    length.out = 60
+
+                ),
+
+                2
+
+            ),
+
+            country = factor(
+
+                rep(
+
+                    c("A", "B", "C"),
+
+                    each = 40
+
+                )
+
+            ),
+
+            employed = rep(
+
+                c(TRUE, FALSE),
+
+                60
+
+            )
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 200,
+
+            methods = list(
+
+                income = "lognormal",
+
+                country = list(
+
+                    method = "dirichlet",
+
+                    prior = 1
+
+                ),
+
+                employed = "beta_bernoulli"
+
+            ),
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_identical(
+
+            names(result$data),
+
+            names(dat)
+
+        )
+
+        expect_equal(
+
+            nrow(result$data),
+
+            200
+
+        )
+
+        expect_true(
+
+            all(result$data$income > 0)
+
+        )
+
+        expect_true(
+
+            is.factor(result$data$country)
+
+        )
+
+        expect_true(
+
+            is.logical(result$data$employed)
+
+        )
+
+        expect_identical(
+
+            result$generation$diagnostics$
+                distribution_selection$variables$
+                    actual_model,
+
+            c(
+
+                "lognormal",
+
+                "dirichlet_categorical",
+
+                "beta_bernoulli"
+
+            )
+
+        )
+
+        expect_equal(
+
+            result$generation$diagnostics$
+                categorical_generation$summary$explicit,
+
+            2
+
+        )
+
+    }
+)
+
+
+###### 47.4. Automatic Categorical Generation Diagnostics ####
+
+test_that(
+    "Automatic categorical generation produces public diagnostics",
+    {
+
+        dat = data.frame(
+
+            country = factor(
+
+                rep(
+
+                    c("A", "B", "C"),
+
+                    each = 40
+
+                )
+
+            ),
+
+            employed = rep(
+
+                c(TRUE, FALSE),
+
+                60
+
+            )
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 100,
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        diagnostics =
+
+            result$generation$diagnostics$
+                categorical_generation
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_equal(
+
+            diagnostics$summary$automatic,
+
+            2
+
+        )
+
+        expect_equal(
+
+            diagnostics$summary$generated,
+
+            2
+
+        )
+
+        expect_true(
+
+            all(diagnostics$variables$generated)
+
+        )
+
+        expect_false(
+
+            diagnostics$category_counts_retained
+
+        )
+
+        expect_false(
+
+            diagnostics$fitted_models_retained
+
+        )
+
+    }
+)

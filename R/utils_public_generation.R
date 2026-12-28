@@ -724,6 +724,44 @@
 
     generation = distribution_result$generation
 
+        generation$diagnostics$categorical_generation =
+
+        .anon_public_categorical_diagnostics(
+
+            type_plan = type_plan,
+
+            data = synthetic,
+
+            methods = selection$methods,
+
+            distribution_diagnostics =
+
+                generation$diagnostics$
+                    distribution_selection$variables
+
+        )
+
+    generation$categorical$performed = any(
+
+        generation$diagnostics$
+            categorical_generation$variables$generated
+
+    )
+
+    generation$categorical$posterior_estimated = any(
+
+        generation$diagnostics$
+            categorical_generation$variables$
+                posterior_estimated,
+
+        na.rm = TRUE
+
+    )
+
+    generation$categorical$observations_generated =
+
+        generation$categorical$performed
+
     type_outcomes = .anon_assess_public_type_outcomes(
 
         plan = type_plan,
@@ -1787,11 +1825,29 @@
 
         information$eligible &
 
-        information$family %in% c(
+        (
 
-            "constant",
+            information$family == "all_missing" |
 
-            "all_missing"
+            (
+
+                information$family == "constant" &
+
+                !information$type %in% c(
+
+                    "binary",
+
+                    "logical",
+
+                    "nominal",
+
+                    "ordinal",
+
+                    "text"
+
+                )
+
+            )
 
         )
 
@@ -2049,8 +2105,11 @@
 ) {
 
     if (
+
         is.null(methods) ||
+
         length(methods) == 0L
+
     ) {
 
         return(list())
@@ -2086,6 +2145,28 @@
         } else {
 
             NULL
+
+        }
+
+        if (
+
+            is.null(arguments) &&
+
+            is.list(specification)
+
+        ) {
+
+            arguments = specification[
+
+                setdiff(
+
+                    names(specification),
+
+                    c("method", "arguments")
+
+                )
+
+            ]
 
         }
 
@@ -2130,6 +2211,7 @@
 ) {
 
     specifications =
+
         .anon_public_distribution_specs(methods)
 
     if (length(specifications) == 0L) {
@@ -2139,6 +2221,7 @@
     }
 
     if (
+
         !identical(
 
             .anon_resolve_generation_method(method),
@@ -2146,13 +2229,14 @@
             "independent"
 
         )
+
     ) {
 
         .anon_error(
 
             message = paste0(
 
-                "Explicit numerical distribution overrides ",
+                "Explicit statistical method overrides ",
                 "currently require independent generation."
 
             ),
@@ -2163,13 +2247,27 @@
 
     }
 
-    supported = unique(
+    numerical = unique(
 
         unlist(
 
             .anon_public_distribution_models(),
 
             use.names = FALSE
+
+        )
+
+    )
+
+    categorical = .anon_public_categorical_methods()
+
+    supported = unique(
+
+        c(
+
+            numerical,
+
+            categorical
 
         )
 
@@ -2197,7 +2295,7 @@
 
                 message = paste0(
 
-                    "Unsupported public distribution method ",
+                    "Unsupported public statistical method ",
                     "for variable: ",
                     variable,
                     "."
@@ -2211,10 +2309,11 @@
         }
 
         if (
-            !specification$fallback %in% c(
-                "none",
-                "auto"
-            )
+
+            !specification$fallback %in%
+
+                c("none", "auto")
+
         ) {
 
             .anon_error(
@@ -2240,7 +2339,7 @@
 
                 message = paste0(
 
-                    "Individual distribution overrides ",
+                    "Individual statistical overrides ",
                     "cannot be applied to composition ",
                     "components: ",
                     variable,
@@ -2254,32 +2353,76 @@
 
         }
 
-        supplied = names(specification$arguments)
+        if (specification$model %in% categorical) {
 
-        available = setdiff(
+            if (
 
-            names(formals(.anon_fit_model)),
+                !identical(
 
-            c("x", "model", "...")
+                    specification$fallback,
 
-        )
+                    "none"
 
-        if (!all(supplied %in% available)) {
+                )
 
-            .anon_error(
+            ) {
 
-                message = paste0(
+                .anon_error(
 
-                    "Unsupported distribution fitting ",
-                    "arguments for variable: ",
-                    variable,
-                    "."
+                    message = paste0(
 
-                ),
+                        "Automatic fallback is not available ",
+                        "for explicit Bayesian categorical ",
+                        "generation."
 
-                code = "ANON-G013"
+                    ),
+
+                    code = "ANON-G013"
+
+                )
+
+            }
+
+            .anon_public_categorical_config(
+
+                arguments = specification$arguments
 
             )
+
+        } else {
+
+            supplied = names(
+
+                specification$arguments
+
+            )
+
+            available = setdiff(
+
+                names(formals(.anon_fit_model)),
+
+                c("x", "model", "...")
+
+            )
+
+            if (!all(supplied %in% available)) {
+
+                .anon_error(
+
+                    message = paste0(
+
+                        "Unsupported distribution fitting ",
+                        "arguments for variable: ",
+                        variable,
+                        "."
+
+                    ),
+
+                    code = "ANON-G013"
+
+                )
+
+            }
 
         }
 
@@ -2724,6 +2867,14 @@
 
         ),
 
+        posterior_estimated = rep(
+
+            NA,
+
+            nrow(information)
+
+        ),
+
         fallback = rep(
 
             "none",
@@ -2850,25 +3001,76 @@
 
             }
 
-            generated = .anon_execute_distribution_override(
+            variable_seed = .anon_public_distribution_seed(
 
-                x = data[[variable]],
+                seed = seed,
 
-                type = information$type[index],
+                index = index
 
-                specification = specification,
+            )
 
-                n = n,
+            generated = if (
 
-                seed = .anon_public_distribution_seed(
+                specification$model %in%
 
-                    seed = seed,
+                    .anon_public_categorical_methods()
 
-                    index = index
+            ) {
+
+                .anon_execute_categorical_override(
+
+                    x = data[[variable]],
+
+                    variable = variable,
+
+                    type = information$type[index],
+
+                    specification = specification,
+
+                    n = n,
+
+                    seed = variable_seed,
+
+                    potential_identifier =
+
+                        information$
+                            potential_identifier[index]
 
                 )
 
-            )
+            } else {
+
+                .anon_execute_distribution_override(
+
+                    x = data[[variable]],
+
+                    type = information$type[index],
+
+                    specification = specification,
+
+                    n = n,
+
+                    seed = variable_seed
+
+                )
+
+            }
+
+            if (
+
+                !is.null(
+
+                    generated$posterior_estimated
+
+                )
+
+            ) {
+
+                diagnostics$posterior_estimated[index] =
+
+                    generated$posterior_estimated
+
+            }
 
             diagnostics$fitted[index] =
 
@@ -3082,6 +3284,797 @@
         data = synthetic,
 
         generation = generation
+
+    )
+}
+
+
+#### 10. Public Bayesian Categorical Generation ####
+
+###### 10.1. Supported Public Categorical Methods ####
+
+.anon_public_categorical_methods = function() {
+
+    c(
+
+        "dirichlet",
+
+        "dirichlet_categorical",
+
+        "beta_bernoulli"
+
+    )
+}
+
+
+###### 10.2. Resolve Categorical Method Identifiers ####
+
+.anon_resolve_public_categorical_method = function(
+    method
+) {
+
+    if (identical(method, "dirichlet")) {
+
+        return("dirichlet_categorical")
+
+    }
+
+    method
+}
+
+
+###### 10.3. Public Categorical Configuration ####
+
+.anon_public_categorical_config = function(
+    arguments = list()
+) {
+
+    if (is.null(arguments)) {
+
+        arguments = list()
+
+    }
+
+    if (
+        !is.null(arguments$alpha) &&
+        !is.null(arguments$prior)
+    ) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "Specify either alpha or prior, ",
+                "but not both."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    if (!is.null(arguments$alpha)) {
+
+        arguments$prior = arguments$alpha
+
+        arguments$alpha = NULL
+
+    }
+
+    supported = names(
+
+        formals(.anon_categorical_config)
+
+    )
+
+    if (!all(names(arguments) %in% supported)) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "Unsupported Bayesian categorical ",
+                "generation arguments."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    do.call(
+
+        what = .anon_categorical_config,
+
+        args = arguments
+
+    )
+}
+
+
+###### 10.4. Resolve Categorical Fitting Type ####
+
+.anon_public_categorical_fitting_type = function(
+    x,
+    type,
+    method
+) {
+
+    method = .anon_resolve_public_categorical_method(
+
+        method
+
+    )
+
+    if (
+        identical(method, "beta_bernoulli") &&
+        type %in% c("binary", "logical")
+    ) {
+
+        return("binary")
+
+    }
+
+    if (
+        identical(method, "dirichlet_categorical") &&
+        type %in% c("nominal", "ordinal")
+    ) {
+
+        return(type)
+
+    }
+
+    if (
+        identical(method, "dirichlet_categorical") &&
+        identical(type, "binary") &&
+        (
+            is.factor(x) ||
+            is.character(x)
+        )
+    ) {
+
+        if (is.ordered(x)) {
+
+            return("ordinal")
+
+        }
+
+        return("nominal")
+
+    }
+
+    NULL
+}
+
+
+###### 10.5. Validate Generated Categorical Values ####
+
+.anon_validate_public_categorical_values = function(
+    original,
+    generated,
+    n
+) {
+
+    if (
+
+        is.null(generated) ||
+
+        length(generated) != n ||
+
+        anyNA(generated)
+
+    ) {
+
+        return(FALSE)
+
+    }
+
+    observed = unique(
+
+        as.character(
+
+            original[!is.na(original)]
+
+        )
+
+    )
+
+    if (
+
+        !all(
+
+            as.character(generated) %in%
+
+                observed
+
+        )
+
+    ) {
+
+        return(FALSE)
+
+    }
+
+    if (is.factor(original)) {
+
+        if (!is.factor(generated)) {
+
+            return(FALSE)
+
+        }
+
+        if (
+
+            !identical(
+
+                is.ordered(original),
+
+                is.ordered(generated)
+
+            )
+
+        ) {
+
+            return(FALSE)
+
+        }
+
+        expected_levels = levels(original)[
+
+            levels(original) %in%
+
+                levels(generated)
+
+        ]
+
+        if (
+
+            !identical(
+
+                levels(generated),
+
+                expected_levels
+
+            )
+
+        ) {
+
+            return(FALSE)
+
+        }
+
+    }
+
+    if (
+        is.logical(original) &&
+        !is.logical(generated)
+    ) {
+
+        return(FALSE)
+
+    }
+
+    if (
+        is.character(original) &&
+        !is.character(generated)
+    ) {
+
+        return(FALSE)
+
+    }
+
+    if (
+        is.numeric(original) &&
+        !is.numeric(generated)
+    ) {
+
+        return(FALSE)
+
+    }
+
+    TRUE
+}
+
+
+###### 10.6. Execute Bayesian Categorical Override ####
+
+.anon_execute_categorical_override = function(
+    x,
+    variable,
+    type,
+    specification,
+    n,
+    seed = NULL,
+    potential_identifier = FALSE
+) {
+
+    result = list(
+
+        status = "not_generated",
+
+        requested_model = specification$model,
+
+        actual_model = NA_character_,
+
+        fitted = FALSE,
+
+        posterior_estimated = FALSE,
+
+        values = NULL
+
+    )
+
+    if (
+
+        isTRUE(potential_identifier) ||
+
+        identical(type, "identifier")
+
+    ) {
+
+        result$status = "ineligible"
+
+        return(result)
+
+    }
+
+    fitting_type =
+
+        .anon_public_categorical_fitting_type(
+
+            x = x,
+
+            type = type,
+
+            method = specification$model
+
+        )
+
+    if (is.null(fitting_type)) {
+
+        result$status = "incompatible"
+
+        return(result)
+
+    }
+
+    config = .anon_public_categorical_config(
+
+        arguments = specification$arguments
+
+    )
+
+    fitted = tryCatch(
+
+        .anon_fit_categorical(
+
+            x = x,
+
+            variable = variable,
+
+            type = fitting_type,
+
+            potential_identifier = potential_identifier,
+
+            config = config
+
+        ),
+
+        error = function(e) NULL
+
+    )
+
+    if (
+
+        is.null(fitted) ||
+
+        !isTRUE(fitted$fitted)
+
+    ) {
+
+        result$status = "fit_failed"
+
+        return(result)
+
+    }
+
+    result$fitted = TRUE
+
+    requested_model =
+
+        .anon_resolve_public_categorical_method(
+
+            specification$model
+
+        )
+
+    compatible_model = (
+
+        identical(
+
+            fitted$model,
+
+            requested_model
+
+        ) ||
+
+        (
+
+            identical(
+
+                fitted$model,
+
+                "constant_category"
+
+            ) &&
+
+            isTRUE(config$allow_constant)
+
+        )
+
+    )
+
+    if (!compatible_model) {
+
+        result$status = "incompatible"
+
+        return(result)
+
+    }
+
+    result$posterior_estimated =
+
+        !is.null(fitted$posterior) &&
+
+        fitted$model %in% c(
+
+            "dirichlet_categorical",
+
+            "beta_bernoulli"
+
+        )
+
+    generated = tryCatch(
+
+        .anon_generate_categorical_variable(
+
+            fitted = fitted,
+
+            n = n,
+
+            seed = seed,
+
+            config = config
+
+        ),
+
+        error = function(e) NULL
+
+    )
+
+    if (
+
+        is.null(generated) ||
+
+        !identical(
+
+            generated$status,
+
+            "generated"
+
+        )
+
+    ) {
+
+        result$status = "generation_failed"
+
+        return(result)
+
+    }
+
+    valid = .anon_validate_public_categorical_values(
+
+        original = x,
+
+        generated = generated$values,
+
+        n = n
+
+    )
+
+    if (!valid) {
+
+        result$status = "invalid_output"
+
+        return(result)
+
+    }
+
+    result$status = "generated"
+
+    result$actual_model = fitted$model
+
+    result$values = generated$values
+
+    result
+}
+
+
+###### 10.7. Construct Public Categorical Diagnostics ####
+
+.anon_public_categorical_diagnostics = function(
+    type_plan,
+    data,
+    methods,
+    distribution_diagnostics
+) {
+
+    specifications =
+
+        .anon_public_distribution_specs(methods)
+
+    information = type_plan$variables
+
+    categorical = information[
+
+        information$type %in% c(
+
+            "binary",
+
+            "logical",
+
+            "nominal",
+
+            "ordinal"
+
+        ),
+
+        ,
+
+        drop = FALSE
+
+    ]
+
+    generated = if (is.data.frame(data)) {
+
+        names(data)
+
+    } else {
+
+        character(0)
+
+    }
+
+    diagnostics = data.frame(
+
+        variable = categorical$variable,
+
+        type = categorical$type,
+
+        requested_model = rep(
+
+            "auto",
+
+            nrow(categorical)
+
+        ),
+
+        actual_model = rep(
+
+            NA_character_,
+
+            nrow(categorical)
+
+        ),
+
+        explicit = rep(
+
+            FALSE,
+
+            nrow(categorical)
+
+        ),
+
+        user_prior = rep(
+
+            FALSE,
+
+            nrow(categorical)
+
+        ),
+
+        posterior_estimated = rep(
+
+            NA,
+
+            nrow(categorical)
+
+        ),
+
+        probabilities = rep(
+
+            NA_character_,
+
+            nrow(categorical)
+
+        ),
+
+        eligible = categorical$eligible,
+
+        generated = categorical$variable %in%
+
+            generated,
+
+        status = rep(
+
+            "not_generated",
+
+            nrow(categorical)
+
+        ),
+
+        stringsAsFactors = FALSE
+
+    )
+
+    for (i in seq_len(nrow(categorical))) {
+
+        variable = categorical$variable[i]
+
+        specification = specifications[[variable]]
+
+        diagnostics$status[i] = if (
+
+            !categorical$eligible[i]
+
+        ) {
+
+            "ineligible"
+
+        } else if (
+
+            diagnostics$generated[i]
+
+        ) {
+
+            "generated"
+
+        } else {
+
+            "not_generated"
+
+        }
+
+        if (is.null(specification)) {
+
+            next
+
+        }
+
+        if (
+
+            !specification$model %in%
+
+                .anon_public_categorical_methods()
+
+        ) {
+
+            next
+
+        }
+
+        diagnostics$explicit[i] = TRUE
+
+        diagnostics$requested_model[i] =
+
+            specification$model
+
+        diagnostics$user_prior[i] = (
+
+            !is.null(specification$arguments$alpha) ||
+
+            !is.null(specification$arguments$prior)
+
+        )
+
+        config = .anon_public_categorical_config(
+
+            arguments = specification$arguments
+
+        )
+
+        diagnostics$probabilities[i] =
+
+            config$probabilities
+
+        if (
+            is.data.frame(distribution_diagnostics)
+        ) {
+
+            index = match(
+
+                variable,
+
+                distribution_diagnostics$variable
+
+            )
+
+            if (!is.na(index)) {
+
+                diagnostics$actual_model[i] =
+
+                    distribution_diagnostics$
+                        actual_model[index]
+
+                diagnostics$status[i] =
+
+                    distribution_diagnostics$
+                        status[index]
+
+                if (
+
+                    "posterior_estimated" %in%
+
+                        names(distribution_diagnostics)
+
+                ) {
+
+                    diagnostics$posterior_estimated[i] =
+
+                        distribution_diagnostics$
+                            posterior_estimated[index]
+
+                }
+
+            }
+
+        }
+
+    }
+
+    list(
+
+        variables = diagnostics,
+
+        summary = list(
+
+            requested = nrow(diagnostics),
+
+            eligible = sum(diagnostics$eligible),
+
+            generated = sum(diagnostics$generated),
+
+            omitted = sum(!diagnostics$generated),
+
+            explicit = sum(diagnostics$explicit),
+
+            automatic = sum(!diagnostics$explicit),
+
+            user_priors = sum(diagnostics$user_prior),
+
+            posterior_estimated = sum(
+
+                diagnostics$posterior_estimated,
+
+                na.rm = TRUE
+
+            )
+
+        ),
+
+        local_only = TRUE,
+
+        original_records_retained = FALSE,
+
+        fitted_models_retained = FALSE,
+
+        category_counts_retained = FALSE,
+
+        posterior_parameters_retained = FALSE
 
     )
 }

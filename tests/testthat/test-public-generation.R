@@ -2909,3 +2909,715 @@ test_that(
 
     }
 )
+
+
+#### 8. Public Bayesian Categorical Generation ####
+
+###### 8.1. Categorical Method Resolution ####
+
+test_that(
+    "Public categorical method aliases resolve correctly",
+    {
+
+        expect_identical(
+
+            .anon_resolve_public_categorical_method(
+
+                "dirichlet"
+
+            ),
+
+            "dirichlet_categorical"
+
+        )
+
+        expect_identical(
+
+            .anon_resolve_public_categorical_method(
+
+                "dirichlet_categorical"
+
+            ),
+
+            "dirichlet_categorical"
+
+        )
+
+        expect_identical(
+
+            .anon_resolve_public_categorical_method(
+
+                "beta_bernoulli"
+
+            ),
+
+            "beta_bernoulli"
+
+        )
+
+    }
+)
+
+
+###### 8.2. Bayesian Prior Specification ####
+
+test_that(
+    "Public categorical prior specifications are normalised",
+    {
+
+        alpha_config =
+
+            .anon_public_categorical_config(
+
+                arguments = list(
+
+                    alpha = 2
+
+                )
+
+            )
+
+        prior_config =
+
+            .anon_public_categorical_config(
+
+                arguments = list(
+
+                    prior = 2
+
+                )
+
+            )
+
+        expect_identical(
+
+            alpha_config,
+
+            prior_config
+
+        )
+
+        expect_equal(
+
+            alpha_config$prior,
+
+            2
+
+        )
+
+        expect_error(
+
+            .anon_public_categorical_config(
+
+                arguments = list(
+
+                    alpha = 1,
+
+                    prior = 2
+
+                )
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+        expect_error(
+
+            .anon_public_categorical_config(
+
+                arguments = list(
+
+                    invalid = TRUE
+
+                )
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+    }
+)
+
+
+###### 8.3. Posterior Probability Strategies ####
+
+test_that(
+    "Public categorical configuration supports posterior strategies",
+    {
+
+        posterior_draw =
+
+            .anon_public_categorical_config(
+
+                arguments = list(
+
+                    probabilities = "posterior_draw"
+
+                )
+
+            )
+
+        posterior_mean =
+
+            .anon_public_categorical_config(
+
+                arguments = list(
+
+                    probabilities = "posterior_mean"
+
+                )
+
+            )
+
+        expect_identical(
+
+            posterior_draw$probabilities,
+
+            "posterior_draw"
+
+        )
+
+        expect_identical(
+
+            posterior_mean$probabilities,
+
+            "posterior_mean"
+
+        )
+
+    }
+)
+
+
+###### 8.4. Nominal Categorical Generation ####
+
+test_that(
+    "Explicit Dirichlet generation preserves nominal factor levels",
+    {
+
+        x = factor(
+
+            rep(
+
+                c("A", "B", "C"),
+
+                times = c(60, 40, 20)
+
+            )
+
+        )
+
+        result = .anon_execute_categorical_override(
+
+            x = x,
+
+            variable = "country",
+
+            type = "nominal",
+
+            specification = list(
+
+                model = "dirichlet",
+
+                arguments = list(
+
+                    alpha = 1
+
+                )
+
+            ),
+
+            n = 200,
+
+            seed = 123
+
+        )
+
+        expect_identical(
+
+            result$status,
+
+            "generated"
+
+        )
+
+        expect_identical(
+
+            result$actual_model,
+
+            "dirichlet_categorical"
+
+        )
+
+        expect_true(result$fitted)
+
+        expect_true(result$posterior_estimated)
+
+        expect_s3_class(result$values, "factor")
+
+        expect_identical(
+
+            levels(result$values),
+
+            levels(x)
+
+        )
+
+        expect_length(result$values, 200)
+
+        expect_true(
+
+            all(result$values %in% levels(x))
+
+        )
+
+    }
+)
+
+
+###### 8.5. Ordinal Categorical Generation ####
+
+test_that(
+    "Explicit Dirichlet generation preserves ordinal factor ordering",
+    {
+
+        x = ordered(
+
+            rep(
+
+                c("Low", "Medium", "High"),
+
+                each = 40
+
+            ),
+
+            levels = c(
+
+                "Low",
+
+                "Medium",
+
+                "High"
+
+            )
+
+        )
+
+        result = .anon_execute_categorical_override(
+
+            x = x,
+
+            variable = "education",
+
+            type = "ordinal",
+
+            specification = list(
+
+                model = "dirichlet",
+
+                arguments = list(
+
+                    prior = 1
+
+                )
+
+            ),
+
+            n = 200,
+
+            seed = 123
+
+        )
+
+        expect_identical(
+
+            result$status,
+
+            "generated"
+
+        )
+
+        expect_true(is.ordered(result$values))
+
+        expect_identical(
+
+            levels(result$values),
+
+            levels(x)
+
+        )
+
+        expect_true(result$posterior_estimated)
+
+        expect_length(result$values, 200)
+
+    }
+)
+
+
+###### 8.6. Beta-Bernoulli Generation ####
+
+test_that(
+    "Explicit Beta-Bernoulli generation preserves logical variables",
+    {
+
+        x = rep(
+
+            c(TRUE, FALSE),
+
+            times = c(80, 40)
+
+        )
+
+        result = .anon_execute_categorical_override(
+
+            x = x,
+
+            variable = "employed",
+
+            type = "binary",
+
+            specification = list(
+
+                model = "beta_bernoulli",
+
+                arguments = list(
+
+                    prior = 1
+
+                )
+
+            ),
+
+            n = 200,
+
+            seed = 123
+
+        )
+
+        expect_identical(
+
+            result$status,
+
+            "generated"
+
+        )
+
+        expect_identical(
+
+            result$actual_model,
+
+            "beta_bernoulli"
+
+        )
+
+        expect_true(result$fitted)
+
+        expect_true(result$posterior_estimated)
+
+        expect_type(result$values, "logical")
+
+        expect_length(result$values, 200)
+
+        expect_false(anyNA(result$values))
+
+    }
+)
+
+
+###### 8.7. Bayesian Categorical Identifier Protection ####
+
+test_that(
+    "Bayesian categorical fitting cannot bypass identifier protection",
+    {
+
+        result = .anon_execute_categorical_override(
+
+            x = factor(rep(c("A", "B"), 60)),
+
+            variable = "identifier",
+
+            type = "nominal",
+
+            specification = list(
+
+                model = "dirichlet",
+
+                arguments = list()
+
+            ),
+
+            n = 200,
+
+            seed = 123,
+
+            potential_identifier = TRUE
+
+        )
+
+        expect_identical(
+
+            result$status,
+
+            "ineligible"
+
+        )
+
+        expect_false(result$fitted)
+
+        expect_false(result$posterior_estimated)
+
+        expect_null(result$values)
+
+    }
+)
+
+
+###### 8.8. Sparse Category Protection ####
+
+test_that(
+    "Public Bayesian generation respects rare-category suppression",
+    {
+
+        x = factor(
+
+            c(
+
+                rep("A", 60),
+
+                rep("B", 59),
+
+                "Rare"
+
+            )
+
+        )
+
+        result = .anon_execute_categorical_override(
+
+            x = x,
+
+            variable = "category",
+
+            type = "nominal",
+
+            specification = list(
+
+                model = "dirichlet",
+
+                arguments = list(
+
+                    min_count = 5
+
+                )
+
+            ),
+
+            n = 500,
+
+            seed = 123
+
+        )
+
+        expect_identical(
+
+            result$status,
+
+            "generated"
+
+        )
+
+        expect_length(result$values, 500)
+
+        expect_false(
+
+            any(
+
+                as.character(result$values) == "Rare"
+
+            )
+
+        )
+
+    }
+)
+
+
+###### 8.9. Categorical Constant Generation Protection ####
+
+test_that(
+    "Special generation does not bypass constant-category protection",
+    {
+
+        initial = list(
+
+            status = "not_generated",
+
+            data = NULL
+
+        )
+
+        result = .anon_complete_special_generation(
+
+            result = initial,
+
+            arguments = list(
+
+                data = data.frame(
+
+                    category = factor(
+
+                        rep("A", 60)
+
+                    )
+
+                ),
+
+                types = list(
+
+                    category = "nominal"
+
+                ),
+
+                n = 100
+
+            )
+
+        )
+
+        expect_identical(
+
+            result,
+
+            initial
+
+        )
+
+    }
+)
+
+
+###### 8.10. Categorical Method Validation ####
+
+test_that(
+    "Explicit categorical methods are validated correctly",
+    {
+
+        expect_true(
+
+            .anon_validate_public_distribution_methods(
+
+                methods = list(
+
+                    gender = "dirichlet",
+
+                    employed = "beta_bernoulli"
+
+                ),
+
+                method = "independent"
+
+            )
+
+        )
+
+        expect_error(
+
+            .anon_validate_public_distribution_methods(
+
+                methods = list(
+
+                    gender = "dirichlet"
+
+                ),
+
+                method = "conditional"
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+        expect_error(
+
+            .anon_validate_public_distribution_methods(
+
+                methods = list(
+
+                    gender = list(
+
+                        method = "dirichlet",
+
+                        fallback = "auto"
+
+                    )
+
+                ),
+
+                method = "independent"
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+    }
+)
+
+
+###### 8.11. Raw Categorical Method Specifications ####
+
+test_that(
+    "Raw categorical method arguments are retained",
+    {
+
+        result = .anon_public_distribution_specs(
+
+            methods = list(
+
+                gender = list(
+
+                    method = "dirichlet",
+
+                    alpha = 2,
+
+                    probabilities = "posterior_mean"
+
+                )
+
+            )
+
+        )
+
+        expect_identical(
+
+            result$gender$model,
+
+            "dirichlet"
+
+        )
+
+        expect_equal(
+
+            result$gender$arguments$alpha,
+
+            2
+
+        )
+
+        expect_identical(
+
+            result$gender$arguments$probabilities,
+
+            "posterior_mean"
+
+        )
+
+    }
+)
