@@ -483,7 +483,7 @@
 
 #### 6. Complete Public Generation ####
 
-.anon_execute_public_generation = function(
+.anon_execute_public_generation_core = function(
     data,
     arguments,
     selection,
@@ -2607,17 +2607,19 @@
 
     }
 
-    as.integer(
+    modulus = as.double(
+        .Machine$integer.max
+    ) + 1
 
-        (
+    derived = (
 
-            as.double(seed) +
+        as.double(seed) +
 
-            104729 * as.double(index)
+        104729 * as.double(index)
 
-        ) %% .Machine$integer.max
+    ) %% modulus
 
-    )
+    as.integer(derived)
 }
 
 
@@ -5649,4 +5651,237 @@
         assessment
 
     generation
+}
+
+
+#### 13. Public Generation Reproducibility ####
+
+
+###### 13.1. Scoped Random Number Generation ####
+
+.anon_with_public_generation_rng = function(
+    seed,
+    fun
+) {
+
+    if (is.null(seed)) {
+
+        return(fun())
+
+    }
+
+    seed_exists = exists(
+
+        ".Random.seed",
+
+        envir = .GlobalEnv,
+
+        inherits = FALSE
+
+    )
+
+    original_seed = if (seed_exists) {
+
+        get(
+
+            ".Random.seed",
+
+            envir = .GlobalEnv,
+
+            inherits = FALSE
+
+        )
+
+    } else {
+
+        NULL
+
+    }
+
+    original_kind = RNGkind()
+
+    on.exit(
+
+        {
+
+            if (
+                !identical(
+                    RNGkind(),
+                    original_kind
+                )
+            ) {
+
+                do.call(
+
+                    RNGkind,
+
+                    as.list(original_kind)
+
+                )
+
+            }
+
+            if (seed_exists) {
+
+                assign(
+
+                    ".Random.seed",
+
+                    original_seed,
+
+                    envir = .GlobalEnv
+
+                )
+
+            } else if (
+
+                exists(
+
+                    ".Random.seed",
+
+                    envir = .GlobalEnv,
+
+                    inherits = FALSE
+
+                )
+
+            ) {
+
+                rm(
+
+                    list = ".Random.seed",
+
+                    envir = .GlobalEnv
+
+                )
+
+            }
+
+        },
+
+        add = TRUE
+
+    )
+
+    scope_seed = .anon_public_distribution_seed(
+
+        seed = seed,
+
+        index = -1L
+
+    )
+
+    set.seed(scope_seed)
+
+    fun()
+}
+
+
+###### 13.2. Reproducibility Metadata ####
+
+.anon_public_reproducibility_metadata = function(
+    seed,
+    rng_kind
+) {
+
+    explicit = !is.null(seed)
+
+    list(
+
+        available = TRUE,
+
+        seed_specified = explicit,
+
+        requested_seed = seed,
+
+        mode = if (explicit) {
+
+            "explicit"
+
+        } else {
+
+            "ambient"
+
+        },
+
+        deterministic_seed = explicit,
+
+        rng_kind = rng_kind,
+
+        r_version = as.character(
+            getRversion()
+        ),
+
+        caller_random_seed_restored = explicit,
+
+        caller_rng_kind_restored = explicit,
+
+        derived_seeds_available = TRUE,
+
+        random_state_retained = FALSE,
+
+        original_records_retained = FALSE,
+
+        local_only = TRUE,
+
+        reproducibility_scope =
+
+            "same_inputs_seed_rng_configuration_and_software"
+
+    )
+}
+
+
+###### 13.3. Reproducible Public Generation Execution ####
+
+.anon_execute_public_generation = function(
+    data,
+    arguments,
+    selection,
+    types = NULL,
+    compositions = list(),
+    totals = 1
+) {
+
+    seed = arguments$seed
+
+    rng_kind = RNGkind()
+
+    result = .anon_with_public_generation_rng(
+
+        seed = seed,
+
+        fun = function() {
+
+            .anon_execute_public_generation_core(
+
+                data = data,
+
+                arguments = arguments,
+
+                selection = selection,
+
+                types = types,
+
+                compositions = compositions,
+
+                totals = totals
+
+            )
+
+        }
+
+    )
+
+    result$generation$diagnostics$reproducibility =
+
+        .anon_public_reproducibility_metadata(
+
+            seed = seed,
+
+            rng_kind = rng_kind
+
+        )
+
+    result
 }

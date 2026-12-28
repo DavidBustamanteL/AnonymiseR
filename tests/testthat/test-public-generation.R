@@ -4587,3 +4587,500 @@ test_that("An executed multivariate engine does not establish modelling by itsel
     expect_false(result$fallback_information_available)
 
 })
+
+
+#### 11. Public Generation Reproducibility ####
+
+
+###### 11.1. Explicit Seed Reproducibility ####
+
+test_that("Explicit public generation seeds are reproducible", {
+
+    set.seed(123)
+
+    first = .anon_with_public_generation_rng(
+
+        seed = 456,
+
+        fun = function() {
+
+            runif(100)
+
+        }
+
+    )
+
+    set.seed(789)
+
+    second = .anon_with_public_generation_rng(
+
+        seed = 456,
+
+        fun = function() {
+
+            runif(100)
+
+        }
+
+    )
+
+    expect_identical(first, second)
+
+    expect_length(first, 100)
+
+})
+
+
+###### 11.2. Different Explicit Seeds ####
+
+test_that("Different public generation seeds produce different draws", {
+
+    first = .anon_with_public_generation_rng(
+
+        seed = 123,
+
+        fun = function() {
+
+            runif(100)
+
+        }
+
+    )
+
+    second = .anon_with_public_generation_rng(
+
+        seed = 456,
+
+        fun = function() {
+
+            runif(100)
+
+        }
+
+    )
+
+    expect_false(
+
+        identical(first, second)
+
+    )
+
+})
+
+
+###### 11.3. Caller Random State Preservation ####
+
+test_that("Scoped public generation preserves the caller RNG state", {
+
+    set.seed(123)
+
+    original_seed = .Random.seed
+
+    original_kind = RNGkind()
+
+    result = .anon_with_public_generation_rng(
+
+        seed = 456,
+
+        fun = function() {
+
+            runif(100)
+
+        }
+
+    )
+
+    expect_length(result, 100)
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_seed
+
+    )
+
+    expect_identical(
+
+        RNGkind(),
+
+        original_kind
+
+    )
+
+})
+
+
+###### 11.4. Random State Restoration Following Errors ####
+
+test_that("Public generation restores the RNG state following errors", {
+
+    set.seed(123)
+
+    original_seed = .Random.seed
+
+    original_kind = RNGkind()
+
+    expect_error(
+
+        .anon_with_public_generation_rng(
+
+            seed = 456,
+
+            fun = function() {
+
+                runif(100)
+
+                stop("Generation failed")
+
+            }
+
+        ),
+
+        "Generation failed"
+
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_seed
+
+    )
+
+    expect_identical(
+
+        RNGkind(),
+
+        original_kind
+
+    )
+
+})
+
+
+###### 11.5. Initially Unavailable Random State ####
+
+test_that("Explicit generation does not leave a newly created RNG state", {
+
+    seed_exists = exists(
+
+        ".Random.seed",
+
+        envir = .GlobalEnv,
+
+        inherits = FALSE
+
+    )
+
+    original_seed = if (seed_exists) {
+
+        get(
+
+            ".Random.seed",
+
+            envir = .GlobalEnv,
+
+            inherits = FALSE
+
+        )
+
+    } else {
+
+        NULL
+
+    }
+
+    tryCatch(
+
+        {
+
+            if (seed_exists) {
+
+                rm(
+
+                    list = ".Random.seed",
+
+                    envir = .GlobalEnv
+
+                )
+
+            }
+
+            result = .anon_with_public_generation_rng(
+
+                seed = 123,
+
+                fun = function() {
+
+                    runif(100)
+
+                }
+
+            )
+
+            expect_length(result, 100)
+
+            expect_false(
+
+                exists(
+
+                    ".Random.seed",
+
+                    envir = .GlobalEnv,
+
+                    inherits = FALSE
+
+                )
+
+            )
+
+        },
+
+        finally = {
+
+            if (seed_exists) {
+
+                assign(
+
+                    ".Random.seed",
+
+                    original_seed,
+
+                    envir = .GlobalEnv
+
+                )
+
+            }
+
+        }
+
+    )
+
+})
+
+
+###### 11.6. Ambient Random Number Generation ####
+
+test_that("Unspecified seeds use the ambient random number generator", {
+
+    set.seed(123)
+
+    original_seed = .Random.seed
+
+    first = .anon_with_public_generation_rng(
+
+        seed = NULL,
+
+        fun = function() {
+
+            runif(100)
+
+        }
+
+    )
+
+    expect_false(
+
+        identical(
+
+            .Random.seed,
+
+            original_seed
+
+        )
+
+    )
+
+    set.seed(123)
+
+    second = .anon_with_public_generation_rng(
+
+        seed = NULL,
+
+        fun = function() {
+
+            runif(100)
+
+        }
+
+    )
+
+    expect_identical(first, second)
+
+})
+
+
+###### 11.7. Derived Generation Seeds ####
+
+test_that("Derived generation seeds are reproducible and distinct", {
+
+    indices = c(-1L, 0L, 1L, 2L, 3L)
+
+    seeds = vapply(
+
+        indices,
+
+        function(index) {
+
+            .anon_public_distribution_seed(
+
+                seed = 123,
+
+                index = index
+
+            )
+
+        },
+
+        integer(1)
+
+    )
+
+    expect_length(seeds, 5)
+
+    expect_length(unique(seeds), 5)
+
+    expect_true(all(seeds >= 0L))
+
+    expect_true(
+
+        all(seeds <= .Machine$integer.max)
+
+    )
+
+    expect_identical(
+
+        seeds[3L],
+
+        .anon_public_distribution_seed(
+
+            seed = 123,
+
+            index = 1L
+
+        )
+
+    )
+
+    expect_null(
+
+        .anon_public_distribution_seed(
+
+            seed = NULL,
+
+            index = 1L
+
+        )
+
+    )
+
+})
+
+
+###### 11.8. Seed Boundary Conditions ####
+
+test_that("Derived seeds support the complete integer seed range", {
+
+    minimum = .anon_public_distribution_seed(
+
+        seed = 0L,
+
+        index = 1L
+
+    )
+
+    maximum = .anon_public_distribution_seed(
+
+        seed = .Machine$integer.max,
+
+        index = 1L
+
+    )
+
+    expect_type(minimum, "integer")
+
+    expect_type(maximum, "integer")
+
+    expect_false(is.na(minimum))
+
+    expect_false(is.na(maximum))
+
+    expect_false(
+
+        identical(minimum, maximum)
+
+    )
+
+    expect_true(minimum >= 0L)
+
+    expect_true(maximum >= 0L)
+
+})
+
+
+###### 11.9. Explicit Reproducibility Metadata ####
+
+test_that("Explicit seed metadata records reproducibility configuration", {
+
+    result = .anon_public_reproducibility_metadata(
+
+        seed = 123,
+
+        rng_kind = RNGkind()
+
+    )
+
+    expect_true(result$available)
+
+    expect_true(result$seed_specified)
+
+    expect_equal(result$requested_seed, 123)
+
+    expect_identical(result$mode, "explicit")
+
+    expect_true(result$deterministic_seed)
+
+    expect_true(result$caller_random_seed_restored)
+
+    expect_true(result$caller_rng_kind_restored)
+
+    expect_true(result$derived_seeds_available)
+
+    expect_false(result$random_state_retained)
+
+    expect_false(result$original_records_retained)
+
+    expect_identical(result$rng_kind, RNGkind())
+
+})
+
+
+###### 11.10. Ambient Reproducibility Metadata ####
+
+test_that("Ambient seed metadata does not claim explicit reproducibility", {
+
+    result = .anon_public_reproducibility_metadata(
+
+        seed = NULL,
+
+        rng_kind = RNGkind()
+
+    )
+
+    expect_false(result$seed_specified)
+
+    expect_null(result$requested_seed)
+
+    expect_identical(result$mode, "ambient")
+
+    expect_false(result$deterministic_seed)
+
+    expect_false(result$caller_random_seed_restored)
+
+    expect_false(result$caller_rng_kind_restored)
+
+    expect_false(result$random_state_retained)
+
+})

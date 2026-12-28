@@ -1129,3 +1129,19 @@
 * Preserved local execution and prevented retention of original records and fitted models.
 * Added 61 passing test assertions.
 * Full test suite: 5,199 passing assertions.
+
+
+### Stage 20A.8 — Random Seed and Reproducibility
+
+* Implemented scoped random number generation across the public generation workflow.
+* Integrated consistent explicit seed handling across all generation strategies.
+* Preserved the caller's R-visible random number generator state and configuration.
+* Implemented random state restoration following generation errors.
+* Preserved ambient random number generation when no explicit seed is specified.
+* Improved derived seed allocation across generation components.
+* Corrected seed derivation to support the complete non-negative integer seed range.
+* Integrated public reproducibility diagnostics without retaining internal random generator states.
+* Extended reproducibility testing for independent, Gaussian copula, conditional and automatic generation.
+* Validated reproducibility of explicit distribution overrides and compositional generation.
+* Added 93 passing test assertions.
+* Full test suite: 5,292 passing assertions.

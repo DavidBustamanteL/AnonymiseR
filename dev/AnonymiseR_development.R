@@ -8269,6 +8269,136 @@ devtools::test(
 )
 
 
+###### 8.239. Explicit Public Generation Reproducibility ####
+
+reproducible_first = anonymise(
+
+    data = dependent_data,
+
+    n = 1000,
+
+    method = "conditional",
+
+    generate = TRUE,
+
+    seed = 123
+
+)
+
+reproducible_second = anonymise(
+
+    data = dependent_data,
+
+    n = 1000,
+
+    method = "conditional",
+
+    generate = TRUE,
+
+    seed = 123
+
+)
+
+identical(
+
+    reproducible_first$data,
+
+    reproducible_second$data
+
+)
+
+
+###### 8.240. Different Generation Seeds ####
+
+reproducible_third = anonymise(
+
+    data = dependent_data,
+
+    n = 1000,
+
+    method = "conditional",
+
+    generate = TRUE,
+
+    seed = 456
+
+)
+
+identical(
+
+    reproducible_first$data,
+
+    reproducible_third$data
+
+)
+
+
+###### 8.241. Caller Random State Preservation ####
+
+set.seed(789)
+
+original_rng_state = .Random.seed
+
+rng_preservation_result = anonymise(
+
+    data = dependent_data,
+
+    n = 500,
+
+    method = "conditional",
+
+    generate = TRUE,
+
+    seed = 123
+
+)
+
+identical(
+
+    .Random.seed,
+
+    original_rng_state
+
+)
+
+
+###### 8.242. Public Reproducibility Diagnostics ####
+
+reproducible_first$generation$diagnostics$
+    reproducibility
+
+
+###### 8.243. Generation Without Explicit Seeds ####
+
+ambient_generation = anonymise(
+
+    data = dependent_data,
+
+    n = 500,
+
+    method = "conditional",
+
+    generate = TRUE,
+
+    seed = NULL
+
+)
+
+ambient_generation$generation$diagnostics$
+    reproducibility
+
+
+###### 8.244. Automated Public Reproducibility Tests ####
+
+devtools::test(
+    filter = "^public-generation$"
+)
+
+devtools::test(
+    filter = "^anonymise$"
+)
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####

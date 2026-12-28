@@ -6584,3 +6584,503 @@ test_that("Single-variable generation does not claim dependence preservation", {
     expect_equal(nrow(result$data), 100)
 
 })
+
+
+#### 50. Public Generation Reproducibility ####
+
+
+###### 50.1. Reproducibility Across Generation Strategies ####
+
+test_that("All public generation strategies support explicit reproducibility", {
+
+    data = public_dependence_test_data()[
+        ,
+        c("income", "height"),
+        drop = FALSE
+    ]
+
+    strategies = c(
+
+        "independent",
+
+        "copula",
+
+        "conditional",
+
+        "auto"
+
+    )
+
+    for (strategy in strategies) {
+
+        set.seed(123)
+
+        first = anonymise(
+
+            data = data,
+
+            n = 200,
+
+            method = strategy,
+
+            generate = TRUE,
+
+            seed = 456,
+
+            warn = FALSE
+
+        )
+
+        set.seed(789)
+
+        second = anonymise(
+
+            data = data,
+
+            n = 200,
+
+            method = strategy,
+
+            generate = TRUE,
+
+            seed = 456,
+
+            warn = FALSE
+
+        )
+
+        expect_identical(
+
+            first$generation$status,
+
+            "generated"
+
+        )
+
+        expect_identical(
+
+            second$generation$status,
+
+            "generated"
+
+        )
+
+        expect_identical(
+
+            first$data,
+
+            second$data
+
+        )
+
+        expect_equal(nrow(first$data), 200)
+
+    }
+
+})
+
+
+###### 50.2. Public Random State Preservation ####
+
+test_that("Public generation preserves RNG state across generation strategies", {
+
+    data = public_dependence_test_data()[
+        ,
+        c("income", "height"),
+        drop = FALSE
+    ]
+
+    strategies = c(
+
+        "independent",
+
+        "copula",
+
+        "conditional",
+
+        "auto"
+
+    )
+
+    set.seed(123)
+
+    original_seed = .Random.seed
+
+    original_kind = RNGkind()
+
+    for (strategy in strategies) {
+
+        result = anonymise(
+
+            data = data,
+
+            n = 200,
+
+            method = strategy,
+
+            generate = TRUE,
+
+            seed = 456,
+
+            warn = FALSE
+
+        )
+
+        expect_identical(
+
+            .Random.seed,
+
+            original_seed
+
+        )
+
+        expect_identical(
+
+            RNGkind(),
+
+            original_kind
+
+        )
+
+        expect_true(
+
+            result$generation$diagnostics$
+                reproducibility$caller_random_seed_restored
+
+        )
+
+    }
+
+})
+
+
+###### 50.3. Distribution Override Reproducibility ####
+
+test_that("Explicit distribution overrides remain reproducible", {
+
+    data = public_dependence_test_data()
+
+    methods = list(
+
+        income = "normal",
+
+        height = "normal",
+
+        country = "dirichlet"
+
+    )
+
+    first = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        methods = methods,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    second = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        methods = methods,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    third = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        methods = methods,
+
+        generate = TRUE,
+
+        seed = 456,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        first$generation$status,
+
+        "generated"
+
+    )
+
+    expect_identical(first$data, second$data)
+
+    expect_false(
+
+        identical(first$data, third$data)
+
+    )
+
+    expect_equal(nrow(first$data), 200)
+
+})
+
+
+###### 50.4. Compositional Generation Reproducibility ####
+
+test_that("Public compositional generation is reproducible", {
+
+    set.seed(123)
+
+    shares = matrix(
+
+        rgamma(900, shape = 5),
+
+        ncol = 3
+
+    )
+
+    shares = shares / rowSums(shares)
+
+    data = data.frame(
+
+        housing = shares[, 1],
+
+        food = shares[, 2],
+
+        transport = shares[, 3]
+
+    )
+
+    compositions = list(
+
+        expenditure = c(
+
+            "housing",
+
+            "food",
+
+            "transport"
+
+        )
+
+    )
+
+    first = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        compositions = compositions,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    second = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        compositions = compositions,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        first$generation$status,
+
+        "generated"
+
+    )
+
+    expect_identical(first$data, second$data)
+
+    expect_equal(
+
+        rowSums(first$data),
+
+        rep(1, 200),
+
+        tolerance = 1e-8
+
+    )
+
+})
+
+
+###### 50.5. Generation Without Explicit Seeds ####
+
+test_that("Public generation without explicit seeds uses ambient randomness", {
+
+    data = public_dependence_test_data()[
+        ,
+        c("income", "height"),
+        drop = FALSE
+    ]
+
+    set.seed(123)
+
+    original_seed = .Random.seed
+
+    first = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = NULL,
+
+        warn = FALSE
+
+    )
+
+    expect_false(
+
+        identical(
+
+            .Random.seed,
+
+            original_seed
+
+        )
+
+    )
+
+    second = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = NULL,
+
+        warn = FALSE
+
+    )
+
+    expect_false(
+
+        identical(first$data, second$data)
+
+    )
+
+    set.seed(123)
+
+    repeated = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = NULL,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(first$data, repeated$data)
+
+    expect_identical(
+
+        first$generation$diagnostics$
+            reproducibility$mode,
+
+        "ambient"
+
+    )
+
+})
+
+
+###### 50.6. Public Reproducibility Diagnostics ####
+
+test_that("Public generation returns consistent reproducibility diagnostics", {
+
+    result = anonymise(
+
+        data = public_dependence_test_data(),
+
+        n = 200,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        reproducibility
+
+    expect_true(diagnostics$available)
+
+    expect_true(diagnostics$seed_specified)
+
+    expect_equal(diagnostics$requested_seed, 123)
+
+    expect_identical(diagnostics$mode, "explicit")
+
+    expect_true(diagnostics$deterministic_seed)
+
+    expect_true(diagnostics$caller_random_seed_restored)
+
+    expect_true(diagnostics$caller_rng_kind_restored)
+
+    expect_true(diagnostics$local_only)
+
+    expect_false(diagnostics$random_state_retained)
+
+    expect_false(diagnostics$original_records_retained)
+
+})
