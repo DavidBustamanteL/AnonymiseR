@@ -840,6 +840,20 @@
 
         type_outcomes$unexpected_ineligible
 
+    result$generation =
+
+        .anon_integrate_public_dependence(
+
+            original = type_inputs$data,
+
+            synthetic = result$data,
+
+            generation = result$generation,
+
+            engine_result = generated
+
+        )
+
     result
 }
 
@@ -5151,4 +5165,488 @@
         generation = generation
 
     )
+}
+
+#### 12. Public Multivariate Generation Integration ####
+
+
+###### 12.1. Informative Dependence Variables ####
+
+.anon_public_dependence_variables = function(
+    original,
+    synthetic
+) {
+
+    if (
+        !is.data.frame(original) ||
+        !is.data.frame(synthetic)
+    ) {
+
+        return(character(0))
+
+    }
+
+    variables = intersect(
+        names(original),
+        names(synthetic)
+    )
+
+    informative = vapply(
+
+        variables,
+
+        function(variable) {
+
+            x = original[[variable]]
+
+            y = synthetic[[variable]]
+
+            x = x[!is.na(x)]
+
+            y = y[!is.na(y)]
+
+            if (is.numeric(x)) {
+
+                x = x[is.finite(x)]
+
+            }
+
+            if (is.numeric(y)) {
+
+                y = y[is.finite(y)]
+
+            }
+
+            length(unique(x)) > 1L &&
+                length(unique(y)) > 1L
+        },
+
+        logical(1)
+
+    )
+
+    variables[informative]
+}
+
+
+###### 12.2. Multivariate Engine Diagnostics ####
+
+.anon_public_multivariate_engine_diagnostics = function(
+    engine_result,
+    method
+) {
+
+    multivariate_requested = method %in% c(
+        "copula",
+        "conditional"
+    )
+
+    metadata = engine_result$generation
+
+    if (!is.list(metadata)) {
+
+        metadata = list()
+
+    }
+
+    components = engine_result$components
+
+    if (!is.list(components)) {
+
+        components = list()
+
+    }
+
+    copula = engine_result$copula
+
+    if (!is.list(copula)) {
+
+        copula = list()
+
+    }
+
+    nominal = components$nominal
+
+    if (!is.list(nominal)) {
+
+        nominal = list()
+
+    }
+
+    copula_fitted =
+
+        isTRUE(metadata$copula_fitted) ||
+
+        identical(
+            copula$status,
+            "fitted"
+        )
+
+    conditional_generated =
+
+        isTRUE(metadata$conditional_nominal_performed) ||
+
+        any(
+            nominal$n_conditional > 0,
+            na.rm = TRUE
+        )
+
+    dependence_modelled =
+
+        copula_fitted ||
+
+        conditional_generated ||
+
+        isTRUE(metadata$dependence_modelled)
+
+    conditional_fallback = NA_integer_
+
+    if (is.numeric(nominal$n_fallback)) {
+
+        conditional_fallback = sum(
+            nominal$n_fallback,
+            na.rm = TRUE
+        )
+
+    }
+
+    status = engine_result$status
+
+    if (is.null(status)) {
+
+        status = "unavailable"
+
+    }
+
+    list(
+
+        multivariate_requested =
+            multivariate_requested,
+
+        engine_status =
+            status,
+
+        copula_fitted =
+            multivariate_requested && copula_fitted,
+
+        conditional_nominal_performed =
+            multivariate_requested && conditional_generated,
+
+        dependence_modelled =
+            multivariate_requested && dependence_modelled,
+
+        conditional_fallback =
+            conditional_fallback,
+
+        fallback_information_available =
+            !is.na(conditional_fallback),
+
+        scope = "statistical_engine",
+
+        local_only = TRUE,
+
+        fitted_models_retained = FALSE
+
+    )
+}
+
+
+###### 12.3. Public Dependence Preservation Assessment ####
+
+.anon_assess_public_dependence = function(
+    original,
+    synthetic
+) {
+
+    variables = .anon_public_dependence_variables(
+
+        original = original,
+
+        synthetic = synthetic
+
+    )
+
+    requested = names(original)
+
+    result = list(
+
+        status = "not_applicable",
+
+        performed = FALSE,
+
+        requested = requested,
+
+        assessed = variables,
+
+        unavailable = setdiff(
+            requested,
+            variables
+        ),
+
+        n_variables = length(variables),
+
+        n_possible_pairs = choose(
+            length(variables),
+            2
+        ),
+
+        n_comparisons = 0L,
+
+        n_compared = 0L,
+
+        comparison = NULL,
+
+        summary = NULL,
+
+        error_class = NULL,
+
+        local_only = TRUE,
+
+        original_records_retained = FALSE,
+
+        fitted_models_retained = FALSE,
+
+        preservation_guaranteed = FALSE
+
+    )
+
+    if (
+        is.null(synthetic) ||
+        !is.data.frame(synthetic)
+    ) {
+
+        result$status = "unavailable"
+
+        return(result)
+
+    }
+
+    if (length(variables) < 2L) {
+
+        return(result)
+
+    }
+
+    original_data = original[
+        ,
+        variables,
+        drop = FALSE
+    ]
+
+    synthetic_data = synthetic[
+        ,
+        variables,
+        drop = FALSE
+    ]
+
+    assessment = tryCatch(
+
+        {
+
+            univariate = .anon_assess_univariate_utility(
+
+                original = original_data,
+
+                synthetic = synthetic_data
+
+            )
+
+            .anon_assess_multivariate_utility(
+
+                original = original_data,
+
+                synthetic = synthetic_data,
+
+                univariate = univariate
+
+            )
+
+        },
+
+        error = function(e) {
+
+            list(
+
+                assessment_failed = TRUE,
+
+                error_class = class(e)[1L]
+
+            )
+
+        }
+
+    )
+
+    if (isTRUE(assessment$assessment_failed)) {
+
+        result$status = "failed"
+
+        result$error_class =
+            assessment$error_class
+
+        return(result)
+
+    }
+
+    comparison = assessment$pairwise
+
+    if (
+        is.null(comparison) ||
+        !is.data.frame(comparison) ||
+        nrow(comparison) == 0L ||
+        !"status" %in% names(comparison)
+    ) {
+
+        result$status = "unavailable"
+
+        return(result)
+
+    }
+
+    compared = sum(
+        comparison$status == "compared",
+        na.rm = TRUE
+    )
+
+    result$comparison = comparison
+
+    result$summary = assessment$summary
+
+    result$n_comparisons = nrow(comparison)
+
+    result$n_compared = compared
+
+    result$performed = compared > 0L
+
+    result$status = if (compared == 0L) {
+
+        "unavailable"
+
+    } else if (
+        compared < nrow(comparison) ||
+        length(result$unavailable) > 0L
+    ) {
+
+        "partially_assessed"
+
+    } else {
+
+        "assessed"
+
+    }
+
+    result
+}
+
+
+###### 12.4. Public Multivariate Generation Metadata ####
+
+.anon_integrate_public_dependence = function(
+    original,
+    synthetic,
+    generation,
+    engine_result
+) {
+
+    method = generation$actual_method
+
+    engine = .anon_public_multivariate_engine_diagnostics(
+
+        engine_result = engine_result,
+
+        method = method
+
+    )
+
+    assessment = .anon_assess_public_dependence(
+
+        original = original,
+
+        synthetic = synthetic
+
+    )
+
+    observations_generated =
+
+        is.data.frame(synthetic) &&
+
+        nrow(synthetic) > 0L
+
+    generation$multivariate$performed =
+
+        observations_generated &&
+
+        engine$dependence_modelled
+
+    generation$multivariate$status = if (
+        !engine$multivariate_requested
+    ) {
+
+        "not_requested"
+
+    } else if (identical(generation$status, "failed")) {
+
+        "failed"
+
+    } else if (!observations_generated) {
+
+        "unavailable"
+
+    } else if (!engine$dependence_modelled) {
+
+        "not_established"
+
+    } else {
+
+        generation$status
+
+    }
+
+    generation$multivariate$copula_fitted =
+
+        engine$copula_fitted
+
+    generation$multivariate$observations_generated =
+
+        engine$multivariate_requested &&
+
+        observations_generated
+
+    generation$multivariate$dependence_modelled =
+
+        engine$dependence_modelled
+
+    generation$multivariate$conditional_nominal_performed =
+
+        engine$conditional_nominal_performed
+
+    generation$multivariate$dependence_preservation_assessed =
+
+        assessment$performed
+
+    generation$dependence$performed =
+
+        engine$dependence_modelled ||
+
+        assessment$performed
+
+    generation$dependence$status =
+
+        assessment$status
+
+    generation$dependence$model_fitted =
+
+        engine$dependence_modelled
+
+    generation$dependence$dependence_preserved = FALSE
+
+    generation$diagnostics$multivariate_generation =
+
+        engine
+
+    generation$diagnostics$dependence_generation =
+
+        assessment
+
+    generation
 }

@@ -1113,3 +1113,19 @@
 * Introduced no additional runtime dependencies.
 * Added 68 passing test assertions.
 * Full test suite: 5,138 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+### Stage 20A.7 — Multivariate Dependency Preservation
+
+* Integrated Gaussian copula and conditional multivariate generation into the public generation workflow.
+* Preserved automatic, independent, copula and conditional generation strategies.
+* Integrated numerical, ordinal and mixed-type dependency preservation.
+* Implemented multivariate engine execution diagnostics.
+* Added conditional generation fallback diagnostics.
+* Implemented automatic identification of informative dependence variables.
+* Integrated statistical association assessments using the final synthetic dataset.
+* Distinguished dependence modelling from empirical dependence preservation assessment.
+* Added diagnostics for unavailable, partial and failed dependence assessments.
+* Preserved local execution and prevented retention of original records and fitted models.
+* Added 61 passing test assertions.
+* Full test suite: 5,199 passing assertions.

@@ -4278,3 +4278,312 @@ test_that(
 
     }
 )
+
+
+#### 10. Public Multivariate Generation Integration ####
+
+
+###### 10.1. Informative Dependence Variables ####
+
+test_that("Dependence assessment identifies informative variables", {
+
+    original = data.frame(
+
+        income = c(1.5, 2.5, 3.5, 4.5),
+
+        height = c(150.5, 160.5, 170.5, 180.5),
+
+        constant = rep(5, 4),
+
+        missing = rep(NA_real_, 4)
+
+    )
+
+    synthetic = original
+
+    variables = .anon_public_dependence_variables(
+
+        original = original,
+
+        synthetic = synthetic
+
+    )
+
+    expect_identical(
+
+        variables,
+
+        c("income", "height")
+
+    )
+
+})
+
+
+###### 10.2. Unavailable Dependence Variables ####
+
+test_that("Dependence assessment excludes unavailable variables", {
+
+    original = data.frame(
+
+        income = c(1.5, 2.5, 3.5),
+
+        height = c(150.5, 160.5, 170.5)
+
+    )
+
+    synthetic = data.frame(
+
+        income = c(2.5, 3.5, 4.5)
+
+    )
+
+    result = .anon_assess_public_dependence(
+
+        original = original,
+
+        synthetic = synthetic
+
+    )
+
+    expect_identical(
+
+        result$status,
+
+        "not_applicable"
+
+    )
+
+    expect_false(result$performed)
+
+    expect_identical(
+
+        result$unavailable,
+
+        "height"
+
+    )
+
+    expect_equal(result$n_possible_pairs, 0)
+
+})
+
+
+###### 10.3. Independent Engine Diagnostics ####
+
+test_that("Independent generation does not claim dependence modelling", {
+
+    result = .anon_public_multivariate_engine_diagnostics(
+
+        engine_result = list(
+
+            status = "generated"
+
+        ),
+
+        method = "independent"
+
+    )
+
+    expect_false(result$multivariate_requested)
+
+    expect_false(result$copula_fitted)
+
+    expect_false(result$dependence_modelled)
+
+    expect_false(result$conditional_nominal_performed)
+
+    expect_false(result$fitted_models_retained)
+
+    expect_true(result$local_only)
+
+})
+
+
+###### 10.4. Multivariate Engine Diagnostics ####
+
+test_that("Multivariate diagnostics recognise fitted copula evidence", {
+
+    result = .anon_public_multivariate_engine_diagnostics(
+
+        engine_result = list(
+
+            status = "generated",
+
+            generation = list(
+
+                copula_fitted = TRUE,
+
+                dependence_modelled = TRUE
+
+            )
+
+        ),
+
+        method = "copula"
+
+    )
+
+    expect_true(result$multivariate_requested)
+
+    expect_true(result$copula_fitted)
+
+    expect_true(result$dependence_modelled)
+
+    expect_false(result$conditional_nominal_performed)
+
+    expect_false(result$fitted_models_retained)
+
+})
+
+
+###### 10.5. Conditional Fallback Diagnostics ####
+
+test_that("Conditional generation reports available fallback information", {
+
+    result = .anon_public_multivariate_engine_diagnostics(
+
+        engine_result = list(
+
+            status = "generated",
+
+            components = list(
+
+                nominal = list(
+
+                    n_conditional = c(90L, 80L),
+
+                    n_fallback = c(10L, 20L)
+
+                )
+
+            )
+
+        ),
+
+        method = "conditional"
+
+    )
+
+    expect_true(result$conditional_nominal_performed)
+
+    expect_true(result$dependence_modelled)
+
+    expect_true(result$fallback_information_available)
+
+    expect_equal(result$conditional_fallback, 30)
+
+})
+
+
+###### 10.6. Dependence Assessment ####
+
+test_that("Public dependence assessment compares statistical associations", {
+
+    set.seed(123)
+
+    x = rnorm(300)
+
+    original = data.frame(
+
+        income = 50000 + 5000 * x,
+
+        height = 170 + 5 * x + rnorm(300)
+
+    )
+
+    synthetic = original
+
+    result = .anon_assess_public_dependence(
+
+        original = original,
+
+        synthetic = synthetic
+
+    )
+
+    expect_true(result$performed)
+
+    expect_true(result$n_compared > 0L)
+
+    expect_equal(result$n_variables, 2)
+
+    expect_equal(result$n_possible_pairs, 1)
+
+    expect_s3_class(
+
+        result$comparison,
+
+        "data.frame"
+
+    )
+
+    expect_false(result$original_records_retained)
+
+    expect_false(result$fitted_models_retained)
+
+    expect_false(result$preservation_guaranteed)
+
+})
+
+
+###### 10.7. Missing Synthetic Output ####
+
+test_that("Dependence assessment handles unavailable synthetic output", {
+
+    result = .anon_assess_public_dependence(
+
+        original = data.frame(
+
+            income = c(1.5, 2.5, 3.5),
+
+            height = c(150.5, 160.5, 170.5)
+
+        ),
+
+        synthetic = NULL
+
+    )
+
+    expect_identical(
+
+        result$status,
+
+        "unavailable"
+
+    )
+
+    expect_false(result$performed)
+
+    expect_null(result$comparison)
+
+    expect_null(result$summary)
+
+})
+
+
+###### 10.8. Unknown Multivariate Modelling Evidence ####
+
+test_that("An executed multivariate engine does not establish modelling by itself", {
+
+    result = .anon_public_multivariate_engine_diagnostics(
+
+        engine_result = list(
+
+            status = "generated"
+
+        ),
+
+        method = "copula"
+
+    )
+
+    expect_true(result$multivariate_requested)
+
+    expect_false(result$copula_fitted)
+
+    expect_false(result$dependence_modelled)
+
+    expect_false(result$fallback_information_available)
+
+})

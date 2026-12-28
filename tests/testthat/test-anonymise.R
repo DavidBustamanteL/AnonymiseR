@@ -6237,3 +6237,350 @@ test_that(
 
     }
 )
+
+
+#### 49. Public Multivariate Dependency Preservation ####
+
+
+###### 49.1. Dependent Test Data ####
+
+public_dependence_test_data = function() {
+
+    set.seed(123)
+
+    latent = rnorm(600)
+
+    data.frame(
+
+        income = 50000 + 5000 * latent,
+
+        height = 170 + 5 * latent + rnorm(600),
+
+        education = ordered(
+
+            cut(
+
+                latent,
+
+                breaks = c(-Inf, -0.5, 0.5, Inf),
+
+                labels = c("Low", "Medium", "High")
+
+            )
+
+        ),
+
+        country = factor(
+
+            ifelse(
+
+                latent < -0.5,
+
+                "A",
+
+                ifelse(latent > 0.5, "C", "B")
+
+            )
+
+        )
+
+    )
+}
+
+
+###### 49.2. Public Gaussian Copula Generation ####
+
+test_that("Public copula generation preserves numerical dependence", {
+
+    data = public_dependence_test_data()[
+        ,
+        c("income", "height"),
+        drop = FALSE
+    ]
+
+    result = anonymise(
+
+        data = data,
+
+        n = 500,
+
+        method = "copula",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$actual_method,
+
+        "copula"
+
+    )
+
+    expect_equal(nrow(result$data), 500)
+
+    expect_identical(
+
+        names(result$data),
+
+        names(data)
+
+    )
+
+    expect_true(
+
+        cor(
+
+            result$data$income,
+
+            result$data$height,
+
+            method = "spearman"
+
+        ) > 0.65
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$
+            dependence_generation$performed
+
+    )
+
+    expect_true(
+
+        result$generation$multivariate$
+            dependence_preservation_assessed
+
+    )
+
+})
+
+
+###### 49.3. Independent Generation Comparison ####
+
+test_that("Independent generation does not claim modelled dependence", {
+
+    data = public_dependence_test_data()[
+        ,
+        c("income", "height"),
+        drop = FALSE
+    ]
+
+    result = anonymise(
+
+        data = data,
+
+        n = 500,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$actual_method,
+
+        "independent"
+
+    )
+
+    expect_false(
+
+        result$generation$multivariate$
+            dependence_modelled
+
+    )
+
+    expect_true(
+
+        abs(
+
+            cor(
+
+                result$data$income,
+
+                result$data$height,
+
+                method = "spearman"
+
+            )
+
+        ) < 0.25
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$
+            dependence_generation$performed
+
+    )
+
+})
+
+
+###### 49.4. Mixed-Type Multivariate Generation ####
+
+test_that("Conditional public generation supports mixed variable types", {
+
+    data = public_dependence_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 500,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_equal(nrow(result$data), 500)
+
+    expect_identical(
+
+        names(result$data),
+
+        names(data)
+
+    )
+
+    expect_true(is.ordered(result$data$education))
+
+    expect_true(is.factor(result$data$country))
+
+    expect_true(
+
+        result$generation$diagnostics$
+            multivariate_generation$multivariate_requested
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$
+            dependence_generation$performed
+
+    )
+
+})
+
+
+###### 49.5. Automatic Multivariate Generation ####
+
+test_that("Automatic generation retains the complete multivariate strategy", {
+
+    result = anonymise(
+
+        data = public_dependence_test_data(),
+
+        n = 300,
+
+        method = "auto",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$requested_method,
+
+        "auto"
+
+    )
+
+    expect_identical(
+
+        result$generation$actual_method,
+
+        "conditional"
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$
+            multivariate_generation$multivariate_requested
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$
+            dependence_generation$performed
+
+    )
+
+})
+
+
+###### 49.6. Single-Variable Dependence Assessment ####
+
+test_that("Single-variable generation does not claim dependence preservation", {
+
+    data = data.frame(
+
+        income = rnorm(200, 50000, 5000)
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        dependence_generation
+
+    expect_identical(
+
+        diagnostics$status,
+
+        "not_applicable"
+
+    )
+
+    expect_false(diagnostics$performed)
+
+    expect_false(diagnostics$preservation_guaranteed)
+
+    expect_equal(diagnostics$n_possible_pairs, 0)
+
+    expect_equal(nrow(result$data), 100)
+
+})

@@ -8160,6 +8160,115 @@ result_20a6_boundary$generation$diagnostics$
     composition_generation
 
 
+###### 8.234. Public Multivariate Generation ####
+
+public_multivariate_result = anonymise(
+
+    data = dependent_data,
+
+    n = 1000,
+
+    method = "conditional",
+
+    generate = TRUE,
+
+    seed = 123
+
+)
+
+public_multivariate_result$generation$multivariate
+
+
+###### 8.235. Public Dependence Modelling Diagnostics ####
+
+public_multivariate_result$generation$diagnostics$
+    multivariate_generation
+
+
+###### 8.236. Public Dependence Preservation Assessment ####
+
+public_dependence_assessment =
+
+    public_multivariate_result$generation$diagnostics$
+        dependence_generation
+
+public_dependence_assessment$status
+
+public_dependence_assessment$summary
+
+public_dependence_assessment$comparison
+
+
+###### 8.237. Independent and Multivariate Generation Comparison ####
+
+public_independent_result = anonymise(
+
+    data = dependent_data,
+
+    n = 1000,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123
+
+)
+
+data.frame(
+
+    Dataset = c(
+
+        "Original",
+
+        "Independent",
+
+        "Multivariate"
+
+    ),
+
+    Correlation = c(
+
+        cor(
+
+            dependent_data$income,
+
+            dependent_data$height
+
+        ),
+
+        cor(
+
+            public_independent_result$data$income,
+
+            public_independent_result$data$height
+
+        ),
+
+        cor(
+
+            public_multivariate_result$data$income,
+
+            public_multivariate_result$data$height
+
+        )
+
+    )
+
+)
+
+
+###### 8.238. Automated Public Multivariate Generation Tests ####
+
+devtools::test(
+    filter = "^public-generation$"
+)
+
+devtools::test(
+    filter = "^anonymise$"
+)
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####
