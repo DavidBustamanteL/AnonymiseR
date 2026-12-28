@@ -7992,6 +7992,174 @@ str(result_20a5$data$education)
 str(result_20a5$data$employed)
 
 
+###### 8.228. Public Compositional Example Data ####
+
+shares_20a6 = data.frame(
+
+    AnonymiseR:::.anon_dirichlet_draw(
+
+        n = 500,
+
+        alpha = c(4, 3, 2, 1),
+
+        seed = 123
+
+    )
+
+)
+
+names(shares_20a6) = c(
+
+    "housing",
+
+    "food",
+
+    "transport",
+
+    "other"
+
+)
+
+head(shares_20a6)
+
+
+###### 8.229. Public Compositional Generation ####
+
+result_20a6 = anonymise(
+
+    data = shares_20a6,
+
+    n = 1000,
+
+    compositions = list(
+
+        expenditure = names(shares_20a6)
+
+    ),
+
+    totals = 1,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+head(result_20a6$data)
+
+
+###### 8.230. Public Composition Diagnostics ####
+
+composition_diagnostics_20a6 =
+
+    result_20a6$generation$diagnostics$
+        composition_generation
+
+composition_diagnostics_20a6$summary
+
+composition_diagnostics_20a6$groups
+
+composition_diagnostics_20a6$counts
+
+
+###### 8.231. Composition Total Validation ####
+
+summary(
+
+    rowSums(result_20a6$data)
+
+)
+
+all(
+
+    abs(rowSums(result_20a6$data) - 1) < 1e-8
+
+)
+
+
+###### 8.232. Percentage Composition Generation ####
+
+result_20a6_percent = anonymise(
+
+    data = shares_20a6 * 100,
+
+    n = 1000,
+
+    compositions = list(
+
+        expenditure = names(shares_20a6)
+
+    ),
+
+    totals = 100,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+summary(
+
+    rowSums(result_20a6_percent$data)
+
+)
+
+
+###### 8.233. Boundary Composition Protection ####
+
+boundary_20a6 = rbind(
+
+    shares_20a6,
+
+    data.frame(
+
+        housing = 0,
+
+        food = 0.5,
+
+        transport = 0.3,
+
+        other = 0.2
+
+    )
+
+)
+
+result_20a6_boundary = anonymise(
+
+    data = boundary_20a6,
+
+    n = 1000,
+
+    compositions = list(
+
+        expenditure = names(boundary_20a6)
+
+    ),
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+result_20a6_boundary$generation$diagnostics$
+    composition_generation
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####

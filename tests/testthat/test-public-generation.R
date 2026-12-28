@@ -3621,3 +3621,660 @@ test_that(
 
     }
 )
+
+
+#### 9. Public Compositional Data Generation ####
+
+###### 9.1. Scalar Composition Totals ####
+
+test_that(
+    "Scalar composition totals apply to all specified groups",
+    {
+
+        compositions = list(
+
+            shares = c("a", "b"),
+
+            expenditure = c("c", "d")
+
+        )
+
+        result = .anon_public_composition_totals(
+
+            compositions = compositions,
+
+            totals = 100
+
+        )
+
+        expect_identical(
+
+            names(result),
+
+            c("shares", "expenditure")
+
+        )
+
+        expect_equal(
+
+            unname(result),
+
+            c(100, 100)
+
+        )
+
+    }
+)
+
+
+###### 9.2. Group-Specific Composition Totals ####
+
+test_that(
+    "Named composition totals are matched to group names",
+    {
+
+        compositions = list(
+
+            shares = c("a", "b"),
+
+            expenditure = c("c", "d")
+
+        )
+
+        result = .anon_public_composition_totals(
+
+            compositions = compositions,
+
+            totals = c(
+
+                expenditure = 100,
+
+                shares = 1
+
+            )
+
+        )
+
+        expect_identical(
+
+            names(result),
+
+            c("shares", "expenditure")
+
+        )
+
+        expect_equal(
+
+            unname(result),
+
+            c(1, 100)
+
+        )
+
+        expect_error(
+
+            .anon_public_composition_totals(
+
+                compositions = compositions,
+
+                totals = c(shares = 1)
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+        expect_error(
+
+            .anon_public_composition_totals(
+
+                compositions = compositions,
+
+                totals = 0
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+        expect_error(
+
+            .anon_public_composition_totals(
+
+                compositions = compositions,
+
+                totals = Inf
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+    }
+)
+
+
+###### 9.3. Composition Group Validation ####
+
+test_that(
+    "Public composition groups require distinct available variables",
+    {
+
+        expect_true(
+
+            .anon_validate_public_composition_groups(
+
+                compositions = list(
+
+                    shares = c("a", "b")
+
+                ),
+
+                available = c("a", "b", "c")
+
+            )
+
+        )
+
+        expect_error(
+
+            .anon_validate_public_composition_groups(
+
+                compositions = list(
+
+                    shares = "a"
+
+                ),
+
+                available = c("a", "b")
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+        expect_error(
+
+            .anon_validate_public_composition_groups(
+
+                compositions = list(
+
+                    shares = c("a", "a")
+
+                ),
+
+                available = c("a", "b")
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+        expect_error(
+
+            .anon_validate_public_composition_groups(
+
+                compositions = list(
+
+                    shares = c("a", "c")
+
+                ),
+
+                available = c("a", "b")
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+    }
+)
+
+
+###### 9.4. Overlapping Composition Groups ####
+
+test_that(
+    "Overlapping composition groups are rejected",
+    {
+
+        expect_error(
+
+            .anon_validate_public_composition_groups(
+
+                compositions = list(
+
+                    group_a = c("a", "b"),
+
+                    group_b = c("b", "c")
+
+                ),
+
+                available = c("a", "b", "c")
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+    }
+)
+
+
+###### 9.5. Valid Composition Input ####
+
+test_that(
+    "Valid interior compositions are eligible",
+    {
+
+        x = rep(
+
+            seq(0.1, 0.9, length.out = 30),
+
+            2
+
+        )
+
+        dat = data.frame(
+
+            a = x,
+
+            b = 1 - x
+
+        )
+
+        result = .anon_assess_public_composition_input(
+
+            data = dat,
+
+            variables = c("a", "b"),
+
+            total = 1
+
+        )
+
+        expect_true(result$eligible)
+
+        expect_identical(
+
+            result$status,
+
+            "eligible"
+
+        )
+
+        expect_equal(result$n_original, 60)
+
+        expect_equal(result$n_complete, 60)
+
+        expect_equal(result$n_boundary, 0)
+
+        expect_false(
+
+            result$zero_replacement_performed
+
+        )
+
+    }
+)
+
+
+###### 9.6. Boundary Composition Protection ####
+
+test_that(
+    "Boundary compositions are explicitly identified",
+    {
+
+        x = c(
+
+            0,
+
+            1,
+
+            rep(0.4, 58)
+
+        )
+
+        dat = data.frame(
+
+            a = x,
+
+            b = 1 - x
+
+        )
+
+        result = .anon_assess_public_composition_input(
+
+            data = dat,
+
+            variables = c("a", "b"),
+
+            total = 1
+
+        )
+
+        expect_false(result$eligible)
+
+        expect_identical(
+
+            result$status,
+
+            "boundary_not_supported"
+
+        )
+
+        expect_equal(result$n_boundary, 2)
+
+        expect_equal(
+
+            result$n_zero_components,
+
+            2
+
+        )
+
+        expect_false(
+
+            result$zero_replacement_performed
+
+        )
+
+    }
+)
+
+
+###### 9.7. Invalid Composition Totals ####
+
+test_that(
+    "Original composition observations must satisfy the requested total",
+    {
+
+        dat = data.frame(
+
+            a = rep(0.6, 60),
+
+            b = rep(0.6, 60)
+
+        )
+
+        expect_error(
+
+            .anon_assess_public_composition_input(
+
+                data = dat,
+
+                variables = c("a", "b"),
+
+                total = 1
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+    }
+)
+
+
+###### 9.8. Composition Output Integrity ####
+
+test_that(
+    "Generated composition integrity verifies totals and boundaries",
+    {
+
+        x = seq(
+
+            0.1,
+
+            0.9,
+
+            length.out = 100
+
+        )
+
+        result = .anon_assess_public_composition_output(
+
+            data = data.frame(
+
+                a = x,
+
+                b = 1 - x
+
+            ),
+
+            variables = c("a", "b"),
+
+            total = 1,
+
+            n = 100
+
+        )
+
+        expect_true(result$available)
+
+        expect_true(result$complete)
+
+        expect_true(result$valid)
+
+        expect_true(result$non_negative)
+
+        expect_true(result$totals_preserved)
+
+        expect_equal(result$n_generated, 100)
+
+        expect_equal(
+
+            result$max_total_error,
+
+            0,
+
+            tolerance = 1e-8
+
+        )
+
+        expect_identical(
+
+            result$status,
+
+            "generated"
+
+        )
+
+    }
+)
+
+
+###### 9.9. Invalid Generated Composition Totals ####
+
+test_that(
+    "Incorrect generated composition totals invalidate the group",
+    {
+
+        result = .anon_assess_public_composition_output(
+
+            data = data.frame(
+
+                a = rep(0.6, 100),
+
+                b = rep(0.6, 100)
+
+            ),
+
+            variables = c("a", "b"),
+
+            total = 1,
+
+            n = 100
+
+        )
+
+        expect_false(result$valid)
+
+        expect_true(result$non_negative)
+
+        expect_false(result$totals_preserved)
+
+        expect_identical(
+
+            result$status,
+
+            "invalid_output"
+
+        )
+
+    }
+)
+
+
+###### 9.10. Partial Composition Groups ####
+
+test_that(
+    "Individual generated components do not constitute a complete composition",
+    {
+
+        result = .anon_assess_public_composition_output(
+
+            data = data.frame(
+
+                a = rep(0.4, 100)
+
+            ),
+
+            variables = c("a", "b"),
+
+            total = 1,
+
+            n = 100
+
+        )
+
+        expect_false(result$complete)
+
+        expect_false(result$valid)
+
+        expect_identical(
+
+            result$status,
+
+            "partial_group"
+
+        )
+
+        expect_identical(
+
+            result$omitted,
+
+            "b"
+
+        )
+
+    }
+)
+
+
+###### 9.11. Atomic Composition Generation ####
+
+test_that(
+    "Incomplete composition groups are discarded together",
+    {
+
+        x = rep(
+
+            seq(0.1, 0.9, length.out = 30),
+
+            2
+
+        )
+
+        dat = data.frame(
+
+            a = x,
+
+            b = 1 - x
+
+        )
+
+        plan = .anon_create_public_composition_plan(
+
+            data = dat,
+
+            compositions = list(
+
+                shares = c("a", "b")
+
+            )
+
+        )
+
+        result = .anon_finalise_public_compositions(
+
+            data = data.frame(
+
+                income = seq_len(100),
+
+                a = rep(0.4, 100)
+
+            ),
+
+            generation = list(
+
+                status = "partially_generated",
+
+                diagnostics = list(
+
+                    engine_status = "partially_generated"
+
+                )
+
+            ),
+
+            plan = plan,
+
+            n = 100
+
+        )
+
+        expect_identical(
+
+            names(result$data),
+
+            "income"
+
+        )
+
+        expect_identical(
+
+            result$generation$status,
+
+            "partially_generated"
+
+        )
+
+        expect_identical(
+
+            result$generation$diagnostics$
+                composition_generation$
+                    discarded_variables,
+
+            "a"
+
+        )
+
+        expect_equal(
+
+            result$generation$diagnostics$
+                composition_generation$counts$generated,
+
+            0
+
+        )
+
+    }
+)

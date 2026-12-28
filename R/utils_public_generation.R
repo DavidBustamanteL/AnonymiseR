@@ -501,6 +501,18 @@
         compositions = compositions
     )
 
+    composition_plan = .anon_create_public_composition_plan(
+        data = data,
+        requested = selection$anonymise,
+        types = types,
+        compositions = compositions,
+        totals = totals
+    )
+
+    if (length(compositions) > 0L) {
+        totals = composition_plan$totals
+    }
+
 
     ###### 6.2. Initialise Generation Metadata ####
 
@@ -700,7 +712,7 @@
 
     }
 
-        distribution_result =
+    distribution_result =
 
         .anon_integrate_public_distributions(
 
@@ -716,7 +728,9 @@
 
             n = arguments$n,
 
-            seed = arguments$seed
+            seed = arguments$seed,
+
+            compositions = compositions
 
         )
 
@@ -724,7 +738,25 @@
 
     generation = distribution_result$generation
 
-        generation$diagnostics$categorical_generation =
+    composition_result =
+
+        .anon_finalise_public_compositions(
+
+            data = synthetic,
+
+            generation = generation,
+
+            plan = composition_plan,
+
+            n = arguments$n
+
+        )
+
+    synthetic = composition_result$data
+
+    generation = composition_result$generation
+
+    generation$diagnostics$categorical_generation =
 
         .anon_public_categorical_diagnostics(
 
@@ -2794,7 +2826,8 @@
     type_plan,
     methods,
     n,
-    seed = NULL
+    seed = NULL,
+    compositions = list()
 ) {
 
     information = type_plan$variables
@@ -2811,11 +2844,29 @@
 
     ]
 
+    composition_variables = unique(
+
+        unlist(
+
+            compositions,
+
+            use.names = FALSE
+
+        )
+
+    )
+
     automatic = setdiff(
 
         numerical,
 
-        names(specifications)
+        c(
+
+            names(specifications),
+
+            composition_variables
+
+        )
 
     )
 
@@ -4075,6 +4126,1029 @@
         category_counts_retained = FALSE,
 
         posterior_parameters_retained = FALSE
+
+    )
+}
+
+
+#### 11. Public Compositional Data Generation ####
+
+###### 11.1. Resolve Public Composition Totals ####
+
+.anon_public_composition_totals = function(
+    compositions,
+    totals
+) {
+
+    groups = names(compositions)
+
+    if (length(compositions) == 0L) {
+
+        return(numeric(0))
+
+    }
+
+    if (
+
+        !is.numeric(totals) ||
+
+        length(totals) == 0L ||
+
+        anyNA(totals) ||
+
+        any(!is.finite(totals)) ||
+
+        any(totals <= 0)
+
+    ) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "Composition totals must be positive ",
+                "finite numerical values."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    if (
+        length(totals) == 1L &&
+        is.null(names(totals))
+    ) {
+
+        result = rep(
+
+            as.numeric(totals),
+
+            length(groups)
+
+        )
+
+        names(result) = groups
+
+        return(result)
+
+    }
+
+    if (
+
+        is.null(names(totals)) ||
+
+        anyNA(names(totals)) ||
+
+        anyDuplicated(names(totals)) > 0L ||
+
+        !setequal(
+
+            names(totals),
+
+            groups
+
+        )
+
+    ) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "Named composition totals must correspond ",
+                "exactly to the specified composition groups."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    totals[groups]
+}
+
+
+###### 11.2. Validate Public Composition Groups ####
+
+.anon_validate_public_composition_groups = function(
+    compositions,
+    available
+) {
+
+    if (!is.list(compositions)) {
+
+        .anon_error(
+
+            message = "Compositions must be specified as a list.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    if (length(compositions) == 0L) {
+
+        return(invisible(TRUE))
+
+    }
+
+    groups = names(compositions)
+
+    if (
+
+        is.null(groups) ||
+
+        anyNA(groups) ||
+
+        any(!nzchar(groups)) ||
+
+        anyDuplicated(groups) > 0L
+
+    ) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "Composition groups must have unique, ",
+                "non-empty names."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    assigned = character(0)
+
+    for (group in groups) {
+
+        variables = compositions[[group]]
+
+        if (
+
+            !is.character(variables) ||
+
+            length(variables) < 2L ||
+
+            anyNA(variables) ||
+
+            any(!nzchar(variables)) ||
+
+            anyDuplicated(variables) > 0L
+
+        ) {
+
+            .anon_error(
+
+                message = paste0(
+
+                    "Composition groups must contain at ",
+                    "least two distinct variables: ",
+
+                    group,
+
+                    "."
+
+                ),
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        if (!all(variables %in% available)) {
+
+            .anon_error(
+
+                message = paste0(
+
+                    "Composition group contains unavailable ",
+                    "or unselected variables: ",
+
+                    group,
+
+                    "."
+
+                ),
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        if (any(variables %in% assigned)) {
+
+            .anon_error(
+
+                message = paste0(
+
+                    "Composition groups must not overlap."
+
+                ),
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        assigned = c(
+
+            assigned,
+
+            variables
+
+        )
+
+    }
+
+    invisible(TRUE)
+}
+
+
+###### 11.3. Assess Original Composition Eligibility ####
+
+.anon_assess_public_composition_input = function(
+    data,
+    variables,
+    total,
+    config = .anon_compositional_config()
+) {
+
+    values = data[
+        ,
+        variables,
+        drop = FALSE
+    ]
+
+    numerical = vapply(
+
+        values,
+
+        is.numeric,
+
+        logical(1)
+
+    )
+
+    if (!all(numerical)) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "All composition components must be ",
+                "numerical variables."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    values = as.matrix(values)
+
+    observed = values[!is.na(values)]
+
+    if (
+
+        any(!is.finite(observed)) ||
+
+        any(observed < 0)
+
+    ) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "Composition components must be finite ",
+                "and non-negative."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    complete = stats::complete.cases(values)
+
+    complete_values = values[
+        complete,
+        ,
+        drop = FALSE
+    ]
+
+    totals = rowSums(complete_values)
+
+    invalid_totals = sum(
+
+        abs(totals / total - 1) >
+
+            config$sum_tolerance
+
+    )
+
+    if (invalid_totals > 0L) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "Complete composition observations must ",
+                "sum to the specified total."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    boundary = if (nrow(complete_values) > 0L) {
+
+        rowSums(
+
+            complete_values <= 0 |
+
+            complete_values >= total
+
+        ) > 0L
+
+    } else {
+
+        logical(0)
+
+    }
+
+    status = if (
+
+        sum(boundary) > 0L
+
+    ) {
+
+        "boundary_not_supported"
+
+    } else if (
+
+        sum(complete) < config$min_complete
+
+    ) {
+
+        "insufficient_complete"
+
+    } else {
+
+        "eligible"
+
+    }
+
+    list(
+
+        status = status,
+
+        eligible = identical(
+
+            status,
+
+            "eligible"
+
+        ),
+
+        n_original = nrow(values),
+
+        n_complete = sum(complete),
+
+        n_incomplete = sum(!complete),
+
+        n_boundary = sum(boundary),
+
+        n_zero_components = sum(
+
+            values == 0,
+
+            na.rm = TRUE
+
+        ),
+
+        total = total,
+
+        zero_replacement_performed = FALSE
+
+    )
+}
+
+
+###### 11.4. Construct Public Composition Plan ####
+
+.anon_create_public_composition_plan = function(
+    data,
+    requested = names(data),
+    types = NULL,
+    compositions = list(),
+    totals = 1
+) {
+
+    .anon_validate_public_composition_groups(
+
+        compositions = compositions,
+
+        available = intersect(
+
+            names(data),
+
+            requested
+
+        )
+
+    )
+
+    totals = .anon_public_composition_totals(
+
+        compositions = compositions,
+
+        totals = totals
+
+    )
+
+    if (length(compositions) == 0L) {
+
+        return(
+
+            list(
+
+                groups = list(),
+
+                totals = numeric(0),
+
+                assessments = list(),
+
+                variables = character(0)
+
+            )
+
+        )
+
+    }
+
+    variables = unique(
+
+        unlist(
+
+            compositions,
+
+            use.names = FALSE
+
+        )
+
+    )
+
+    type_plan = .anon_create_public_type_plan(
+
+        data = data[
+            ,
+            variables,
+            drop = FALSE
+        ],
+
+        types = types
+
+    )
+
+    if (!all(variables %in% type_plan$eligible)) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "Composition groups cannot contain ",
+                "protected identifiers or unsupported variables."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    assessments = list()
+
+    for (group in names(compositions)) {
+
+        assessments[[group]] =
+
+            .anon_assess_public_composition_input(
+
+                data = data,
+
+                variables = compositions[[group]],
+
+                total = totals[[group]]
+
+            )
+
+    }
+
+    list(
+
+        groups = compositions,
+
+        totals = totals,
+
+        assessments = assessments,
+
+        variables = variables,
+
+        local_only = TRUE,
+
+        original_records_retained = FALSE
+
+    )
+}
+
+
+###### 11.5. Assess Generated Composition Integrity ####
+
+.anon_assess_public_composition_output = function(
+    data,
+    variables,
+    total,
+    n,
+    tolerance = 1e-8
+) {
+
+    available = if (is.data.frame(data)) {
+
+        intersect(
+
+            variables,
+
+            names(data)
+
+        )
+
+    } else {
+
+        character(0)
+
+    }
+
+    complete = (
+
+        length(available) == length(variables)
+
+    )
+
+    result = list(
+
+        available = length(available) > 0L,
+
+        complete = complete,
+
+        valid = FALSE,
+
+        generated = available,
+
+        omitted = setdiff(
+
+            variables,
+
+            available
+
+        ),
+
+        n_generated = 0L,
+
+        non_negative = FALSE,
+
+        totals_preserved = FALSE,
+
+        max_total_error = NA_real_,
+
+        status = "not_generated"
+
+    )
+
+    if (!result$available) {
+
+        return(result)
+
+    }
+
+    if (!complete) {
+
+        result$status = "partial_group"
+
+        return(result)
+
+    }
+
+    if (
+
+        !is.data.frame(data) ||
+
+        nrow(data) != n
+
+    ) {
+
+        result$status = "invalid_output"
+
+        return(result)
+
+    }
+
+    values = data[
+        ,
+        variables,
+        drop = FALSE
+    ]
+
+    if (
+
+        !all(
+
+            vapply(
+
+                values,
+
+                is.numeric,
+
+                logical(1)
+
+            )
+
+        )
+
+    ) {
+
+        result$status = "invalid_output"
+
+        return(result)
+
+    }
+
+    values = as.matrix(values)
+
+    result$n_generated = nrow(values)
+
+    if (
+
+        anyNA(values) ||
+
+        any(!is.finite(values))
+
+    ) {
+
+        result$status = "invalid_output"
+
+        return(result)
+
+    }
+
+    result$non_negative = all(
+
+        values >= 0
+
+    )
+
+    errors = abs(
+
+        rowSums(values) - total
+
+    )
+
+    result$max_total_error = max(errors)
+
+    result$totals_preserved = all(
+
+        errors <= tolerance * max(1, total)
+
+    )
+
+    result$valid = (
+
+        result$non_negative &&
+
+        result$totals_preserved
+
+    )
+
+    result$status = if (result$valid) {
+
+        "generated"
+
+    } else {
+
+        "invalid_output"
+
+    }
+
+    result
+}
+
+
+###### 11.6. Finalise Public Composition Generation ####
+
+.anon_finalise_public_compositions = function(
+    data,
+    generation,
+    plan,
+    n
+) {
+
+    if (length(plan$groups) == 0L) {
+
+        return(
+
+            list(
+
+                data = data,
+
+                generation = generation
+
+            )
+
+        )
+
+    }
+
+    diagnostics = list()
+
+    discarded = character(0)
+
+    for (group in names(plan$groups)) {
+
+        variables = plan$groups[[group]]
+
+        original = plan$assessments[[group]]
+
+        generated =
+
+            .anon_assess_public_composition_output(
+
+                data = data,
+
+                variables = variables,
+
+                total = plan$totals[[group]],
+
+                n = n
+
+            )
+
+        valid = (
+
+            original$eligible &&
+
+            generated$valid &&
+
+            !identical(generation$status, "failed")
+
+        )
+
+        status = if (!original$eligible) {
+
+            original$status
+
+        } else if (
+
+            identical(generation$status, "failed")
+
+        ) {
+
+            "failed"
+
+        } else {
+
+            generated$status
+
+        }
+
+        if (!valid) {
+
+            discarded = c(
+
+                discarded,
+
+                generated$generated
+
+            )
+
+        }
+
+        diagnostics[[group]] = list(
+
+            group = group,
+
+            variables = variables,
+
+            model = "dirichlet",
+
+            total = plan$totals[[group]],
+
+            status = status,
+
+            input = original,
+
+            output = generated,
+
+            generated = valid,
+
+            components_discarded =
+
+                !valid && generated$available,
+
+            zero_replacement_performed = FALSE
+
+        )
+
+    }
+
+    discarded = unique(discarded)
+
+    if (
+
+        length(discarded) > 0L &&
+
+        is.data.frame(data) &&
+
+        nrow(data) == n &&
+
+        anyDuplicated(names(data)) == 0L
+
+    ) {
+
+        data = data[
+            ,
+            setdiff(
+
+                names(data),
+
+                discarded
+
+            ),
+            drop = FALSE
+        ]
+
+        if (ncol(data) == 0L) {
+
+            data = NULL
+
+        }
+
+        if (!identical(generation$status, "failed")) {
+
+            generation$diagnostics$
+                previous_composition_engine_status =
+
+                generation$diagnostics$engine_status
+
+            generation$status = if (is.null(data)) {
+
+                "not_generated"
+
+            } else {
+
+                "partially_generated"
+
+            }
+
+            generation$diagnostics$engine_status =
+
+                generation$status
+
+        }
+
+    }
+
+    generated_groups = vapply(
+
+        diagnostics,
+
+        function(group) {
+
+            group$generated
+
+        },
+
+        logical(1)
+
+    )
+
+    summary = data.frame(
+
+        group = names(diagnostics),
+
+        status = vapply(
+
+            diagnostics,
+
+            function(group) {
+
+                group$status
+
+            },
+
+            character(1)
+
+        ),
+
+        total = as.numeric(plan$totals),
+
+        generated = unname(generated_groups),
+
+        stringsAsFactors = FALSE
+
+    )
+
+    generation$diagnostics$composition_generation = list(
+
+        groups = diagnostics,
+
+        summary = summary,
+
+        counts = list(
+
+            requested = length(plan$groups),
+
+            generated = sum(generated_groups),
+
+            omitted = sum(!generated_groups)
+
+        ),
+
+        discarded_variables = discarded,
+
+        local_only = TRUE,
+
+        original_records_retained = FALSE,
+
+        fitted_models_retained = FALSE
+
+    )
+
+    generation$compositional$groups_specified = TRUE
+
+    generation$compositional$performed = any(
+
+        generated_groups
+
+    )
+
+    generation$compositional$observations_generated = any(
+
+        generated_groups
+
+    )
+
+    generation$compositional$composition_totals_preserved =
+
+        all(generated_groups)
+
+    generation$compositional$status = if (
+
+        all(generated_groups)
+
+    ) {
+
+        "generated"
+
+    } else if (
+
+        any(generated_groups)
+
+    ) {
+
+        "partially_generated"
+
+    } else {
+
+        "not_generated"
+
+    }
+
+    list(
+
+        data = data,
+
+        generation = generation
 
     )
 }

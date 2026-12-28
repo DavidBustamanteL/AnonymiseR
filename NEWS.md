@@ -1083,3 +1083,33 @@
 * Introduced no additional runtime dependencies.
 * Added 75 passing test assertions.
 * Full test suite: 5,070 passed, 0 failures, 0 warnings, 0 skipped.
+
+
+## Stage 20A.6 — Compositional Data Generation
+
+* Integrated existing Dirichlet compositional generation into the public generation integrity framework.
+* Implemented comprehensive public composition-group validation.
+* Added validation of unique composition-group names and component variables.
+* Implemented support for multiple independent composition groups.
+* Integrated scalar composition totals and named group-specific totals.
+* Added validation of positive and finite composition totals.
+* Prevented overlapping composition-group specifications.
+* Prevented protected identifiers and unsupported variables from entering compositional generation.
+* Prevented individual distribution overrides for composition components.
+* Implemented original composition eligibility diagnostics.
+* Added complete and incomplete composition observation diagnostics.
+* Implemented original composition total validation.
+* Added non-negative and finite component validation.
+* Implemented explicit boundary observation and zero-component diagnostics.
+* Preserved existing ordinary Dirichlet boundary restrictions without introducing unvalidated zero replacement.
+* Implemented generated composition integrity assessment.
+* Added numerical composition total preservation diagnostics.
+* Implemented atomic composition-group handling.
+* Prevented incomplete or invalid composition groups from being returned as independently generated components.
+* Excluded compositional components from independent marginal distribution fitting diagnostics.
+* Distinguished Bayesian categorical Dirichlet generation from joint compositional Dirichlet generation.
+* Added group-level and aggregate public compositional generation diagnostics.
+* Preserved existing generation integrity and privacy safeguards.
+* Introduced no additional runtime dependencies.
+* Added 68 passing test assertions.
+* Full test suite: 5,138 passed, 0 failures, 0 warnings, 0 skipped.

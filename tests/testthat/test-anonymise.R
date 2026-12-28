@@ -5741,3 +5741,499 @@ test_that(
 
     }
 )
+
+
+#### 48. Public Compositional Generation Integration ####
+
+###### 48.1. Public Composition Diagnostics ####
+
+test_that(
+    "Public generation preserves composition totals and reports diagnostics",
+    {
+
+        x = rep(
+
+            seq(0.1, 0.9, length.out = 60),
+
+            2
+
+        )
+
+        dat = data.frame(
+
+            share_a = x,
+
+            share_b = 1 - x
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 200,
+
+            compositions = list(
+
+                shares = c(
+
+                    "share_a",
+
+                    "share_b"
+
+                )
+
+            ),
+
+            totals = 1,
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        diagnostics =
+
+            result$generation$diagnostics$
+                composition_generation
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_equal(nrow(result$data), 200)
+
+        expect_equal(
+
+            rowSums(result$data),
+
+            rep(1, 200),
+
+            tolerance = 1e-8
+
+        )
+
+        expect_true(
+
+            all(as.matrix(result$data) >= 0)
+
+        )
+
+        expect_equal(
+
+            diagnostics$counts$requested,
+
+            1
+
+        )
+
+        expect_equal(
+
+            diagnostics$counts$generated,
+
+            1
+
+        )
+
+        expect_identical(
+
+            diagnostics$groups$shares$model,
+
+            "dirichlet"
+
+        )
+
+        expect_true(
+
+            diagnostics$groups$shares$output$
+                totals_preserved
+
+        )
+
+        expect_true(
+
+            result$generation$compositional$
+                composition_totals_preserved
+
+        )
+
+        expect_false(
+
+            diagnostics$fitted_models_retained
+
+        )
+
+        expect_false(
+
+            result$metadata$export_eligible
+
+        )
+
+    }
+)
+
+
+###### 48.2. Multiple Composition Groups ####
+
+test_that(
+    "Public generation supports distinct group-specific composition totals",
+    {
+
+        x = rep(
+
+            seq(0.15, 0.75, length.out = 60),
+
+            2
+
+        )
+
+        y = rep(
+
+            seq(10.2, 80.2, length.out = 60),
+
+            2
+
+        )
+
+        dat = data.frame(
+
+            share_a = x,
+
+            share_b = 1 - x,
+
+            expense_a = y,
+
+            expense_b = 100 - y
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 200,
+
+            compositions = list(
+
+                shares = c(
+
+                    "share_a",
+
+                    "share_b"
+
+                ),
+
+                expenditure = c(
+
+                    "expense_a",
+
+                    "expense_b"
+
+                )
+
+            ),
+
+            totals = c(
+
+                shares = 1,
+
+                expenditure = 100
+
+            ),
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        expect_identical(
+
+            result$generation$status,
+
+            "generated"
+
+        )
+
+        expect_equal(
+
+            rowSums(
+
+                result$data[
+                    ,
+                    c("share_a", "share_b")
+                ]
+
+            ),
+
+            rep(1, 200),
+
+            tolerance = 1e-8
+
+        )
+
+        expect_equal(
+
+            rowSums(
+
+                result$data[
+                    ,
+                    c("expense_a", "expense_b")
+                ]
+
+            ),
+
+            rep(100, 200),
+
+            tolerance = 1e-8
+
+        )
+
+        expect_equal(
+
+            result$generation$diagnostics$
+                composition_generation$counts$generated,
+
+            2
+
+        )
+
+        expect_identical(
+
+            names(result$data),
+
+            names(dat)
+
+        )
+
+    }
+)
+
+
+###### 48.3. Boundary Composition Omission ####
+
+test_that(
+    "Unsupported boundary compositions are omitted as complete groups",
+    {
+
+        x = c(
+
+            0,
+
+            rep(
+
+                seq(0.2, 0.8, length.out = 30),
+
+                2
+
+            )
+
+        )
+
+        dat = data.frame(
+
+            share_a = x,
+
+            share_b = 1 - x,
+
+            income = seq(
+
+                20000.5,
+
+                80000.5,
+
+                length.out = 61
+
+            )
+
+        )
+
+        result = anonymise(
+
+            data = dat,
+
+            n = 100,
+
+            compositions = list(
+
+                shares = c(
+
+                    "share_a",
+
+                    "share_b"
+
+                )
+
+            ),
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+        diagnostics =
+
+            result$generation$diagnostics$
+                composition_generation
+
+        expect_identical(
+
+            result$generation$status,
+
+            "partially_generated"
+
+        )
+
+        expect_identical(
+
+            names(result$data),
+
+            "income"
+
+        )
+
+        expect_identical(
+
+            diagnostics$groups$shares$status,
+
+            "boundary_not_supported"
+
+        )
+
+        expect_false(
+
+            diagnostics$groups$shares$
+                zero_replacement_performed
+
+        )
+
+        expect_equal(
+
+            diagnostics$counts$omitted,
+
+            1
+
+        )
+
+    }
+)
+
+
+###### 48.4. Public Composition Specification Validation ####
+
+test_that(
+    "Invalid public composition specifications are rejected",
+    {
+
+        dat = data.frame(
+
+            a = rep(0.3, 60),
+
+            b = rep(0.7, 60),
+
+            c = rep(0.3, 60)
+
+        )
+
+        expect_error(
+
+            anonymise(
+
+                data = dat,
+
+                compositions = list(
+
+                    first = c("a", "b"),
+
+                    second = c("b", "c")
+
+                ),
+
+                method = "independent",
+
+                generate = TRUE,
+
+                warn = FALSE
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+        expect_error(
+
+            anonymise(
+
+                data = dat,
+
+                compositions = list(
+
+                    shares = c("a", "b")
+
+                ),
+
+                totals = 100,
+
+                method = "independent",
+
+                generate = TRUE,
+
+                warn = FALSE
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+        expect_error(
+
+            anonymise(
+
+                data = dat,
+
+                compositions = list(
+
+                    shares = c("a", "b")
+
+                ),
+
+                methods = list(
+
+                    a = "beta"
+
+                ),
+
+                method = "independent",
+
+                generate = TRUE,
+
+                warn = FALSE
+
+            ),
+
+            "ANON-G013"
+
+        )
+
+    }
+)
