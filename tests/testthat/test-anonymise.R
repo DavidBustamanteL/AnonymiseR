@@ -7987,3 +7987,1638 @@ test_that("Planning mode does not claim completed generation", {
     )
 
 })
+
+
+#### 53. Comprehensive Public Generation Integration ####
+
+
+###### 53.1. Comprehensive Integration Test Data ####
+
+public_integration_test_data = function() {
+
+    data = public_dependence_test_data()
+
+    n = nrow(data)
+
+    set.seed(123)
+
+    data$children = rep(
+
+        0:5,
+
+        length.out = n
+
+    )
+
+    data$employed = rep(
+
+        c(TRUE, FALSE, TRUE),
+
+        length.out = n
+
+    )
+
+    data$interview_date = as.Date(
+
+        rep(0:29, length.out = n),
+
+        origin = "2020-01-01"
+
+    )
+
+    data$constant_value = rep(
+
+        7.5,
+
+        n
+
+    )
+
+    data$missing_value = rep(
+
+        NA_real_,
+
+        n
+
+    )
+
+    expenditure = matrix(
+
+        rgamma(n * 3, shape = 5),
+
+        ncol = 3
+
+    )
+
+    expenditure = expenditure /
+        rowSums(expenditure)
+
+    data$housing = expenditure[, 1]
+
+    data$food = expenditure[, 2]
+
+    data$transport = expenditure[, 3]
+
+    budget = matrix(
+
+        rgamma(n * 2, shape = 5),
+
+        ncol = 2
+
+    )
+
+    budget = 100 * budget /
+        rowSums(budget)
+
+    data$savings = budget[, 1]
+
+    data$expenses = budget[, 2]
+
+    rownames(data) = paste0(
+
+        "original_record_",
+
+        seq_len(n)
+
+    )
+
+    list(
+
+        data = data,
+
+        compositions = list(
+
+            expenditure = c(
+
+                "housing",
+
+                "food",
+
+                "transport"
+
+            ),
+
+            budget = c(
+
+                "savings",
+
+                "expenses"
+
+            )
+
+        ),
+
+        totals = c(
+
+            expenditure = 1,
+
+            budget = 100
+
+        )
+
+    )
+}
+
+
+###### 53.2. Complete Mixed-Type Synthetic Generation ####
+
+test_that("Complete public generation integrates all independent components", {
+
+    fixture = public_integration_test_data()
+
+    data = fixture$data
+
+    original = data
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        types = list(
+
+            children = "count"
+
+        ),
+
+        methods = list(
+
+            income = "normal",
+
+            children = "poisson",
+
+            country = "dirichlet"
+
+        ),
+
+        compositions = fixture$compositions,
+
+        totals = fixture$totals,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_s3_class(result, "anonymiser")
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_true(result$generation$complete)
+
+    expect_true(result$metadata$fully_synthetic_generated)
+
+    expect_identical(
+
+        names(result$data),
+
+        names(data)
+
+    )
+
+    expect_equal(nrow(result$data), 200)
+
+    expect_equal(ncol(result$data), ncol(data))
+
+    expect_type(result$data$income, "double")
+
+    expect_type(result$data$children, "integer")
+
+    expect_true(
+
+        all(result$data$children >= 0)
+
+    )
+
+    expect_true(is.ordered(result$data$education))
+
+    expect_true(is.factor(result$data$country))
+
+    expect_type(result$data$employed, "logical")
+
+    expect_s3_class(result$data$interview_date, "Date")
+
+    expect_identical(
+
+        levels(result$data$education),
+
+        levels(data$education)
+
+    )
+
+    expect_identical(
+
+        levels(result$data$country),
+
+        levels(data$country)
+
+    )
+
+    expect_equal(
+
+        result$data$constant_value,
+
+        rep(7.5, 200)
+
+    )
+
+    expect_true(
+
+        all(is.na(result$data$missing_value))
+
+    )
+
+    expect_equal(
+
+        rowSums(
+
+            result$data[
+                ,
+                fixture$compositions$expenditure,
+                drop = FALSE
+            ]
+
+        ),
+
+        rep(1, 200),
+
+        tolerance = 1e-8
+
+    )
+
+    expect_equal(
+
+        rowSums(
+
+            result$data[
+                ,
+                fixture$compositions$budget,
+                drop = FALSE
+            ]
+
+        ),
+
+        rep(100, 200),
+
+        tolerance = 1e-8
+
+    )
+
+    expect_true(
+
+        result$generation$categorical$
+            posterior_estimated
+
+    )
+
+    expect_true(
+
+        result$generation$compositional$
+            composition_totals_preserved
+
+    )
+
+    expect_identical(
+
+        rownames(result$data),
+
+        as.character(1:200)
+
+    )
+
+    expect_identical(data, original)
+
+})
+
+
+###### 53.3. Comprehensive Generation Reproducibility ####
+
+test_that("Combined public generation components remain reproducible", {
+
+    fixture = public_integration_test_data()
+
+    data = fixture$data
+
+    set.seed(456)
+
+    original_seed = .Random.seed
+
+    first = anonymise(
+
+        data = data,
+
+        n = 150,
+
+        method = "independent",
+
+        methods = list(
+
+            income = "normal",
+
+            country = "dirichlet"
+
+        ),
+
+        compositions = fixture$compositions,
+
+        totals = fixture$totals,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_seed
+
+    )
+
+    set.seed(789)
+
+    second_seed = .Random.seed
+
+    second = anonymise(
+
+        data = data,
+
+        n = 150,
+
+        method = "independent",
+
+        methods = list(
+
+            income = "normal",
+
+            country = "dirichlet"
+
+        ),
+
+        compositions = fixture$compositions,
+
+        totals = fixture$totals,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        second_seed
+
+    )
+
+    expect_identical(
+
+        first$generation$status,
+
+        "generated"
+
+    )
+
+    expect_identical(
+
+        second$generation$status,
+
+        "generated"
+
+    )
+
+    expect_identical(first$data, second$data)
+
+    expect_identical(
+
+        first$generation$diagnostics$
+            completion$variables,
+
+        second$generation$diagnostics$
+            completion$variables
+
+    )
+
+    expect_true(
+
+        first$generation$diagnostics$
+            reproducibility$caller_random_seed_restored
+
+    )
+
+    expect_true(
+
+        second$generation$diagnostics$
+            reproducibility$caller_random_seed_restored
+
+    )
+
+})
+
+
+###### 53.4. Automatic Multivariate and Compositional Integration ####
+
+test_that("Automatic generation integrates statistical dependencies and compositions", {
+
+    fixture = public_integration_test_data()
+
+    data = fixture$data[
+        ,
+        c(
+
+            "income",
+
+            "height",
+
+            "education",
+
+            "country",
+
+            fixture$compositions$expenditure
+
+        ),
+        drop = FALSE
+    ]
+
+    result = anonymise(
+
+        data = data,
+
+        n = 400,
+
+        method = "auto",
+
+        compositions = list(
+
+            expenditure = fixture$
+                compositions$expenditure
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    completion = result$generation$diagnostics$completion
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_identical(
+
+        result$generation$actual_method,
+
+        "conditional"
+
+    )
+
+    expect_equal(nrow(result$data), 400)
+
+    expect_identical(
+
+        names(result$data),
+
+        names(data)
+
+    )
+
+    expect_true(
+
+        cor(
+
+            result$data$income,
+
+            result$data$height,
+
+            method = "spearman",
+
+            use = "complete.obs"
+
+        ) > 0.65
+
+    )
+
+    expect_true(
+
+        cor(
+
+            result$data$income,
+
+            as.integer(result$data$education),
+
+            method = "spearman",
+
+            use = "complete.obs"
+
+        ) > 0.4
+
+    )
+
+    expect_true(
+
+        cor(
+
+            result$data$income,
+
+            as.integer(result$data$country),
+
+            method = "spearman",
+
+            use = "complete.obs"
+
+        ) > 0.4
+
+    )
+
+    expect_equal(
+
+        rowSums(
+
+            result$data[
+                ,
+                fixture$compositions$expenditure,
+                drop = FALSE
+            ]
+
+        ),
+
+        rep(1, 400),
+
+        tolerance = 1e-8
+
+    )
+
+    expect_identical(
+
+        completion$returned_compositions,
+
+        "expenditure"
+
+    )
+
+    expect_true(
+
+        completion$dependence_preservation_assessed
+
+    )
+
+    expect_true(
+
+        "compositional" %in%
+            completion$dependence_components
+
+    )
+
+    expect_false(
+
+        completion$dependence_preservation_guaranteed
+
+    )
+
+})
+
+
+###### 53.5. Authorised and Unauthorised Fallback Integration ####
+
+test_that("Public generation distinguishes strict methods from authorised fallback", {
+
+    data = data.frame(
+
+        income = rep(
+
+            seq(
+
+                20000.5,
+
+                80000.5,
+
+                length.out = 60
+
+            ),
+
+            2
+
+        ),
+
+        children = rep(
+
+            0:5,
+
+            20
+
+        )
+
+    )
+
+    strict = anonymise(
+
+        data = data,
+
+        n = 180,
+
+        method = "independent",
+
+        types = list(
+
+            children = "count"
+
+        ),
+
+        methods = list(
+
+            children = "normal"
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    fallback = anonymise(
+
+        data = data,
+
+        n = 180,
+
+        method = "independent",
+
+        types = list(
+
+            children = "count"
+
+        ),
+
+        methods = list(
+
+            children = list(
+
+                method = "normal",
+
+                fallback = "auto"
+
+            )
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        strict$generation$status,
+
+        "partially_generated"
+
+    )
+
+    expect_identical(
+
+        names(strict$data),
+
+        "income"
+
+    )
+
+    expect_identical(
+
+        fallback$generation$status,
+
+        "generated"
+
+    )
+
+    expect_identical(
+
+        names(fallback$data),
+
+        names(data)
+
+    )
+
+    expect_equal(nrow(fallback$data), 180)
+
+    strict_variables = strict$generation$diagnostics$
+        completion$variables
+
+    fallback_variables = fallback$generation$diagnostics$
+        completion$variables
+
+    strict_children = strict_variables[
+
+        strict_variables$variable == "children",
+
+        ,
+
+        drop = FALSE
+
+    ]
+
+    fallback_children = fallback_variables[
+
+        fallback_variables$variable == "children",
+
+        ,
+
+        drop = FALSE
+
+    ]
+
+    expect_false(strict_children$returned)
+
+    expect_true(is.na(strict_children$actual_model))
+
+    expect_true(fallback_children$returned)
+
+    expect_identical(
+
+        fallback_children$distribution_status,
+
+        "fallback_generated"
+
+    )
+
+    expect_false(
+
+        identical(
+
+            fallback_children$actual_model,
+
+            "normal"
+
+        )
+
+    )
+
+    expect_type(fallback$data$children, "integer")
+
+    expect_true(
+
+        all(fallback$data$children >= 0)
+
+    )
+
+    expect_false(strict$metadata$generation_complete)
+
+    expect_true(fallback$metadata$generation_complete)
+
+})
+
+
+###### 53.6. Combined Partial Generation Integration ####
+
+test_that("Partial generation protects identifiers and maintains atomic composition groups", {
+
+    x = c(
+
+        0,
+
+        rep(
+
+            seq(0.2, 0.8, length.out = 30),
+
+            2
+
+        )
+
+    )
+
+    z = seq(
+
+        0.1,
+
+        0.9,
+
+        length.out = length(x)
+
+    )
+
+    data = data.frame(
+
+        id = seq_along(x),
+
+        share_a = x,
+
+        share_b = 1 - x,
+
+        income = seq(
+
+            20000.5,
+
+            80000.5,
+
+            length.out = length(x)
+
+        ),
+
+        share_c = z,
+
+        share_d = 1 - z
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        n = 150,
+
+        method = "independent",
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        compositions = list(
+
+            boundary = c(
+
+                "share_a",
+
+                "share_b"
+
+            ),
+
+            valid = c(
+
+                "share_c",
+
+                "share_d"
+
+            )
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    completion = result$generation$diagnostics$completion
+
+    expect_identical(
+
+        result$generation$status,
+
+        "partially_generated"
+
+    )
+
+    expect_equal(nrow(result$data), 150)
+
+    expect_identical(
+
+        names(result$data),
+
+        c("income", "share_c", "share_d")
+
+    )
+
+    expect_identical(
+
+        completion$omitted,
+
+        c("id", "share_a", "share_b")
+
+    )
+
+    expect_equal(
+
+        completion$variable_coverage,
+
+        0.5
+
+    )
+
+    expect_identical(
+
+        completion$returned_compositions,
+
+        "valid"
+
+    )
+
+    expect_true(
+
+        result$generation$compositional$performed
+
+    )
+
+    expect_false(
+
+        result$generation$compositional$
+            composition_totals_preserved
+
+    )
+
+    expect_identical(
+
+        result$generation$compositional$status,
+
+        "partially_generated"
+
+    )
+
+    expect_equal(
+
+        rowSums(
+
+            result$data[
+                ,
+                c("share_c", "share_d"),
+                drop = FALSE
+            ]
+
+        ),
+
+        rep(1, 150),
+
+        tolerance = 1e-8
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$
+            type_integration$identifier_protection_satisfied
+
+    )
+
+    expect_false(completion$complete)
+
+    expect_false(result$metadata$fully_synthetic_generated)
+
+    expect_false(result$metadata$export_eligible)
+
+})
+
+
+###### 53.7. Unavailable Generation Integration ####
+
+test_that("Unavailable generation remains consistent across metadata layers", {
+
+    data = data.frame(
+
+        id = seq_len(100)
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    generation = result$generation
+
+    execution = generation$diagnostics$execution
+
+    assembly = generation$diagnostics$dataset_assembly
+
+    completion = generation$diagnostics$completion
+
+    expect_null(result$data)
+
+    expect_identical(
+
+        generation$status,
+
+        "not_generated"
+
+    )
+
+    expect_identical(
+
+        execution$status,
+
+        "unavailable"
+
+    )
+
+    expect_identical(
+
+        assembly$status,
+
+        "unavailable"
+
+    )
+
+    expect_identical(
+
+        completion$status,
+
+        "not_generated"
+
+    )
+
+    expect_false(generation$performed)
+
+    expect_false(generation$complete)
+
+    expect_false(completion$output_returned)
+
+    expect_equal(generation$n_generated, 0)
+
+    expect_equal(generation$p_generated, 0)
+
+    expect_equal(result$metadata$n_generated, 0)
+
+    expect_equal(result$metadata$p_generated, 0)
+
+    expect_equal(completion$variable_coverage, 0)
+
+    expect_identical(
+
+        completion$omitted,
+
+        "id"
+
+    )
+
+    expect_null(completion$executed_method)
+
+    expect_false(result$metadata$export_eligible)
+
+})
+
+
+###### 53.8. Statistical Engine Failure Integration ####
+
+test_that("Public generation handles statistical engine failures safely", {
+
+    testthat::local_mocked_bindings(
+
+        .anon_generate_independent = function(...) {
+
+            stop("Synthetic engine test failure")
+
+        },
+
+        .package = "AnonymiseR"
+
+    )
+
+    data = public_generation_test_data()
+
+    original = data
+
+    set.seed(123)
+
+    original_seed = .Random.seed
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 456,
+
+        warn = FALSE
+
+    )
+
+    generation = result$generation
+
+    execution = generation$diagnostics$execution
+
+    completion = generation$diagnostics$completion
+
+    expect_null(result$data)
+
+    expect_identical(
+
+        generation$status,
+
+        "failed"
+
+    )
+
+    expect_identical(
+
+        result$metadata$status,
+
+        "failed"
+
+    )
+
+    expect_identical(
+
+        execution$status,
+
+        "failed"
+
+    )
+
+    expect_identical(
+
+        completion$status,
+
+        "failed"
+
+    )
+
+    expect_false(generation$performed)
+
+    expect_false(generation$complete)
+
+    expect_false(completion$output_returned)
+
+    expect_false(result$metadata$generation_complete)
+
+    expect_equal(completion$n_returned, 0)
+
+    expect_equal(completion$p_returned, 0)
+
+    expect_null(completion$executed_method)
+
+    expect_null(generation$models)
+
+    expect_false(result$metadata$export_eligible)
+
+    expect_identical(data, original)
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_seed
+
+    )
+
+})
+
+
+###### 53.9. Cross-Layer Generation Metadata Consistency ####
+
+test_that("Generation metadata agrees across all public result components", {
+
+    data = public_dependence_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    generation = result$generation
+
+    metadata = result$metadata
+
+    execution = generation$diagnostics$execution
+
+    assembly = generation$diagnostics$dataset_assembly
+
+    completion = generation$diagnostics$completion
+
+    expect_identical(
+
+        generation$status,
+
+        metadata$status
+
+    )
+
+    expect_identical(
+
+        generation$status,
+
+        execution$status
+
+    )
+
+    expect_identical(
+
+        generation$status,
+
+        completion$status
+
+    )
+
+    expect_identical(
+
+        generation$complete,
+
+        metadata$generation_complete
+
+    )
+
+    expect_identical(
+
+        generation$complete,
+
+        assembly$complete
+
+    )
+
+    expect_identical(
+
+        generation$complete,
+
+        completion$complete
+
+    )
+
+    observation_counts = c(
+
+        nrow(result$data),
+
+        generation$n_generated,
+
+        metadata$n_generated,
+
+        execution$n_returned,
+
+        assembly$n_generated,
+
+        completion$n_returned
+
+    )
+
+    expect_true(
+
+        all(observation_counts == 200)
+
+    )
+
+    variable_counts = c(
+
+        ncol(result$data),
+
+        generation$p_generated,
+
+        metadata$p_generated,
+
+        execution$p_returned,
+
+        assembly$p_generated,
+
+        completion$p_returned
+
+    )
+
+    expect_true(
+
+        all(variable_counts == ncol(data))
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        completion$returned
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        metadata$returned_variables
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        assembly$generated
+
+    )
+
+    expect_equal(
+
+        execution$variable_coverage,
+
+        completion$variable_coverage
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 53.10. Unsupported Generation Combinations ####
+
+test_that("Unsupported execution combinations are rejected explicitly", {
+
+    fixture = public_integration_test_data()
+
+    data = fixture$data
+
+    set.seed(123)
+
+    original_seed = .Random.seed
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            method = "copula",
+
+            compositions = fixture$compositions,
+
+            totals = fixture$totals,
+
+            generate = TRUE,
+
+            seed = 456,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            method = "conditional",
+
+            methods = list(
+
+                income = "normal"
+
+            ),
+
+            generate = TRUE,
+
+            seed = 456,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            method = "independent",
+
+            methods = list(
+
+                housing = "beta"
+
+            ),
+
+            compositions = fixture$compositions,
+
+            totals = fixture$totals,
+
+            generate = TRUE,
+
+            seed = 456,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_seed
+
+    )
+
+})
+
+
+###### 53.11. Selective Anonymisation Planning Boundary ####
+
+test_that("Selective anonymisation remains available for planning only", {
+
+    data = public_generation_test_data()
+
+    planned = anonymise(
+
+        data = data,
+
+        preserve = "gender",
+
+        generate = FALSE,
+
+        warn = FALSE
+
+    )
+
+    expect_s3_class(planned, "anonymiser")
+
+    expect_null(planned$data)
+
+    expect_identical(
+
+        planned$metadata$status,
+
+        "planned"
+
+    )
+
+    expect_false(planned$generation$performed)
+
+    expect_false(planned$metadata$export_eligible)
+
+    expect_true(
+
+        .anon_validate_planned_result(planned)
+
+    )
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            preserve = "gender",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 53.12. Final Generation Privacy Boundaries ####
+
+test_that("Complete multivariate generation maintains public privacy boundaries", {
+
+    result = anonymise(
+
+        data = public_dependence_test_data(),
+
+        n = 200,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    generation = result$generation
+
+    completion = generation$diagnostics$completion
+
+    expect_true(generation$performed)
+
+    expect_true(generation$complete)
+
+    expect_true(result$metadata$fully_synthetic_generated)
+
+    expect_true(completion$local_only)
+
+    expect_false(completion$original_records_retained)
+
+    expect_false(completion$fitted_models_retained)
+
+    expect_false(
+
+        generation$diagnostics$
+            reproducibility$random_state_retained
+
+    )
+
+    expect_false(
+
+        generation$diagnostics$
+            dataset_assembly$
+                row_matching_information_retained
+
+    )
+
+    expect_false(
+
+        completion$dependence_preservation_guaranteed
+
+    )
+
+    expect_false(
+
+        result$metadata$privacy_assessment_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$utility_assessment_complete
+
+    )
+
+    expect_false(result$metadata$export_eligible)
+
+    expect_null(generation$models)
+
+})

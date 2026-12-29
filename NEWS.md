@@ -1184,3 +1184,23 @@
 * Prevented retention of fitted model objects in public generation metadata.
 * Added 96 passing test assertions.
 * Full test suite: 5,501 passing assertions.
+
+
+### Stage 20A.11 — Comprehensive Integration Testing
+
+* Completed Stage 20A — Public Generation Engine and Statistical Method Orchestration.
+* Implemented comprehensive end-to-end public generation integration tests.
+* Validated combined numerical, categorical, ordinal, temporal and compositional generation.
+* Validated simultaneous explicit distribution overrides and Bayesian categorical generation.
+* Tested multiple compositional groups with different specified totals.
+* Validated numerical, ordinal and nominal dependency preservation during automatic multivariate generation.
+* Verified reproducibility across combined generation components.
+* Validated authorised automatic fallbacks and strict distribution override failures.
+* Tested simultaneous identifier protection and atomic composition group omission.
+* Validated unavailable generation and simulated statistical engine failures.
+* Verified consistency across execution, dataset assembly, completion and public metadata.
+* Confirmed explicit rejection of unsupported generation combinations.
+* Preserved selective anonymisation planning functionality.
+* Verified generation privacy boundaries and export restrictions.
+* Added 142 passing test assertions.
+* Full test suite: 5,643 passing assertions.

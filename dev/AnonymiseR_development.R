@@ -8590,6 +8590,165 @@ devtools::test(
 )
 
 
+###### 8.258. Complete Public Generation Workflow ####
+
+complete_public_result = anonymise(
+
+    data = dependent_data_extended,
+
+    n = 1000,
+
+    method = "auto",
+
+    compositions = list(
+
+        expenditure = c(
+
+            "housing",
+
+            "food",
+
+            "transport",
+
+            "other"
+
+        )
+
+    ),
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+complete_public_result
+
+
+###### 8.259. Complete Synthetic Dataset ####
+
+head(complete_public_result$data)
+
+str(complete_public_result$data)
+
+dim(complete_public_result$data)
+
+
+###### 8.260. Generation Workflow Diagnostics ####
+
+workflow_diagnostics = list(
+
+    Execution = complete_public_result$generation$
+        diagnostics$execution,
+
+    Assembly = complete_public_result$generation$
+        diagnostics$dataset_assembly,
+
+    Reproducibility = complete_public_result$generation$
+        diagnostics$reproducibility,
+
+    Completion = complete_public_result$generation$
+        diagnostics$completion
+
+)
+
+workflow_diagnostics
+
+
+###### 8.261. Generation Workflow Status ####
+
+data.frame(
+
+    Component = c(
+
+        "Generation",
+
+        "Execution",
+
+        "Assembly",
+
+        "Completion",
+
+        "Public Metadata"
+
+    ),
+
+    Status = c(
+
+        complete_public_result$generation$status,
+
+        workflow_diagnostics$Execution$status,
+
+        workflow_diagnostics$Assembly$status,
+
+        workflow_diagnostics$Completion$status,
+
+        complete_public_result$metadata$status
+
+    )
+
+)
+
+
+###### 8.262. Final Stage 20A Privacy Boundaries ####
+
+list(
+
+    Synthetic_Data_Generated =
+
+        complete_public_result$metadata$
+            generation_complete,
+
+    Original_Records_Retained =
+
+        workflow_diagnostics$Completion$
+            original_records_retained,
+
+    Fitted_Models_Retained =
+
+        workflow_diagnostics$Completion$
+            fitted_models_retained,
+
+    Utility_Assessment_Complete =
+
+        complete_public_result$metadata$
+            utility_assessment_complete,
+
+    Privacy_Assessment_Complete =
+
+        complete_public_result$metadata$
+            privacy_assessment_complete,
+
+    Export_Eligible =
+
+        complete_public_result$metadata$
+            export_eligible
+
+)
+
+
+###### 8.263. Automated Public Generation Integration Tests ####
+
+devtools::test(
+    filter = "^public-generation$"
+)
+
+devtools::test(
+    filter = "^anonymise$"
+)
+
+
+###### 8.264. Complete Stage 20A Validation ####
+
+devtools::document()
+
+devtools::load_all()
+
+devtools::test()
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####
