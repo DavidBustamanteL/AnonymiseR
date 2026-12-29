@@ -43,8 +43,22 @@ whose original values are intended to be preserved.}
 \item{exclude}{Character vector containing variables
 to exclude from the output.}
 
-\item{transform}{Named list containing variable-specific
-transformation specifications.}
+\item{transform}{Named list specifying variable transformations.
+Supported transformation methods include:
+\itemize{
+\item \code{"generalise"}: Groups numerical or temporal values
+into intervals using \code{width} and an optional \code{origin}.
+\item \code{"round"}: Reduces numerical precision using
+\code{digits}.
+\item \code{"clip"}: Restricts numerical values using
+\code{lower} and/or \code{upper} bounds.
+\item \code{"redact"}: Replaces categorical or textual values
+using an optional \code{replacement}.
+}
+Transformed variables retain information derived from the original
+dataset and are not classified as synthetic variables.
+Transformations alone do not establish anonymisation or guarantee
+disclosure protection.}
 
 \item{types}{Named list containing manual statistical
 type overrides.}

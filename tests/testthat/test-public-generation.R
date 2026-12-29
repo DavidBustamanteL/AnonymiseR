@@ -7551,3 +7551,566 @@ test_that("Conditional marginal inversion preserves ordinal levels", {
     expect_length(result, 4)
 
 })
+
+
+#### 17. Public Variable Transformations ####
+
+
+###### 17.1. Transformation Specification Validation ####
+
+test_that("Public transformation specifications are validated", {
+
+    specification = .anon_public_transformation_spec(
+
+        list(
+
+            method = "generalise",
+
+            arguments = list(width = 5)
+
+        )
+
+    )
+
+    expect_identical(
+
+        specification$method,
+
+        "generalise"
+
+    )
+
+    expect_equal(
+
+        specification$arguments$width,
+
+        5
+
+    )
+
+    expect_equal(
+
+        specification$arguments$origin,
+
+        0
+
+    )
+
+    expect_error(
+
+        .anon_public_transformation_spec(
+
+            list(
+
+                method = "generalise",
+
+                arguments = list(width = 0)
+
+            )
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        .anon_public_transformation_spec(
+
+            list(
+
+                method = "clip",
+
+                arguments = list(
+                    lower = 10,
+                    upper = 5
+                )
+
+            )
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        .anon_public_transformation_spec(
+
+            list(
+
+                method = "round",
+
+                arguments = list(digits = 1.5)
+
+            )
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        .anon_public_transformation_spec(
+
+            list(
+
+                method = "unsupported",
+
+                arguments = list()
+
+            )
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        .anon_public_transformation_spec(
+
+            list(
+
+                method = "round",
+
+                arguments = list(unknown = TRUE)
+
+            )
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 17.2. Numeric Generalisation ####
+
+test_that("Generalisation preserves numeric classes and missingness", {
+
+    values = c(-3L, 2L, 7L, NA_integer_)
+
+    specification = .anon_public_transformation_spec(
+
+        list(
+
+            method = "generalise",
+
+            arguments = list(width = 5)
+
+        )
+
+    )
+
+    transformed = .anon_execute_public_transformation(
+
+        values = values,
+
+        reference = values,
+
+        specification = specification,
+
+        n = length(values)
+
+    )
+
+    expect_identical(
+
+        transformed,
+
+        c(-5L, 0L, 5L, NA_integer_)
+
+    )
+
+    expect_identical(
+
+        class(transformed),
+
+        class(values)
+
+    )
+
+    expect_identical(
+
+        is.na(transformed),
+
+        is.na(values)
+
+    )
+
+})
+
+
+###### 17.3. Numerical Precision Reduction ####
+
+test_that("Rounding reduces numerical precision", {
+
+    values = c(1.234, 2.567, NA_real_)
+
+    specification = .anon_public_transformation_spec(
+
+        list(
+
+            method = "round",
+
+            arguments = list(digits = 1)
+
+        )
+
+    )
+
+    transformed = .anon_execute_public_transformation(
+
+        values = values,
+
+        reference = values,
+
+        specification = specification,
+
+        n = length(values)
+
+    )
+
+    expect_equal(
+
+        transformed,
+
+        c(1.2, 2.6, NA_real_)
+
+    )
+
+    expect_type(
+
+        transformed,
+
+        "double"
+
+    )
+
+})
+
+
+###### 17.4. Numerical Clipping ####
+
+test_that("Clipping respects the requested numerical bounds", {
+
+    values = c(1, 5, 10, NA_real_)
+
+    specification = .anon_public_transformation_spec(
+
+        list(
+
+            method = "clip",
+
+            arguments = list(
+                lower = 3,
+                upper = 8
+            )
+
+        )
+
+    )
+
+    transformed = .anon_execute_public_transformation(
+
+        values = values,
+
+        reference = values,
+
+        specification = specification,
+
+        n = length(values)
+
+    )
+
+    expect_equal(
+
+        transformed,
+
+        c(3, 5, 8, NA_real_)
+
+    )
+
+    expect_identical(
+
+        is.na(transformed),
+
+        is.na(values)
+
+    )
+
+})
+
+
+###### 17.5. Categorical and Text Redaction ####
+
+test_that("Redaction removes original categorical levels", {
+
+    values = ordered(
+
+        c("low", "high", NA),
+
+        levels = c("low", "medium", "high")
+
+    )
+
+    specification = .anon_public_transformation_spec(
+
+        list(
+
+            method = "redact",
+
+            arguments = list()
+
+        )
+
+    )
+
+    transformed = .anon_execute_public_transformation(
+
+        values = values,
+
+        reference = values,
+
+        specification = specification,
+
+        n = length(values)
+
+    )
+
+    expect_true(
+
+        is.ordered(transformed)
+
+    )
+
+    expect_identical(
+
+        levels(transformed),
+
+        "[REDACTED]"
+
+    )
+
+    expect_identical(
+
+        as.character(transformed),
+
+        c("[REDACTED]", "[REDACTED]", NA_character_)
+
+    )
+
+    expect_false(
+
+        any(levels(values) %in% levels(transformed))
+
+    )
+
+    expect_identical(
+
+        is.na(transformed),
+
+        is.na(values)
+
+    )
+
+})
+
+
+###### 17.6. Temporal Generalisation ####
+
+test_that("Temporal generalisation preserves Date classes", {
+
+    values = as.Date(
+
+        c(
+            "2025-01-03",
+            "2025-01-10",
+            NA
+        )
+
+    )
+
+    specification = .anon_public_transformation_spec(
+
+        list(
+
+            method = "generalise",
+
+            arguments = list(width = 7)
+
+        )
+
+    )
+
+    transformed = .anon_execute_public_transformation(
+
+        values = values,
+
+        reference = values,
+
+        specification = specification,
+
+        n = length(values)
+
+    )
+
+    expect_s3_class(
+
+        transformed,
+
+        "Date"
+
+    )
+
+    expect_identical(
+
+        is.na(transformed),
+
+        is.na(values)
+
+    )
+
+    expect_true(
+
+        all(as.numeric(transformed[!is.na(transformed)]) %% 7 == 0)
+
+    )
+
+})
+
+
+###### 17.7. Invalid Transformation Structures ####
+
+test_that("Transformations cannot silently alter variable structures", {
+
+    specification = .anon_public_transformation_spec(
+
+        list(
+
+            method = "generalise",
+
+            arguments = list(width = 2.5)
+
+        )
+
+    )
+
+    expect_error(
+
+        .anon_execute_public_transformation(
+
+            values = c(3L, 8L),
+
+            reference = c(3L, 8L),
+
+            specification = specification,
+
+            n = 2
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        .anon_execute_public_transformation(
+
+            values = c(3, 8),
+
+            reference = c(3, 8),
+
+            specification = specification,
+
+            n = 10
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        .anon_validate_public_transformation_type(
+
+            values = factor(c("A", "B")),
+
+            specification = specification
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 17.8. Unavailable Transformation Metadata ####
+
+test_that("Unavailable transformations do not claim completed execution", {
+
+    diagnostics = .anon_public_transformation_metadata(
+
+        variables = c("income", "gender"),
+
+        n_original = 300,
+
+        n_requested = 100,
+
+        status = "unavailable"
+
+    )
+
+    expect_identical(
+
+        diagnostics$status,
+
+        "unavailable"
+
+    )
+
+    expect_false(diagnostics$performed)
+
+    expect_false(diagnostics$complete)
+
+    expect_length(diagnostics$transformed, 0)
+
+    expect_identical(
+
+        diagnostics$omitted,
+
+        c("income", "gender")
+
+    )
+
+    expect_false(
+
+        diagnostics$original_derived_values_retained
+
+    )
+
+    expect_false(
+
+        diagnostics$transformation_privacy_verified
+
+    )
+
+    expect_false(
+
+        diagnostics$source_indices_retained
+
+    )
+
+})

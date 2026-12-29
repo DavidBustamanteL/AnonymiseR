@@ -1274,3 +1274,24 @@
 * Preserved fitted-model retention restrictions and disclosure assessment requirements.
 * Added 74 passing test assertions.
 * Full test suite: 5,894 passing assertions.
+
+
+### 20B.4. Variable Transformations
+
+* Implemented public variable transformation execution.
+* Integrated numerical generalisation, rounding, clipping and categorical redaction.
+* Added temporal generalisation for supported date, datetime and duration classes.
+* Implemented transformation specification and argument validation.
+* Added transformation method and variable type compatibility checks.
+* Preserved supported variable classes, storage types and missingness patterns.
+* Integrated shared row alignment between preserved and transformed variables.
+* Ensured reproducible transformation execution.
+* Prevented invalid transformations and incompatible output structures.
+* Extended identifier protection to transformed original variables.
+* Distinguished synthetic, preserved and transformed variables in public generation metadata.
+* Recorded transformation-specific execution diagnostics and disclosure requirements.
+* Prevented transformed original information from being classified as fully synthetic data.
+* Prevented unavailable synthetic generation from releasing transformed original information.
+* Updated public function documentation and development examples.
+* Extended internal transformation and public integration tests.
+* Validated the complete package with 5,972 passing tests and no failures, warnings or skipped tests.

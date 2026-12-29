@@ -408,7 +408,7 @@
 
     metadata$preservation_disclosure_assessment_required =
 
-        selection$disclosure_assessment_required
+        selection$preservation_disclosure_assessment_required
 
     metadata$preserved_relationships_aligned =
 
@@ -457,6 +457,40 @@
 
         generation$diagnostics$
             preserved_conditioning$conditioned
+    
+        metadata$p_transformed =
+
+        selection$p_transformed
+
+    metadata$returned_transformed_variables =
+
+        selection$transformed
+
+    metadata$original_derived_values_retained =
+
+        selection$original_derived_values_retained
+
+    metadata$original_information_retained =
+
+        selection$original_information_retained
+
+    metadata$transformation_disclosure_assessment_required =
+
+        selection$transformation_disclosure_assessment_required
+
+    metadata$transformation_privacy_verified = FALSE
+
+    metadata$transformed_relationships_aligned =
+
+        isTRUE(selection$transformed_relationships_aligned)
+
+    metadata$transformation_classes_preserved =
+
+        isTRUE(selection$transformation_classes_preserved)
+
+    metadata$transformation_missingness_preserved =
+
+        isTRUE(selection$transformation_missingness_preserved)
 
     metadata$export_eligible = FALSE
 
@@ -859,8 +893,22 @@
 #' @param exclude Character vector containing variables
 #'   to exclude from the output.
 #'
-#' @param transform Named list containing variable-specific
-#'   transformation specifications.
+#' @param transform Named list specifying variable transformations.
+#'   Supported transformation methods include:
+#'   \itemize{
+#'     \item \code{"generalise"}: Groups numerical or temporal values
+#'       into intervals using \code{width} and an optional \code{origin}.
+#'     \item \code{"round"}: Reduces numerical precision using
+#'       \code{digits}.
+#'     \item \code{"clip"}: Restricts numerical values using
+#'       \code{lower} and/or \code{upper} bounds.
+#'     \item \code{"redact"}: Replaces categorical or textual values
+#'       using an optional \code{replacement}.
+#'   }
+#'   Transformed variables retain information derived from the original
+#'   dataset and are not classified as synthetic variables.
+#'   Transformations alone do not establish anonymisation or guarantee
+#'   disclosure protection.
 #'
 #' @param types Named list containing manual statistical
 #'   type overrides.

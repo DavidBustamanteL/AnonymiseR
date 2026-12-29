@@ -9186,6 +9186,237 @@ devtools::test(
 )
 
 
+###### 8.288. Public Variable Transformation Data ####
+
+transformation_data = data.frame(
+
+    income = rep(
+        seq(20000.5, 80000.5, length.out = 60),
+        5
+    ),
+
+    height = rep(
+        seq(150.1, 190.1, length.out = 60),
+        5
+    ),
+
+    gender = factor(
+        rep(c("A", "B"), 150)
+    ),
+
+    education = ordered(
+        rep(c("low", "medium", "high"), 100),
+        levels = c("low", "medium", "high")
+    ),
+
+    children = rep(
+        0:4,
+        60
+    )
+
+)
+
+
+###### 8.289. Public Variable Generalisation ####
+
+result_generalise = anonymise(
+
+    data = transformation_data,
+
+    variables = setdiff(
+        names(transformation_data),
+        "income"
+    ),
+
+    transform = list(
+
+        income = list(
+
+            method = "generalise",
+
+            width = 5000
+
+        )
+
+    ),
+
+    n = 150,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+head(result_generalise$data)
+
+result_generalise$generation$diagnostics$transformation
+
+result_generalise$metadata
+
+
+###### 8.290. Multiple Public Transformations ####
+
+result_transformations = anonymise(
+
+    data = transformation_data,
+
+    variables = c(
+        "gender",
+        "children"
+    ),
+
+    transform = list(
+
+        income = list(
+
+            method = "round",
+
+            digits = -3
+
+        ),
+
+        height = list(
+
+            method = "clip",
+
+            lower = 160,
+
+            upper = 180
+
+        ),
+
+        education = "redact"
+
+    ),
+
+    n = 150,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+head(result_transformations$data)
+
+result_transformations$generation$diagnostics$transformation
+
+result_transformations$generation$diagnostics$selection_integration
+
+result_transformations$metadata
+
+
+###### 8.291. Preserved and Transformed Variable Alignment ####
+
+transformation_data$year = ifelse(
+
+    transformation_data$gender == "A",
+
+    2021L,
+
+    2026L
+
+)
+
+result_transformed_alignment = anonymise(
+
+    data = transformation_data,
+
+    variables = c(
+        "income",
+        "height",
+        "education",
+        "children"
+    ),
+
+    preserve = "gender",
+
+    transform = list(
+
+        year = list(
+
+            method = "generalise",
+
+            width = 5
+
+        )
+
+    ),
+
+    n = 150,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+head(result_transformed_alignment$data)
+
+table(
+
+    result_transformed_alignment$data$gender,
+
+    result_transformed_alignment$data$year
+
+)
+
+result_transformed_alignment$generation$diagnostics$preserved_alignment
+
+result_transformed_alignment$generation$diagnostics$transformation
+
+result_transformed_alignment$metadata
+
+
+###### 8.292. Transformation Disclosure Metadata ####
+
+result_transformations$metadata[
+
+    c(
+
+        "p_synthetic",
+
+        "p_preserved",
+
+        "p_transformed",
+
+        "fully_synthetic_generated",
+
+        "partially_synthetic_generated",
+
+        "original_values_retained",
+
+        "original_derived_values_retained",
+
+        "original_information_retained",
+
+        "transformation_disclosure_assessment_required",
+
+        "transformation_privacy_verified",
+
+        "export_eligible"
+
+    )
+
+]
+
+result_transformations$generation$diagnostics$
+    transformation$privacy_warning
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####

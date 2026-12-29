@@ -15,31 +15,9 @@
 
             message = paste(
 
-                "Implicit variable preservation is not",
+                "Public generation requires explicit",
 
-                "permitted during generation.",
-
-                "Specify preserved or excluded variables",
-
-                "explicitly."
-
-            ),
-
-            code = "ANON-G013"
-
-        )
-
-    }
-
-    if (length(selection$transform) > 0L) {
-
-        .anon_error(
-
-            message = paste(
-
-                "Variable transformation execution",
-
-                "is not yet available."
+                "selection of preserved variables."
 
             ),
 
@@ -52,13 +30,9 @@
     if (
         length(selection$preserve) > 0L &&
         !method %in% c(
-
+            "auto",
             "independent",
-
-            "conditional",
-
-            "auto"
-
+            "conditional"
         )
     ) {
 
@@ -66,11 +40,9 @@
 
             message = paste(
 
-                "Preserved variable integration requires",
+                "The requested generation method",
 
-                "independent, conditional or automatic",
-
-                "generation."
+                "does not support preserved variables."
 
             ),
 
@@ -86,9 +58,9 @@
 
             message = paste(
 
-                "At least one variable must be selected",
+                "Public generation requires at least",
 
-                "for synthetic generation."
+                "one variable selected for anonymisation."
 
             ),
 
@@ -102,7 +74,7 @@
 
         .anon_error(
 
-            message = "Compositions must be specified as a list.",
+            message = "Invalid composition specification.",
 
             code = "ANON-G013"
 
@@ -119,9 +91,9 @@
 
             message = paste(
 
-                "Compositional generation is not available",
+                "Standalone copula generation does not",
 
-                "with the standalone Gaussian copula engine."
+                "support compositional variables."
 
             ),
 
@@ -5956,6 +5928,18 @@
 
             )
 
+            specifications = .anon_validate_public_transformations(
+
+                data = data,
+
+                selection = selection,
+
+                n = arguments$n,
+
+                types = types
+
+            )
+
             result = .anon_execute_public_generation_core(
 
                 data = data,
@@ -5974,20 +5958,44 @@
 
             preservation = NULL
 
+            transformation = NULL
+
+            if (
+                length(selection$transform) > 0L &&
+                is.data.frame(result$data) &&
+                nrow(result$data) > 0L
+            ) {
+
+                components = .anon_prepare_public_transformed_components(
+
+                    original = data,
+
+                    selection = selection,
+
+                    specifications = specifications,
+
+                    n = nrow(result$data),
+
+                    seed = seed
+
+                )
+
+                preservation = components$preservation
+
+                transformation = components$transformation
+
+            }
+
             conditional_requested =
 
                 length(selection$preserve) > 0L &&
 
                 arguments$method %in% c(
-
                     "auto",
-
                     "conditional"
-
                 )
 
-            result$generation$diagnostics$
-                preserved_conditioning =
+            result$generation$diagnostics$preserved_conditioning =
 
                 .anon_public_preserved_conditioning_metadata(
 
@@ -6010,18 +6018,14 @@
                 )
 
             if (
-
                 conditional_requested &&
-
                 is.data.frame(result$data) &&
-
                 nrow(result$data) > 0L
-
             ) {
 
-                preservation =
+                if (is.null(preservation)) {
 
-                    .anon_prepare_public_preservation_alignment(
+                    preservation = .anon_prepare_public_preservation_alignment(
 
                         original = data,
 
@@ -6033,25 +6037,25 @@
 
                     )
 
-                result =
+                }
 
-                    .anon_apply_public_preserved_conditioning(
+                result = .anon_apply_public_preserved_conditioning(
 
-                        result = result,
+                    result = result,
 
-                        original = data,
+                    original = data,
 
-                        selection = selection,
+                    selection = selection,
 
-                        preservation = preservation,
+                    preservation = preservation,
 
-                        types = types,
+                    types = types,
 
-                        compositions = compositions,
+                    compositions = compositions,
 
-                        seed = seed
+                    seed = seed
 
-                    )
+                )
 
             }
 
@@ -6085,7 +6089,9 @@
 
                 seed = seed,
 
-                preservation = preservation
+                preservation = preservation,
+
+                transformation = transformation
 
             )
 
@@ -7976,7 +7982,7 @@
 }
 
 
-###### 16.3. Selective Generation Metadata ####
+###### 16.3. Public Selection Metadata ####
 
 .anon_public_selection_metadata = function(
     selection,
@@ -7985,7 +7991,8 @@
     returned,
     n_requested,
     n_returned,
-    status
+    status,
+    transformed = character(0)
 ) {
 
     variables = selection$selection
@@ -8004,31 +8011,45 @@
 
     variables$actual_action[
 
-        variables$variable %in%
-            selection$exclude
+        variables$variable %in% selection$exclude
 
     ] = "excluded"
 
     variables$actual_action[
 
-        variables$variable %in%
-            synthetic
+        variables$variable %in% synthetic
 
     ] = "synthetic"
 
     variables$actual_action[
 
-        variables$variable %in%
-            preserved
+        variables$variable %in% preserved
 
     ] = "preserved"
 
+    variables$actual_action[
+
+        variables$variable %in% transformed
+
+    ] = "transformed"
+
     excluded_protection_satisfied =
 
-        !any(
-            selection$exclude %in%
-                returned
-        )
+        !any(selection$exclude %in% returned)
+
+    original_values_retained =
+
+        length(preserved) > 0L
+
+    original_derived_values_retained =
+
+        length(transformed) > 0L
+
+    original_information_retained =
+
+        original_values_retained ||
+
+        original_derived_values_retained
 
     complete =
 
@@ -8036,10 +8057,7 @@
 
         n_returned == n_requested &&
 
-        identical(
-            returned,
-            selection$output
-        ) &&
+        identical(returned, selection$output) &&
 
         excluded_protection_satisfied
 
@@ -8057,8 +8075,7 @@
 
         requested_transformed = selection$transform,
 
-        implicit_preservation =
-            selection$implicit_preserve,
+        implicit_preservation = selection$implicit_preserve,
 
         requested_output = selection$output,
 
@@ -8068,16 +8085,13 @@
 
         excluded = selection$exclude,
 
-        transformed = character(0),
+        transformed = transformed,
 
         returned = returned,
 
         omitted = setdiff(
-
             selection$output,
-
             returned
-
         ),
 
         n_requested = as.integer(n_requested),
@@ -8092,15 +8106,16 @@
 
         p_preserved = length(preserved),
 
+        p_transformed = length(transformed),
+
         variable_coverage = if (
             length(selection$output) > 0L
         ) {
 
             length(
-                intersect(
-                    selection$output,
-                    returned
-                )
+
+                intersect(selection$output, returned)
+
             ) / length(selection$output)
 
         } else {
@@ -8113,17 +8128,25 @@
 
             length(synthetic) > 0L &&
 
-            length(preserved) == 0L,
+            !original_information_retained,
 
         partially_synthetic_output =
 
             length(synthetic) > 0L &&
 
-            length(preserved) > 0L,
+            original_information_retained,
 
         original_values_retained =
 
-            length(preserved) > 0L,
+            original_values_retained,
+
+        original_derived_values_retained =
+
+            original_derived_values_retained,
+
+        original_information_retained =
+
+            original_information_retained,
 
         preservation_explicit =
 
@@ -8145,7 +8168,17 @@
 
         disclosure_assessment_required =
 
-            length(preserved) > 0L,
+            original_information_retained,
+
+        preservation_disclosure_assessment_required =
+
+            original_values_retained,
+
+        transformation_disclosure_assessment_required =
+
+            original_derived_values_retained,
+
+        transformation_privacy_verified = FALSE,
 
         fitted_models_retained = FALSE,
 
@@ -8157,7 +8190,7 @@
 }
 
 
-###### 16.4. Selective Dataset Integration ####
+###### 16.4. Public Selection Integration ####
 
 .anon_integrate_public_selection = function(
     result,
@@ -8165,7 +8198,8 @@
     selection,
     n,
     seed = NULL,
-    preservation = NULL
+    preservation = NULL,
+    transformation = NULL
 ) {
 
     synthetic = if (is.data.frame(result$data)) {
@@ -8180,23 +8214,41 @@
 
     preserved = character(0)
 
+    transformed = character(0)
+
     output = result$data
 
-    alignment =
+    alignment = .anon_public_preservation_alignment_metadata(
 
-        .anon_public_preservation_alignment_metadata(
+        variables = selection$preserve,
 
-            variables = selection$preserve,
+        n_original = nrow(original),
+
+        n_requested = n,
+
+        status = if (length(selection$preserve) > 0L) {
+
+            "unavailable"
+
+        } else {
+
+            "not_requested"
+
+        }
+
+    )
+
+    transformation_diagnostics =
+
+        .anon_public_transformation_metadata(
+
+            variables = selection$transform,
 
             n_original = nrow(original),
 
             n_requested = n,
 
-            status = if (
-
-                length(selection$preserve) > 0L
-
-            ) {
+            status = if (length(selection$transform) > 0L) {
 
                 "unavailable"
 
@@ -8219,19 +8271,17 @@
 
             if (is.null(preservation)) {
 
-                preservation =
+                preservation = .anon_prepare_public_preservation_alignment(
 
-                    .anon_prepare_public_preservation_alignment(
+                    original = original,
 
-                        original = original,
+                    variables = selection$preserve,
 
-                        variables = selection$preserve,
+                    n = nrow(result$data),
 
-                        n = nrow(result$data),
+                    seed = seed
 
-                        seed = seed
-
-                    )
+                )
 
             }
 
@@ -8242,22 +8292,14 @@
             preserved = names(preserved_data)
 
             if (
-
                 !isTRUE(alignment$alignment_verified) ||
-
-                !identical(
-                    preserved,
-                    selection$preserve
-                ) ||
-
-                alignment$n_sampled !=
-                    nrow(result$data)
-
+                !identical(preserved, selection$preserve) ||
+                alignment$n_sampled != nrow(result$data)
             ) {
 
                 .anon_error(
 
-                    message = "Invalid preserved output alignment.",
+                    message = "Invalid preserved component alignment.",
 
                     code = "ANON-G014"
 
@@ -8275,6 +8317,49 @@
 
         }
 
+        if (!is.null(transformation)) {
+
+            transformed_data = transformation$data
+
+            transformation_diagnostics =
+
+                transformation$diagnostics
+
+            transformed = names(transformed_data)
+
+            if (
+                !identical(transformed, selection$transform) ||
+                !isTRUE(transformation_diagnostics$complete) ||
+                any(lengths(transformed_data) != nrow(result$data)) ||
+                (
+                    length(preserved) > 0L &&
+                    !isTRUE(
+                        transformation_diagnostics$
+                            shared_preserved_alignment
+                    )
+                )
+            ) {
+
+                .anon_error(
+
+                    message = "Invalid transformed component alignment.",
+
+                    code = "ANON-G014"
+
+                )
+
+            }
+
+            columns = c(
+
+                columns,
+
+                transformed_data
+
+            )
+
+        }
+
         unexpected = setdiff(
 
             names(columns),
@@ -8283,17 +8368,14 @@
 
         )
 
-        if (length(unexpected) > 0L) {
+        if (
+            length(unexpected) > 0L ||
+            anyDuplicated(names(columns)) > 0L
+        ) {
 
             .anon_error(
 
-                message = paste(
-
-                    "Unexpected variables detected during",
-
-                    "selective dataset integration."
-
-                ),
+                message = "Unexpected or duplicated variables in the integrated dataset.",
 
                 code = "ANON-G014"
 
@@ -8303,8 +8385,7 @@
 
         ordered = selection$output[
 
-            selection$output %in%
-                names(columns)
+            selection$output %in% names(columns)
 
         ]
 
@@ -8320,9 +8401,7 @@
 
                 NA_integer_,
 
-                -as.integer(
-                    nrow(result$data)
-                )
+                -as.integer(nrow(result$data))
 
             )
 
@@ -8342,13 +8421,7 @@
 
             .anon_error(
 
-                message = paste(
-
-                    "Selective synthetic dataset failed",
-
-                    "final structural validation."
-
-                ),
+                message = "Invalid integrated dataset structure.",
 
                 code = "ANON-G014"
 
@@ -8392,12 +8465,15 @@
 
         n_returned = n_returned,
 
-        status = result$generation$status
+        status = result$generation$status,
+
+        transformed = transformed
 
     )
 
-    conditioning = result$generation$diagnostics$
-        preserved_conditioning
+    conditioning =
+
+        result$generation$diagnostics$preserved_conditioning
 
     diagnostics$cross_component_dependence_modelled =
 
@@ -8429,31 +8505,66 @@
 
         alignment$sampling_method
 
+    diagnostics$transformed_relationships_aligned =
+
+        transformation_diagnostics$shared_preserved_alignment
+
+    diagnostics$transformation_classes_preserved =
+
+        transformation_diagnostics$classes_preserved
+
+    diagnostics$transformation_missingness_preserved =
+
+        transformation_diagnostics$missingness_preserved
+
     if (
-
         diagnostics$cross_component_dependence_modelled &&
-
         is.data.frame(output)
-
     ) {
+
+        assessment_variables = returned[
+
+            returned %in% c(synthetic, preserved)
+
+        ]
 
         conditioning$dependence_assessment =
 
             .anon_assess_public_dependence(
 
                 original = original[
+
                     ,
-                    returned,
+
+                    assessment_variables,
+
                     drop = FALSE
+
                 ],
 
-                synthetic = output
+                synthetic = output[
+
+                    ,
+
+                    assessment_variables,
+
+                    drop = FALSE
+
+                ]
 
             )
 
         conditioning$dependence_assessment$scope =
 
-            "returned_partially_synthetic_dataset"
+            if (length(transformed) > 0L) {
+
+                "returned_synthetic_and_preserved_components"
+
+            } else {
+
+                "returned_partially_synthetic_dataset"
+
+            }
 
     }
 
@@ -8471,10 +8582,21 @@
 
         diagnostics$p_preserved
 
-    result$generation$diagnostics$
-        original_records_retained =
+    result$generation$p_transformed =
+
+        diagnostics$p_transformed
+
+    result$generation$diagnostics$original_records_retained =
 
         diagnostics$original_values_retained
+
+    result$generation$diagnostics$original_derived_values_retained =
+
+        diagnostics$original_derived_values_retained
+
+    result$generation$diagnostics$original_information_retained =
+
+        diagnostics$original_information_retained
 
     result$generation$diagnostics$completion$scope =
 
@@ -8484,8 +8606,7 @@
 
         "synthetic_component"
 
-    result$generation$diagnostics$
-        dataset_assembly$scope =
+    result$generation$diagnostics$dataset_assembly$scope =
 
         "synthetic_component"
 
@@ -8500,6 +8621,10 @@
     result$generation$diagnostics$preserved_conditioning =
 
         conditioning
+
+    result$generation$diagnostics$transformation =
+
+        transformation_diagnostics
 
     result
 }
@@ -10802,4 +10927,975 @@
         diagnostics$performed
 
     result
+}
+
+
+#### 19. Public Variable Transformations ####
+
+
+###### 19.1. Transformation Specification Validation ####
+
+.anon_public_transformation_spec = function(
+    specification
+) {
+
+    method = specification$method
+
+    arguments = specification$arguments
+
+    if (is.null(arguments)) {
+
+        arguments = list()
+
+    }
+
+    supported = c(
+        "generalise",
+        "round",
+        "clip",
+        "redact"
+    )
+
+    if (
+        !is.character(method) ||
+        length(method) != 1L ||
+        is.na(method) ||
+        !method %in% supported
+    ) {
+
+        .anon_error(
+
+            message = "Unsupported public transformation method.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    if (
+        !is.list(arguments) ||
+        (
+            length(arguments) > 0L &&
+            (
+                is.null(names(arguments)) ||
+                anyNA(names(arguments)) ||
+                any(!nzchar(names(arguments))) ||
+                anyDuplicated(names(arguments)) > 0L
+            )
+        )
+    ) {
+
+        .anon_error(
+
+            message = "Transformation arguments must be uniquely named.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    allowed = switch(
+
+        method,
+
+        generalise = c("width", "origin"),
+
+        round = "digits",
+
+        clip = c("lower", "upper"),
+
+        redact = "replacement"
+
+    )
+
+    if (any(!names(arguments) %in% allowed)) {
+
+        .anon_error(
+
+            message = "Unsupported transformation argument.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    finite_scalar = function(value) {
+
+        is.numeric(value) &&
+            !is.object(value) &&
+            length(value) == 1L &&
+            is.finite(value)
+
+    }
+
+    if (identical(method, "generalise")) {
+
+        if (
+            !finite_scalar(arguments$width) ||
+            arguments$width <= 0
+        ) {
+
+            .anon_error(
+
+                message = "Generalisation width must be positive and finite.",
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        if (is.null(arguments$origin)) {
+
+            arguments$origin = 0
+
+        }
+
+        if (!finite_scalar(arguments$origin)) {
+
+            .anon_error(
+
+                message = "Generalisation origin must be finite.",
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+    }
+
+    if (identical(method, "round")) {
+
+        if (is.null(arguments$digits)) {
+
+            arguments$digits = 0L
+
+        }
+
+        if (
+            !finite_scalar(arguments$digits) ||
+            arguments$digits != trunc(arguments$digits) ||
+            abs(arguments$digits) > 15
+        ) {
+
+            .anon_error(
+
+                message = "Rounding digits must be an integer between -15 and 15.",
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        arguments$digits = as.integer(arguments$digits)
+
+    }
+
+    if (identical(method, "clip")) {
+
+        if (
+            is.null(arguments$lower) &&
+            is.null(arguments$upper)
+        ) {
+
+            .anon_error(
+
+                message = "Clipping requires at least one bound.",
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        if (
+            (
+                !is.null(arguments$lower) &&
+                !finite_scalar(arguments$lower)
+            ) ||
+            (
+                !is.null(arguments$upper) &&
+                !finite_scalar(arguments$upper)
+            )
+        ) {
+
+            .anon_error(
+
+                message = "Clipping bounds must be finite.",
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        if (is.null(arguments$lower)) {
+
+            arguments$lower = -Inf
+
+        }
+
+        if (is.null(arguments$upper)) {
+
+            arguments$upper = Inf
+
+        }
+
+        if (arguments$lower > arguments$upper) {
+
+            .anon_error(
+
+                message = "The lower clipping bound exceeds the upper bound.",
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+    }
+
+    if (identical(method, "redact")) {
+
+        if (is.null(arguments$replacement)) {
+
+            arguments$replacement = "[REDACTED]"
+
+        }
+
+        if (
+            !is.character(arguments$replacement) ||
+            length(arguments$replacement) != 1L ||
+            is.na(arguments$replacement) ||
+            !nzchar(arguments$replacement)
+        ) {
+
+            .anon_error(
+
+                message = "Redaction requires a nonempty character replacement.",
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+    }
+
+    list(
+
+        method = method,
+
+        arguments = arguments
+
+    )
+}
+
+
+###### 19.2. Transformation Type Compatibility ####
+
+.anon_validate_public_transformation_type = function(
+    values,
+    specification
+) {
+
+    method = specification$method
+
+    arguments = specification$arguments
+
+    numeric_values =
+
+        is.numeric(values) &&
+        !is.object(values)
+
+    temporal_values = inherits(
+
+        values,
+
+        c("Date", "POSIXct", "difftime")
+
+    )
+
+    categorical_values =
+
+        is.factor(values) ||
+
+        (
+            is.character(values) &&
+            !is.object(values)
+        )
+
+    compatible = switch(
+
+        method,
+
+        generalise = numeric_values || temporal_values,
+
+        round = numeric_values,
+
+        clip = numeric_values,
+
+        redact = categorical_values,
+
+        FALSE
+
+    )
+
+    if (!isTRUE(compatible)) {
+
+        .anon_error(
+
+            message = "The transformation is incompatible with the variable class.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    if (
+        identical(method, "generalise") &&
+        inherits(values, "Date")
+    ) {
+
+        if (
+            arguments$width != trunc(arguments$width) ||
+            arguments$origin != trunc(arguments$origin)
+        ) {
+
+            .anon_error(
+
+                message = "Date generalisation requires whole-day widths and origins.",
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+    }
+
+    invisible(TRUE)
+}
+
+
+###### 19.3. Public Transformation Validation ####
+
+.anon_validate_public_transformations = function(
+    data,
+    selection,
+    n,
+    types = NULL
+) {
+
+    variables = selection$transform
+
+    if (length(variables) == 0L) {
+
+        return(list())
+
+    }
+
+    if (
+        !all(variables %in% names(data)) ||
+        !is.list(selection$transforms) ||
+        !setequal(
+            names(selection$transforms),
+            variables
+        ) ||
+        anyDuplicated(names(selection$transforms)) > 0L
+    ) {
+
+        .anon_error(
+
+            message = "Invalid public transformation specification.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    specifications = setNames(
+
+        vector("list", length(variables)),
+
+        variables
+
+    )
+
+    for (variable in variables) {
+
+        specification = .anon_public_transformation_spec(
+
+            selection$transforms[[variable]]
+
+        )
+
+        .anon_validate_public_transformation_type(
+
+            values = data[[variable]],
+
+            specification = specification
+
+        )
+
+        specifications[[variable]] = specification
+
+    }
+
+    # Apply the existing original-information safeguards
+    # to variables that will be transformed.
+
+    protected_selection = selection
+
+    protected_selection$preserve = variables
+
+    .anon_validate_public_preservation(
+
+        data = data,
+
+        selection = protected_selection,
+
+        n = n,
+
+        types = types
+
+    )
+
+    specifications
+}
+
+
+###### 19.4. Transformation Execution ####
+
+.anon_execute_public_transformation = function(
+    values,
+    reference,
+    specification,
+    n
+) {
+
+    .anon_validate_public_transformation_type(
+
+        values = reference,
+
+        specification = specification
+
+    )
+
+    method = specification$method
+
+    arguments = specification$arguments
+
+    missing = is.na(values)
+
+    if (
+        length(values) != n ||
+        !is.null(dim(values))
+    ) {
+
+        .anon_error(
+
+            message = "Invalid transformation input structure.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    if (identical(method, "redact")) {
+
+        transformed = rep(
+
+            NA_character_,
+
+            n
+
+        )
+
+        transformed[!missing] = arguments$replacement
+
+        if (is.factor(reference)) {
+
+            transformed = factor(
+
+                transformed,
+
+                levels = arguments$replacement,
+
+                ordered = is.ordered(reference)
+
+            )
+
+        }
+
+    } else {
+
+        numeric_values = as.numeric(values)
+
+        if (any(!is.finite(numeric_values[!missing]))) {
+
+            .anon_error(
+
+                message = "Nonfinite values cannot be transformed.",
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        transformed = switch(
+
+            method,
+
+            generalise =
+
+                arguments$origin +
+
+                floor(
+
+                    (numeric_values - arguments$origin) /
+
+                        arguments$width
+
+                ) * arguments$width,
+
+            round = round(
+
+                numeric_values,
+
+                digits = arguments$digits
+
+            ),
+
+            clip = pmin(
+
+                pmax(
+
+                    numeric_values,
+
+                    arguments$lower
+
+                ),
+
+                arguments$upper
+
+            )
+
+        )
+
+        if (any(!is.finite(transformed[!missing]))) {
+
+            .anon_error(
+
+                message = "The transformation produced nonfinite values.",
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        if (inherits(reference, "Date")) {
+
+            transformed = structure(
+
+                transformed,
+
+                class = "Date"
+
+            )
+
+        } else if (inherits(reference, "POSIXct")) {
+
+            transformed = structure(
+
+                transformed,
+
+                class = c("POSIXct", "POSIXt"),
+
+                tzone = attr(reference, "tzone")
+
+            )
+
+        } else if (inherits(reference, "difftime")) {
+
+            transformed = structure(
+
+                transformed,
+
+                class = "difftime",
+
+                units = attr(reference, "units")
+
+            )
+
+        } else if (is.integer(reference)) {
+
+            if (
+                any(
+                    transformed[!missing] !=
+                        trunc(transformed[!missing])
+                ) ||
+                any(
+                    abs(transformed[!missing]) >
+                        .Machine$integer.max
+                )
+            ) {
+
+                .anon_error(
+
+                    message = "The transformation cannot preserve integer storage.",
+
+                    code = "ANON-G013"
+
+                )
+
+            }
+
+            transformed = as.integer(transformed)
+
+        } else {
+
+            transformed = as.double(transformed)
+
+        }
+
+    }
+
+    names(transformed) = NULL
+
+    if (
+        length(transformed) != n ||
+        !identical(
+            class(transformed),
+            class(reference)
+        ) ||
+        !identical(
+            is.na(transformed),
+            unname(missing)
+        ) ||
+        !is.null(dim(transformed))
+    ) {
+
+        .anon_error(
+
+            message = "The transformation altered the required output structure.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    transformed
+}
+
+
+###### 19.5. Transformation Metadata ####
+
+.anon_public_transformation_metadata = function(
+    variables,
+    n_original,
+    n_requested,
+    status = "not_requested"
+) {
+
+    list(
+
+        status = status,
+
+        requested = variables,
+
+        transformed = character(0),
+
+        omitted = variables,
+
+        performed = FALSE,
+
+        complete = length(variables) == 0L,
+
+        n_original = as.integer(n_original),
+
+        n_requested = as.integer(n_requested),
+
+        n_source_rows = 0L,
+
+        p_requested = length(variables),
+
+        p_transformed = 0L,
+
+        sampling_method = NULL,
+
+        shared_preserved_alignment = FALSE,
+
+        classes_preserved = FALSE,
+
+        missingness_preserved = FALSE,
+
+        original_derived_values_retained = FALSE,
+
+        disclosure_assessment_required = FALSE,
+
+        transformation_privacy_verified = FALSE,
+
+        source_indices_retained = FALSE,
+
+        fitted_models_retained = FALSE,
+
+        local_only = TRUE,
+
+        privacy_warning = NULL,
+
+        variables = data.frame(
+
+            variable = variables,
+
+            method = rep(
+                NA_character_,
+                length(variables)
+            ),
+
+            status = rep(
+                "not_generated",
+                length(variables)
+            ),
+
+            class_preserved = rep(
+                FALSE,
+                length(variables)
+            ),
+
+            missingness_preserved = rep(
+                FALSE,
+                length(variables)
+            ),
+
+            stringsAsFactors = FALSE
+
+        )
+
+    )
+}
+
+
+###### 19.6. Transformed Component Preparation ####
+
+.anon_prepare_public_transformed_components = function(
+    original,
+    selection,
+    specifications,
+    n,
+    seed = NULL
+) {
+
+    variables = selection$transform
+
+    diagnostics = .anon_public_transformation_metadata(
+
+        variables = variables,
+
+        n_original = nrow(original),
+
+        n_requested = n
+
+    )
+
+    preservation = NULL
+
+    transformed = list()
+
+    if (length(variables) == 0L) {
+
+        return(
+
+            list(
+
+                preservation = preservation,
+
+                transformation = list(
+
+                    data = transformed,
+
+                    diagnostics = diagnostics
+
+                )
+
+            )
+
+        )
+
+    }
+
+    indices = .anon_public_preservation_sample(
+
+        n_original = nrow(original),
+
+        n = n,
+
+        seed = seed
+
+    )
+
+    if (length(selection$preserve) > 0L) {
+
+        preservation = .anon_prepare_public_preservation_alignment(
+
+            original = original,
+
+            variables = selection$preserve,
+
+            n = n,
+
+            indices = indices
+
+        )
+
+        preservation$diagnostics$sampling_method =
+
+            "simple_random_without_replacement"
+
+        preservation$diagnostics$seed_mode =
+
+            if (is.null(seed)) {
+
+                "ambient"
+
+            } else {
+
+                "derived"
+
+            }
+
+    }
+
+    for (variable in variables) {
+
+        reference = original[[variable]]
+
+        values = reference[indices]
+
+        specification = specifications[[variable]]
+
+        transformed[[variable]] =
+
+            .anon_execute_public_transformation(
+
+                values = values,
+
+                reference = reference,
+
+                specification = specification,
+
+                n = n
+
+            )
+
+        position = match(
+
+            variable,
+
+            diagnostics$variables$variable
+
+        )
+
+        diagnostics$variables$method[position] =
+
+            specification$method
+
+        diagnostics$variables$status[position] =
+
+            "transformed"
+
+        diagnostics$variables$class_preserved[position] =
+
+            TRUE
+
+        diagnostics$variables$missingness_preserved[position] =
+
+            TRUE
+
+    }
+
+    diagnostics$status = "transformed"
+
+    diagnostics$transformed = names(transformed)
+
+    diagnostics$omitted = setdiff(
+
+        variables,
+
+        names(transformed)
+
+    )
+
+    diagnostics$performed = length(transformed) > 0L
+
+    diagnostics$complete =
+
+        identical(names(transformed), variables)
+
+    diagnostics$n_source_rows = as.integer(n)
+
+    diagnostics$p_transformed = length(transformed)
+
+    diagnostics$sampling_method =
+
+        "simple_random_without_replacement"
+
+    diagnostics$shared_preserved_alignment =
+
+        !is.null(preservation) &&
+
+        isTRUE(
+            preservation$diagnostics$alignment_verified
+        )
+
+    diagnostics$classes_preserved = all(
+
+        diagnostics$variables$class_preserved
+
+    )
+
+    diagnostics$missingness_preserved = all(
+
+        diagnostics$variables$missingness_preserved
+
+    )
+
+    diagnostics$original_derived_values_retained = TRUE
+
+    diagnostics$disclosure_assessment_required = TRUE
+
+    diagnostics$privacy_warning = paste(
+
+        "Transformed original information is retained.",
+
+        "Transformation does not establish anonymisation",
+
+        "or authorise external disclosure."
+
+    )
+
+    list(
+
+        preservation = preservation,
+
+        transformation = list(
+
+            data = transformed,
+
+            diagnostics = diagnostics
+
+        )
+
+    )
 }

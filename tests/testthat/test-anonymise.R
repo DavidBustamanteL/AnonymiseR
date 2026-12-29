@@ -11516,3 +11516,710 @@ test_that("Conditional generation preserves original-value disclosure boundaries
     )
 
 })
+
+
+#### 57. Public Variable Transformation Integration ####
+
+
+###### 57.1. Generalised Variable Integration ####
+
+test_that("Public generation integrates generalised variables", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        variables = setdiff(
+            names(data),
+            "income"
+        ),
+
+        transform = list(
+
+            income = list(
+
+                method = "generalise",
+
+                width = 1000
+
+            )
+
+        ),
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        names(data)
+
+    )
+
+    expect_equal(
+
+        nrow(result$data),
+
+        150
+
+    )
+
+    expect_true(
+
+        all(result$data$income %% 1000 == 0)
+
+    )
+
+    expect_identical(
+
+        class(result$data$income),
+
+        class(data$income)
+
+    )
+
+    expect_equal(
+
+        result$metadata$p_transformed,
+
+        1
+
+    )
+
+    expect_identical(
+
+        result$metadata$returned_transformed_variables,
+
+        "income"
+
+    )
+
+    expect_false(
+
+        "income" %in% result$metadata$synthetic_variables
+
+    )
+
+    expect_false(
+
+        result$metadata$fully_synthetic_generated
+
+    )
+
+    expect_true(
+
+        result$metadata$partially_synthetic_generated
+
+    )
+
+    expect_true(
+
+        result$metadata$original_derived_values_retained
+
+    )
+
+    expect_true(
+
+        result$metadata$transformation_disclosure_assessment_required
+
+    )
+
+    expect_false(
+
+        result$metadata$transformation_privacy_verified
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 57.2. Multiple Transformation Integration ####
+
+test_that("Public generation supports multiple transformations", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        variables = c(
+            "children",
+            "employed"
+        ),
+
+        transform = list(
+
+            income = list(
+
+                method = "round",
+
+                digits = -3
+
+            ),
+
+            height = list(
+
+                method = "clip",
+
+                lower = 160,
+
+                upper = 180
+
+            ),
+
+            gender = "redact"
+
+        ),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        names(data)
+
+    )
+
+    expect_equal(
+
+        result$metadata$p_transformed,
+
+        3
+
+    )
+
+    expect_equal(
+
+        result$metadata$p_synthetic,
+
+        2
+
+    )
+
+    expect_true(
+
+        all(result$data$income %% 1000 == 0)
+
+    )
+
+    expect_true(
+
+        all(result$data$height >= 160)
+
+    )
+
+    expect_true(
+
+        all(result$data$height <= 180)
+
+    )
+
+    expect_s3_class(
+
+        result$data$gender,
+
+        "factor"
+
+    )
+
+    expect_identical(
+
+        levels(result$data$gender),
+
+        "[REDACTED]"
+
+    )
+
+    expect_true(
+
+        all(result$data$gender == "[REDACTED]")
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$transformation$complete
+
+    )
+
+})
+
+
+###### 57.3. Preserved and Transformed Alignment ####
+
+test_that("Preserved and transformed variables share original row alignment", {
+
+    data = public_generation_test_data()
+
+    data$year = ifelse(
+
+        data$gender == "A",
+
+        2021L,
+
+        2026L
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        variables = c(
+            "income",
+            "height",
+            "children",
+            "employed"
+        ),
+
+        preserve = "gender",
+
+        transform = list(
+
+            year = list(
+
+                method = "generalise",
+
+                width = 5
+
+            )
+
+        ),
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expected = ifelse(
+
+        result$data$gender == "A",
+
+        2020L,
+
+        2025L
+
+    )
+
+    expect_identical(
+
+        result$data$year,
+
+        expected
+
+    )
+
+    expect_true(
+
+        result$metadata$preserved_relationships_aligned
+
+    )
+
+    expect_true(
+
+        result$metadata$transformed_relationships_aligned
+
+    )
+
+    expect_equal(
+
+        result$metadata$p_preserved,
+
+        1
+
+    )
+
+    expect_equal(
+
+        result$metadata$p_transformed,
+
+        1
+
+    )
+
+    expect_false(
+
+        result$generation$diagnostics$
+            transformation$source_indices_retained
+
+    )
+
+    expect_false(
+
+        result$generation$diagnostics$
+            selection_integration$row_matching_information_retained
+
+    )
+
+})
+
+
+###### 57.4. Reproducible Variable Transformations ####
+
+test_that("Public transformations are reproducible", {
+
+    data = public_generation_test_data()
+
+    execute = function() {
+
+        anonymise(
+
+            data = data,
+
+            variables = c(
+                "height",
+                "children",
+                "employed"
+            ),
+
+            preserve = "gender",
+
+            transform = list(
+
+                income = list(
+
+                    method = "generalise",
+
+                    width = 1000
+
+                )
+
+            ),
+
+            n = 100,
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+    }
+
+    first = execute()
+
+    second = execute()
+
+    expect_identical(
+
+        first$data,
+
+        second$data
+
+    )
+
+    expect_identical(
+
+        first$generation$diagnostics$transformation,
+
+        second$generation$diagnostics$transformation
+
+    )
+
+    expect_true(
+
+        first$metadata$transformation_classes_preserved
+
+    )
+
+    expect_true(
+
+        first$metadata$transformation_missingness_preserved
+
+    )
+
+})
+
+
+###### 57.5. Invalid Public Transformation Requests ####
+
+test_that("Invalid public transformations are rejected", {
+
+    data = public_generation_test_data()
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            variables = setdiff(
+                names(data),
+                "income"
+            ),
+
+            transform = list(
+
+                income = list(
+
+                    method = "generalise",
+
+                    width = -5
+
+                )
+
+            ),
+
+            generate = TRUE,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            variables = setdiff(
+                names(data),
+                "gender"
+            ),
+
+            transform = list(
+
+                gender = list(
+
+                    method = "round",
+
+                    digits = 2
+
+                )
+
+            ),
+
+            generate = TRUE,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            variables = setdiff(
+                names(data),
+                "income"
+            ),
+
+            transform = list(
+
+                income = list(
+
+                    method = "generalise",
+
+                    width = 1000
+
+                )
+
+            ),
+
+            n = nrow(data) + 1L,
+
+            generate = TRUE,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 57.6. Identifier Transformation Protection ####
+
+test_that("General transformations cannot bypass identifier protection", {
+
+    data = public_generation_test_data()
+
+    data$id = seq_len(nrow(data))
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            variables = setdiff(
+                names(data),
+                "id"
+            ),
+
+            transform = list(
+
+                id = list(
+
+                    method = "generalise",
+
+                    width = 10
+
+                )
+
+            ),
+
+            types = list(
+
+                id = "identifier"
+
+            ),
+
+            n = 100,
+
+            generate = TRUE,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 57.7. Unavailable Synthetic Component Protection ####
+
+test_that("Unavailable generation does not release transformed original data", {
+
+    data = data.frame(
+
+        id = 1:100,
+
+        income = rep(
+
+            c(20000.5, 30000.5),
+
+            50
+
+        )
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        variables = "id",
+
+        transform = list(
+
+            income = list(
+
+                method = "generalise",
+
+                width = 1000
+
+            )
+
+        ),
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_null(result$data)
+
+    expect_false(
+
+        result$generation$diagnostics$transformation$performed
+
+    )
+
+    expect_false(
+
+        result$metadata$generation_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$original_derived_values_retained
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
