@@ -539,13 +539,14 @@
 ###### 3.2. Integrated Privacy Assessment Execution ####
 
 .anon_execute_public_privacy = function(
-    original,
-    synthetic,
-    preliminary,
-    selection,
-    configuration,
-    types = NULL,
-    seed = NULL
+  original,
+  synthetic,
+  preliminary,
+  selection,
+  configuration,
+  types = NULL,
+  seed = NULL,
+  utility = NULL
 ) {
 
     scope = .anon_resolve_public_privacy_scope(
@@ -637,6 +638,14 @@
                         preliminary_warnings =
 
                             preliminary$warnings,
+
+                        utility =
+
+                            .anon_public_tradeoff_utility_input(
+
+                                utility
+
+                            ),
 
                         assess_utility = FALSE,
 
@@ -1124,6 +1133,989 @@
             !isTRUE(privacy$assessment_complete) &&
 
             is.null(privacy$integrated)
+
+    }
+
+    isTRUE(valid)
+}
+
+
+#### 6. Public Privacy-Utility Integration ####
+
+###### 6.1. Existing Utility Assessment Integration ####
+
+.anon_public_tradeoff_utility_input = function(
+    utility
+) {
+
+    if (
+        is.null(utility) ||
+        !isTRUE(utility$performed) ||
+        is.null(utility$overall)
+    ) {
+
+        return(NULL)
+
+    }
+
+    overall = utility$overall
+
+    if (
+
+        !isTRUE(utility$assessment_complete) &&
+
+        .anon_public_utility_score_available(overall)
+
+    ) {
+
+        overall$status = "partial"
+
+    }
+
+    structure(
+
+        list(
+
+            overall = overall
+
+        ),
+
+        class = "anonymiser_statistical_utility"
+
+    )
+}
+
+
+###### 6.2. Public Utility Classification ####
+
+.anon_public_tradeoff_utility_summary = function(
+    utility,
+    configuration
+) {
+
+    input = .anon_public_tradeoff_utility_input(
+
+        utility
+
+    )
+
+    summary = .anon_integrated_utility_summary(
+
+        utility = input,
+
+        config = configuration$config
+
+    )
+
+    summary$assessment_requested =
+
+        isTRUE(utility$requested)
+
+    summary$assessment_performed =
+
+        isTRUE(utility$performed)
+
+    summary$assessment_complete =
+
+        isTRUE(utility$assessment_complete)
+
+    summary$public_status = if (
+
+        is.null(utility$status)
+
+    ) {
+
+        "not_assessed"
+
+    } else {
+
+        utility$status
+
+    }
+
+    if (!summary$assessment_complete) {
+
+        summary$threshold_satisfied = NA
+
+    }
+
+    summary
+}
+
+
+###### 6.3. Public Privacy Risk Classification ####
+
+.anon_public_tradeoff_risk_level = function(
+    privacy
+) {
+
+    risk_level = privacy$integrated$risk_level
+
+    supported = c(
+
+        "critical",
+
+        "high",
+
+        "moderate",
+
+        "no_threshold_exceedance",
+
+        "undetermined"
+
+    )
+
+    if (
+        is.null(risk_level) ||
+        length(risk_level) != 1L ||
+        is.na(risk_level) ||
+        !risk_level %in% supported
+    ) {
+
+        return("undetermined")
+
+    }
+
+    if (
+
+        !isTRUE(privacy$assessment_complete) &&
+
+        identical(
+
+            risk_level,
+
+            "no_threshold_exceedance"
+
+        )
+
+    ) {
+
+        return("undetermined")
+
+    }
+
+    risk_level
+}
+
+
+###### 6.4. Public Privacy-Utility Trade-Off ####
+
+.anon_assess_public_privacy_tradeoff = function(
+    privacy,
+    utility
+) {
+
+    utility_summary =
+
+        .anon_public_tradeoff_utility_summary(
+
+            utility = utility,
+
+            configuration = privacy$configuration
+
+        )
+
+    risk_level = .anon_public_tradeoff_risk_level(
+
+        privacy
+
+    )
+
+    coverage_requirements_met =
+
+        isTRUE(privacy$assessment_complete)
+
+    tradeoff = .anon_integrated_tradeoff(
+
+        risk_level = risk_level,
+
+        coverage_requirements_met =
+
+            coverage_requirements_met,
+
+        utility = utility_summary
+
+    )
+
+    preliminary_blocking = identical(
+
+        privacy$export_status,
+
+        "BLOCKED"
+
+    )
+
+    if (preliminary_blocking) {
+
+        tradeoff$status =
+
+            "privacy_risk_takes_precedence"
+
+    }
+
+    tradeoff$privacy_risk_level = risk_level
+
+    tradeoff$privacy_assessment_complete =
+
+        coverage_requirements_met
+
+    tradeoff$utility_assessment_complete =
+
+        utility_summary$assessment_complete
+
+    tradeoff$utility_threshold_satisfied =
+
+        utility_summary$threshold_satisfied
+
+    tradeoff["combined_score"] = list(NULL)
+
+    tradeoff$utility_can_offset_privacy_risk = FALSE
+
+    tradeoff$release_authorised = FALSE
+
+    list(
+
+        risk_level = risk_level,
+
+        utility = utility_summary,
+
+        tradeoff = tradeoff,
+
+        preliminary_blocking = preliminary_blocking
+
+    )
+}
+
+
+#### 7. Public Release Recommendations ####
+
+###### 7.1. Release Recommendation Resolution ####
+
+.anon_resolve_public_release_recommendation = function(
+    privacy,
+    assessment
+) {
+
+    risk_level = assessment$risk_level
+
+    coverage_requirements_met =
+
+        isTRUE(privacy$assessment_complete)
+
+    utility = assessment$utility
+
+    summary = privacy$integrated$summary
+
+    if (is.null(summary)) {
+
+        summary = list()
+
+    }
+
+    summary$risk_level = risk_level
+
+    summary$coverage_requirements_met =
+
+        coverage_requirements_met
+
+    summary$assessment_complete =
+
+        coverage_requirements_met
+
+    summary$utility_threshold_satisfied =
+
+        utility$threshold_satisfied
+
+    release = .anon_integrated_release_recommendation(
+
+        summary = summary
+
+    )
+
+    if (
+
+        risk_level %in% c("critical", "high") ||
+
+        isTRUE(assessment$preliminary_blocking)
+
+    ) {
+
+        release$status = "do_not_release"
+
+        release$recommendation = paste0(
+
+            "Identified privacy risks or preliminary ",
+
+            "privacy restrictions prevent recommending ",
+
+            "external release."
+
+        )
+
+    } else if (!coverage_requirements_met) {
+
+        release$status = "assessment_incomplete"
+
+        release$recommendation = paste0(
+
+            "Complete the required privacy assessments ",
+
+            "before considering external release."
+
+        )
+
+    } else if (
+
+        identical(risk_level, "moderate") ||
+
+        identical(utility$threshold_satisfied, FALSE) ||
+
+        (
+
+            isTRUE(utility$assessment_requested) &&
+
+            !isTRUE(utility$assessment_complete)
+
+        )
+
+    ) {
+
+        release$status = "review_required"
+
+        release$recommendation = paste0(
+
+            "Review identified disclosure risks and ",
+
+            "statistical utility limitations before ",
+
+            "considering external release."
+
+        )
+
+    } else if (
+
+        identical(risk_level, "no_threshold_exceedance")
+
+    ) {
+
+        release$status = "manual_review_required"
+
+        release$recommendation = paste0(
+
+            "No configured privacy threshold exceedance ",
+
+            "was identified. Independent manual review ",
+
+            "is required before external release."
+
+        )
+
+    } else {
+
+        release$status = "assessment_incomplete"
+
+        release$recommendation = paste0(
+
+            "Privacy risk remains undetermined. ",
+
+            "External release cannot be recommended."
+
+        )
+
+    }
+
+    release$blocking =
+
+        release$status %in% c(
+
+            "do_not_release",
+
+            "assessment_incomplete"
+
+        )
+
+    release$assessment_incomplete =
+
+        !coverage_requirements_met ||
+
+        identical(risk_level, "undetermined")
+
+    release$manual_review_required = TRUE
+
+    release$release_authorised = FALSE
+
+    release$anonymity_guaranteed = FALSE
+
+    release$legal_compliance_established = FALSE
+
+    release$utility_can_override_release = FALSE
+
+    release
+}
+
+
+###### 7.2. Additional Public Privacy Recommendations ####
+
+.anon_public_tradeoff_additional_recommendations = function(
+    privacy,
+    assessment,
+    release
+) {
+
+    recommendations = character(0)
+
+    if (isTRUE(assessment$preliminary_blocking)) {
+
+        recommendations = c(
+
+            recommendations,
+
+            paste0(
+
+                "Resolve preliminary privacy restrictions ",
+
+                "before considering data sharing."
+
+            )
+
+        )
+
+    }
+
+    if (!isTRUE(privacy$diagnostics$scope$roles_complete)) {
+
+        recommendations = c(
+
+            recommendations,
+
+            paste0(
+
+                "Specify and assess all applicable ",
+
+                "quasi-identifiers and sensitive attributes."
+
+            )
+
+        )
+
+    }
+
+    if (
+
+        !isTRUE(
+
+            privacy$diagnostics$scope$output_scope_complete
+
+        )
+
+    ) {
+
+        recommendations = c(
+
+            recommendations,
+
+            paste0(
+
+                "Review omitted output variables and ",
+
+                "incomplete privacy assessment coverage."
+
+            )
+
+        )
+
+    }
+
+    if (!isTRUE(privacy$performed)) {
+
+        recommendations = c(
+
+            recommendations,
+
+            paste0(
+
+                "Perform integrated disclosure-risk assessment ",
+
+                "before considering external release."
+
+            )
+
+        )
+
+    }
+
+    if (
+
+        isTRUE(assessment$utility$assessment_requested) &&
+
+        !isTRUE(assessment$utility$assessment_complete)
+
+    ) {
+
+        recommendations = c(
+
+            recommendations,
+
+            paste0(
+
+                "Review incomplete statistical utility ",
+
+                "assessment and unavailable components."
+
+            )
+
+        )
+
+    }
+
+    if (
+
+        identical(
+
+            assessment$utility$threshold_satisfied,
+
+            FALSE
+
+        )
+
+    ) {
+
+        recommendations = c(
+
+            recommendations,
+
+            paste0(
+
+                "Review the generation specification because ",
+
+                "statistical utility is below the requested ",
+
+                "threshold."
+
+            )
+
+        )
+
+    }
+
+    recommendations = unique(
+
+        c(
+
+            recommendations,
+
+            "Independent manual review is required before external release."
+
+        )
+
+    )
+
+    data.frame(
+
+        priority = seq_along(recommendations),
+
+        recommendation = recommendations,
+
+        stringsAsFactors = FALSE
+
+    )
+}
+
+
+###### 7.3. Complete Public Trade-Off Integration ####
+
+.anon_integrate_public_privacy_tradeoff = function(
+    privacy,
+    utility
+) {
+
+    assessment = .anon_assess_public_privacy_tradeoff(
+
+        privacy = privacy,
+
+        utility = utility
+
+    )
+
+    release = .anon_resolve_public_release_recommendation(
+
+        privacy = privacy,
+
+        assessment = assessment
+
+    )
+
+    privacy$risk_level = assessment$risk_level
+
+    privacy$utility = assessment$utility
+
+    privacy$tradeoff = assessment$tradeoff
+
+    privacy$release = release
+
+    privacy$recommendations =
+
+        if (is.null(privacy$integrated)) {
+
+            data.frame(
+
+                priority = integer(0),
+
+                code = character(0),
+
+                domain = character(0),
+
+                variable = character(0),
+
+                recommendation = character(0),
+
+                stringsAsFactors = FALSE
+
+            )
+
+        } else {
+
+            .anon_integrated_recommendations(
+
+                findings = privacy$integrated$findings
+
+            )
+
+        }
+
+    privacy$public_recommendations =
+
+        .anon_public_tradeoff_additional_recommendations(
+
+            privacy = privacy,
+
+            assessment = assessment,
+
+            release = release
+
+        )
+
+    if (!is.null(privacy$integrated)) {
+
+        privacy$diagnostics$engine_risk_level =
+
+            privacy$integrated$risk_level
+
+        privacy$diagnostics$engine_release_status =
+
+            privacy$integrated$release$status
+
+        privacy$integrated$risk_level =
+
+            privacy$risk_level
+
+        privacy$integrated$utility =
+
+            privacy$utility
+
+        privacy$integrated$tradeoff =
+
+            privacy$tradeoff
+
+        privacy$integrated$release =
+
+            privacy$release
+
+        privacy$integrated$summary$risk_level =
+
+            privacy$risk_level
+
+        privacy$integrated$summary$
+
+            public_assessment_complete =
+
+                privacy$assessment_complete
+
+    }
+
+    privacy$release_authorised = FALSE
+
+    privacy
+}
+
+
+#### 8. Public Trade-Off Metadata Integration ####
+
+###### 8.1. Generation Trade-Off Metadata ####
+
+.anon_integrate_public_tradeoff_generation = function(
+    generation,
+    privacy
+) {
+
+    generation$disclosure$risk_level =
+
+        privacy$risk_level
+
+    generation$disclosure$tradeoff_status =
+
+        privacy$tradeoff$status
+
+    generation$disclosure$utility_status =
+
+        privacy$utility$status
+
+    generation$disclosure$release_status =
+
+        privacy$release$status
+
+    generation$disclosure$release_blocking =
+
+        privacy$release$blocking
+
+    generation$disclosure$manual_review_required =
+
+        privacy$release$manual_review_required
+
+    generation$disclosure$release_authorised = FALSE
+
+    generation
+}
+
+
+###### 8.2. Public Trade-Off Processing Metadata ####
+
+.anon_update_public_tradeoff_metadata = function(
+    metadata,
+    privacy
+) {
+
+    metadata$privacy_risk_level =
+
+        privacy$risk_level
+
+    metadata$privacy_utility_status =
+
+        privacy$utility$status
+
+    metadata$privacy_utility_score =
+
+        privacy$utility$score
+
+    metadata$privacy_utility_threshold =
+
+        privacy$utility$threshold
+
+    metadata$privacy_utility_threshold_satisfied =
+
+        privacy$utility$threshold_satisfied
+
+    metadata$privacy_tradeoff_status =
+
+        privacy$tradeoff$status
+
+    metadata$release_status =
+
+        privacy$release$status
+
+    metadata$release_blocking =
+
+        privacy$release$blocking
+
+    metadata$release_assessment_incomplete =
+
+        privacy$release$assessment_incomplete
+
+    metadata$manual_review_required = TRUE
+
+    metadata$release_authorised = FALSE
+
+    metadata$export_eligible = FALSE
+
+    metadata
+}
+
+
+#### 9. Public Trade-Off Integrity Validation ####
+
+.anon_validate_public_tradeoff_result = function(
+    object
+) {
+
+    privacy = object$privacy
+
+    metadata = object$metadata
+
+    disclosure = object$generation$disclosure
+
+    valid =
+
+        is.list(privacy$utility) &&
+
+        is.list(privacy$tradeoff) &&
+
+        is.list(privacy$release)
+
+    if (!valid) {
+
+        return(FALSE)
+
+    }
+
+    valid =
+
+        identical(
+
+            privacy$risk_level,
+
+            metadata$privacy_risk_level
+
+        ) &&
+
+        identical(
+
+            privacy$risk_level,
+
+            disclosure$risk_level
+
+        ) &&
+
+        identical(
+
+            privacy$release$status,
+
+            metadata$release_status
+
+        ) &&
+
+        identical(
+
+            privacy$release$status,
+
+            disclosure$release_status
+
+        ) &&
+
+        identical(
+
+            privacy$tradeoff$status,
+
+            metadata$privacy_tradeoff_status
+
+        ) &&
+
+        identical(
+
+            privacy$tradeoff$
+
+                utility_can_offset_privacy_risk,
+
+            FALSE
+
+        ) &&
+
+        is.null(privacy$tradeoff$combined_score) &&
+
+        identical(
+
+            privacy$tradeoff$release_authorised,
+
+            FALSE
+
+        ) &&
+
+        identical(
+
+            privacy$release$release_authorised,
+
+            FALSE
+
+        ) &&
+
+        identical(
+
+            privacy$release$manual_review_required,
+
+            TRUE
+
+        ) &&
+
+        identical(
+
+            metadata$release_authorised,
+
+            FALSE
+
+        ) &&
+
+        identical(
+
+            metadata$export_eligible,
+
+            FALSE
+
+        )
+
+    if (privacy$risk_level %in% c("critical", "high")) {
+
+        valid = valid &&
+
+            identical(
+
+                privacy$release$status,
+
+                "do_not_release"
+
+            ) &&
+
+            isTRUE(privacy$release$blocking)
+
+    }
+
+    if (!isTRUE(privacy$assessment_complete)) {
+
+        valid = valid &&
+
+            privacy$release$status %in% c(
+
+                "do_not_release",
+
+                "assessment_incomplete"
+
+            )
+
+    }
+
+    if (!isTRUE(object$utility$assessment_complete)) {
+
+        valid = valid &&
+
+            is.na(
+
+                privacy$utility$threshold_satisfied
+
+            )
+
+    }
+
+    if (
+
+        .anon_public_utility_score_available(
+
+            object$utility$overall
+
+        )
+
+    ) {
+
+        valid = valid &&
+
+            isTRUE(
+
+                all.equal(
+
+                    privacy$utility$score,
+
+                    object$utility$overall$score
+
+                )
+
+            )
 
     }
 

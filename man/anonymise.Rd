@@ -356,6 +356,28 @@ successful synthetic generation do not constitute a formal
 anonymity guarantee or approval for external disclosure.
 Returned diagnostic objects should remain local.
 
+Statistical utility and privacy risk are assessed independently.
+Previously calculated statistical utility results are integrated
+into the privacy-utility assessment without recalculating the
+underlying statistical comparisons.
+
+Complete statistical utility scores may be evaluated against
+the configured minimum utility threshold. Partial and unavailable
+scores are not interpreted as satisfying that threshold.
+
+Privacy risk takes precedence over statistical utility.
+High statistical utility cannot compensate for disclosure-risk
+threshold exceedances or incomplete privacy assessments.
+No combined privacy-utility score is calculated.
+
+Release recommendations distinguish unacceptable disclosure
+risk, incomplete assessment, additional review requirements
+and mandatory independent manual review.
+
+Release recommendations do not constitute formal anonymity
+guarantees, legal compliance assessments or authorisation
+to share data externally.
+
 The current development version validates an anonymisation
 specification and constructs a preliminary privacy
 assessment.

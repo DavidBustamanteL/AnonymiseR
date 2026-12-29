@@ -18552,3 +18552,662 @@ test_that("Automatic privacy assessment preserves generation and RNG state", {
     )
 
 })
+
+
+#### 66. Public Privacy-Utility Trade-Off ####
+
+###### 66.1. Public Utility and Privacy Integration ####
+
+test_that("Public privacy assessment reuses statistical utility results", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        quasi_identifiers = "gender",
+
+        sensitive = "income",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_true(
+
+        result$utility$performed
+
+    )
+
+    expect_true(
+
+        result$privacy$performed
+
+    )
+
+    expect_equal(
+
+        result$privacy$utility$score,
+
+        result$utility$overall$score
+
+    )
+
+    expect_equal(
+
+        result$privacy$integrated$utility$score,
+
+        result$utility$overall$score
+
+    )
+
+    expect_true(
+
+        is.list(result$privacy$tradeoff)
+
+    )
+
+    expect_true(
+
+        is.list(result$privacy$release)
+
+    )
+
+    expect_false(
+
+        result$privacy$tradeoff$utility_can_offset_privacy_risk
+
+    )
+
+    expect_null(
+
+        result$privacy$tradeoff$combined_score
+
+    )
+
+    expect_false(
+
+        result$privacy$release$release_authorised
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 66.2. Independent Privacy and Utility Classifications ####
+
+test_that("Complete utility does not imply complete privacy assessment", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_true(
+
+        result$utility$assessment_complete
+
+    )
+
+    expect_false(
+
+        result$privacy$assessment_complete
+
+    )
+
+    expect_true(
+
+        result$privacy$release$assessment_incomplete
+
+    )
+
+    expect_true(
+
+        result$privacy$release$status %in% c(
+
+            "do_not_release",
+
+            "assessment_incomplete"
+
+        )
+
+    )
+
+    expect_false(
+
+        result$metadata$release_authorised
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 66.3. Partial Utility and Threshold Assessment ####
+
+test_that("Partial public utility cannot satisfy release utility thresholds", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        utility_variables = "income",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$utility$overall$status,
+
+        "partial"
+
+    )
+
+    expect_identical(
+
+        result$privacy$utility$status,
+
+        "partial"
+
+    )
+
+    expect_equal(
+
+        result$privacy$utility$score,
+
+        result$utility$overall$score
+
+    )
+
+    expect_true(
+
+        is.na(
+
+            result$privacy$utility$threshold_satisfied
+
+        )
+
+    )
+
+    expect_false(
+
+        result$privacy$release$release_authorised
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 66.4. Configurable Utility Thresholds ####
+
+test_that("Privacy-utility assessment uses configured utility thresholds", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        quasi_identifiers = "gender",
+
+        sensitive = "income",
+
+        privacy_config = list(
+
+            min_utility_score = 100
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_equal(
+
+        result$privacy$utility$threshold,
+
+        100
+
+    )
+
+    expect_equal(
+
+        result$metadata$privacy_utility_threshold,
+
+        100
+
+    )
+
+    if (result$utility$assessment_complete) {
+
+        expect_identical(
+
+            result$privacy$utility$threshold_satisfied,
+
+            result$utility$overall$score >= 100
+
+        )
+
+    } else {
+
+        expect_true(
+
+            is.na(
+
+                result$privacy$utility$threshold_satisfied
+
+            )
+
+        )
+
+    }
+
+    expect_false(
+
+        result$privacy$release$release_authorised
+
+    )
+
+})
+
+
+###### 66.5. Disabled Privacy Assessment ####
+
+test_that("Disabled privacy cannot authorise release despite available utility", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        assess_privacy = FALSE,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_true(
+
+        result$utility$performed
+
+    )
+
+    expect_identical(
+
+        result$privacy$status,
+
+        "disabled"
+
+    )
+
+    expect_identical(
+
+        result$privacy$risk_level,
+
+        "undetermined"
+
+    )
+
+    expect_true(
+
+        result$privacy$release$assessment_incomplete
+
+    )
+
+    expect_false(
+
+        result$privacy$release$release_authorised
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 66.6. Disabled Statistical Utility Assessment ####
+
+test_that("Privacy assessment remains independent when utility is disabled", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        assess_utility = FALSE,
+
+        quasi_identifiers = "gender",
+
+        sensitive = "income",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$utility$status,
+
+        "disabled"
+
+    )
+
+    expect_true(
+
+        result$privacy$performed
+
+    )
+
+    expect_identical(
+
+        result$privacy$utility$status,
+
+        "not_assessed"
+
+    )
+
+    expect_true(
+
+        is.na(result$privacy$utility$score)
+
+    )
+
+    expect_false(
+
+        result$privacy$release$release_authorised
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 66.7. Privacy and Release Recommendations ####
+
+test_that("Public privacy provides prioritised review recommendations", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_s3_class(
+
+        result$privacy$recommendations,
+
+        "data.frame"
+
+    )
+
+    expect_s3_class(
+
+        result$privacy$public_recommendations,
+
+        "data.frame"
+
+    )
+
+    expect_gt(
+
+        nrow(result$privacy$public_recommendations),
+
+        0
+
+    )
+
+    expect_identical(
+
+        result$metadata$release_status,
+
+        result$privacy$release$status
+
+    )
+
+    expect_identical(
+
+        result$generation$disclosure$release_status,
+
+        result$privacy$release$status
+
+    )
+
+    expect_true(
+
+        result$metadata$manual_review_required
+
+    )
+
+    expect_false(
+
+        result$metadata$release_authorised
+
+    )
+
+})
+
+
+###### 66.8. Unavailable Dataset Release Assessment ####
+
+test_that("Unavailable generation prevents external release", {
+
+    result = anonymise(
+
+        data = data.frame(id = 1:100),
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_null(
+
+        result$data
+
+    )
+
+    expect_identical(
+
+        result$privacy$status,
+
+        "unavailable"
+
+    )
+
+    expect_true(
+
+        result$privacy$release$assessment_incomplete
+
+    )
+
+    expect_true(
+
+        result$privacy$release$blocking
+
+    )
+
+    expect_false(
+
+        result$metadata$release_authorised
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 66.9. Public Release Integrity Validation ####
+
+test_that("Public result validation rejects unauthorised release claims", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    invalid = result
+
+    invalid$privacy$release$release_authorised = TRUE
+
+    expect_false(
+
+        .anon_validate_public_tradeoff_result(invalid)
+
+    )
+
+    invalid = result
+
+    invalid$privacy$tradeoff$utility_can_offset_privacy_risk = TRUE
+
+    expect_false(
+
+        .anon_validate_public_tradeoff_result(invalid)
+
+    )
+
+    invalid = result
+
+    invalid$metadata$export_eligible = TRUE
+
+    expect_false(
+
+        .anon_validate_public_tradeoff_result(invalid)
+
+    )
+
+    expect_true(
+
+        .anon_validate_public_tradeoff_result(result)
+
+    )
+
+})

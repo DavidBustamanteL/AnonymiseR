@@ -1071,6 +1071,12 @@
             object
 
         ) &&
+
+        .anon_validate_public_tradeoff_result(
+
+            object
+
+        ) &&
         .anon_validate_public_utility_result(
 
             object
@@ -1431,6 +1437,28 @@
 #' successful synthetic generation do not constitute a formal
 #' anonymity guarantee or approval for external disclosure.
 #' Returned diagnostic objects should remain local.
+#' 
+#' Statistical utility and privacy risk are assessed independently.
+#' Previously calculated statistical utility results are integrated
+#' into the privacy-utility assessment without recalculating the
+#' underlying statistical comparisons.
+#'
+#' Complete statistical utility scores may be evaluated against
+#' the configured minimum utility threshold. Partial and unavailable
+#' scores are not interpreted as satisfying that threshold.
+#'
+#' Privacy risk takes precedence over statistical utility.
+#' High statistical utility cannot compensate for disclosure-risk
+#' threshold exceedances or incomplete privacy assessments.
+#' No combined privacy-utility score is calculated.
+#'
+#' Release recommendations distinguish unacceptable disclosure
+#' risk, incomplete assessment, additional review requirements
+#' and mandatory independent manual review.
+#'
+#' Release recommendations do not constitute formal anonymity
+#' guarantees, legal compliance assessments or authorisation
+#' to share data externally.
 #'
 #' @return An object of class \code{anonymiser} containing
 #'   the generated dataset when available, validated
@@ -1950,13 +1978,35 @@ anonymise = function(
 
                 types = types,
 
-                seed = arguments$seed
+                seed = arguments$seed,
+
+                utility = utility
+
+            )
+
+        privacy_assessment =
+
+            .anon_integrate_public_privacy_tradeoff(
+
+                privacy = privacy_assessment,
+
+                utility = utility
 
             )
 
         generation =
 
             .anon_integrate_public_privacy_generation(
+
+                generation = generation,
+
+                privacy = privacy_assessment
+
+            )
+
+        generation =
+
+            .anon_integrate_public_tradeoff_generation(
 
                 generation = generation,
 
@@ -2018,7 +2068,18 @@ anonymise = function(
 
             )
 
+        metadata =
+
+            .anon_update_public_tradeoff_metadata(
+
+                metadata = metadata,
+
+                privacy = privacy_assessment
+
+            )
+
     }
+
 
     ###### 7.9. Construct Result Object ####
 

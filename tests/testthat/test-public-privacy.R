@@ -699,3 +699,625 @@ test_that("Incomplete engine assessment cannot be reported as complete", {
     )
 
 })
+
+
+#### 4. Public Utility Classification ####
+
+###### 4.1. Existing Statistical Utility Integration ####
+
+test_that("Public trade-off reuses existing statistical utility", {
+
+    utility = list(
+
+        requested = TRUE,
+
+        performed = TRUE,
+
+        assessment_complete = TRUE,
+
+        status = "assessed",
+
+        overall = list(
+
+            score = 95,
+
+            status = "complete",
+
+            weight_coverage = 1
+
+        )
+
+    )
+
+    input = .anon_public_tradeoff_utility_input(
+
+        utility
+
+    )
+
+    expect_s3_class(
+
+        input,
+
+        "anonymiser_statistical_utility"
+
+    )
+
+    expect_equal(
+
+        input$overall$score,
+
+        95
+
+    )
+
+    expect_identical(
+
+        input$overall$status,
+
+        "complete"
+
+    )
+
+})
+
+
+###### 4.2. Partial Utility Classification ####
+
+test_that("Incomplete utility scores cannot satisfy the utility threshold", {
+
+    utility = list(
+
+        requested = TRUE,
+
+        performed = TRUE,
+
+        assessment_complete = FALSE,
+
+        status = "partially_assessed",
+
+        overall = list(
+
+            score = 100,
+
+            status = "partial",
+
+            weight_coverage = 0.75
+
+        )
+
+    )
+
+    configuration = .anon_validate_public_privacy()
+
+    summary = .anon_public_tradeoff_utility_summary(
+
+        utility = utility,
+
+        configuration = configuration
+
+    )
+
+    expect_identical(
+
+        summary$status,
+
+        "partial"
+
+    )
+
+    expect_equal(
+
+        summary$score,
+
+        100
+
+    )
+
+    expect_true(
+
+        is.na(summary$threshold_satisfied)
+
+    )
+
+    expect_false(
+
+        summary$assessment_complete
+
+    )
+
+})
+
+
+###### 4.3. Complete Utility Threshold Assessment ####
+
+test_that("Complete utility scores are evaluated against their threshold", {
+
+    utility = list(
+
+        requested = TRUE,
+
+        performed = TRUE,
+
+        assessment_complete = TRUE,
+
+        status = "assessed",
+
+        overall = list(
+
+            score = 90,
+
+            status = "complete",
+
+            weight_coverage = 1
+
+        )
+
+    )
+
+    configuration = .anon_validate_public_privacy(
+
+        config = list(
+
+            min_utility_score = 80
+
+        )
+
+    )
+
+    summary = .anon_public_tradeoff_utility_summary(
+
+        utility = utility,
+
+        configuration = configuration
+
+    )
+
+    expect_identical(
+
+        summary$status,
+
+        "assessed"
+
+    )
+
+    expect_true(
+
+        summary$threshold_satisfied
+
+    )
+
+    expect_equal(
+
+        summary$threshold,
+
+        80
+
+    )
+
+})
+
+
+#### 5. Public Privacy Risk Classification ####
+
+###### 5.1. Incomplete Favourable Privacy Diagnostics ####
+
+test_that("Incomplete assessment cannot imply favourable privacy classification", {
+
+    privacy = list(
+
+        assessment_complete = FALSE,
+
+        integrated = list(
+
+            risk_level = "no_threshold_exceedance"
+
+        )
+
+    )
+
+    expect_identical(
+
+        .anon_public_tradeoff_risk_level(privacy),
+
+        "undetermined"
+
+    )
+
+})
+
+
+###### 5.2. Identified Privacy Risks ####
+
+test_that("Incomplete assessment retains identified privacy risks", {
+
+    for (risk in c("critical", "high", "moderate")) {
+
+        privacy = list(
+
+            assessment_complete = FALSE,
+
+            integrated = list(
+
+                risk_level = risk
+
+            )
+
+        )
+
+        expect_identical(
+
+            .anon_public_tradeoff_risk_level(privacy),
+
+            risk
+
+        )
+
+    }
+
+})
+
+
+#### 6. Public Release Recommendation Policy ####
+
+###### 6.1. Privacy Risk Precedence ####
+
+test_that("Perfect utility cannot compensate for high privacy risk", {
+
+    for (risk in c("critical", "high")) {
+
+        privacy = list(
+
+            assessment_complete = TRUE,
+
+            export_status = "NOT_ASSESSED",
+
+            integrated = list(
+
+                summary = list()
+
+            )
+
+        )
+
+        assessment = list(
+
+            risk_level = risk,
+
+            preliminary_blocking = FALSE,
+
+            utility = list(
+
+                score = 100,
+
+                assessment_requested = TRUE,
+
+                assessment_complete = TRUE,
+
+                threshold_satisfied = TRUE
+
+            )
+
+        )
+
+        release =
+
+            .anon_resolve_public_release_recommendation(
+
+                privacy = privacy,
+
+                assessment = assessment
+
+            )
+
+        expect_identical(
+
+            release$status,
+
+            "do_not_release"
+
+        )
+
+        expect_true(
+
+            release$blocking
+
+        )
+
+        expect_false(
+
+            release$release_authorised
+
+        )
+
+        expect_false(
+
+            release$utility_can_override_release
+
+        )
+
+    }
+
+})
+
+
+###### 6.2. Incomplete Privacy Assessment ####
+
+test_that("High utility cannot compensate for incomplete privacy assessment", {
+
+    privacy = list(
+
+        assessment_complete = FALSE,
+
+        export_status = "NOT_ASSESSED",
+
+        integrated = list(
+
+            summary = list()
+
+        )
+
+    )
+
+    assessment = list(
+
+        risk_level = "undetermined",
+
+        preliminary_blocking = FALSE,
+
+        utility = list(
+
+            score = 100,
+
+            assessment_requested = TRUE,
+
+            assessment_complete = TRUE,
+
+            threshold_satisfied = TRUE
+
+        )
+
+    )
+
+    release = .anon_resolve_public_release_recommendation(
+
+        privacy = privacy,
+
+        assessment = assessment
+
+    )
+
+    expect_identical(
+
+        release$status,
+
+        "assessment_incomplete"
+
+    )
+
+    expect_true(
+
+        release$assessment_incomplete
+
+    )
+
+    expect_false(
+
+        release$release_authorised
+
+    )
+
+})
+
+
+###### 6.3. Mandatory Manual Review ####
+
+test_that("Favourable privacy and utility still require manual review", {
+
+    privacy = list(
+
+        assessment_complete = TRUE,
+
+        export_status = "NOT_ASSESSED",
+
+        integrated = list(
+
+            summary = list()
+
+        )
+
+    )
+
+    assessment = list(
+
+        risk_level = "no_threshold_exceedance",
+
+        preliminary_blocking = FALSE,
+
+        utility = list(
+
+            score = 100,
+
+            assessment_requested = TRUE,
+
+            assessment_complete = TRUE,
+
+            threshold_satisfied = TRUE
+
+        )
+
+    )
+
+    release = .anon_resolve_public_release_recommendation(
+
+        privacy = privacy,
+
+        assessment = assessment
+
+    )
+
+    expect_identical(
+
+        release$status,
+
+        "manual_review_required"
+
+    )
+
+    expect_true(
+
+        release$manual_review_required
+
+    )
+
+    expect_false(
+
+        release$release_authorised
+
+    )
+
+    expect_false(
+
+        release$anonymity_guaranteed
+
+    )
+
+    expect_false(
+
+        release$legal_compliance_established
+
+    )
+
+})
+
+
+###### 6.4. Insufficient Statistical Utility ####
+
+test_that("Insufficient utility requires additional review", {
+
+    privacy = list(
+
+        assessment_complete = TRUE,
+
+        export_status = "NOT_ASSESSED",
+
+        integrated = list(
+
+            summary = list()
+
+        )
+
+    )
+
+    assessment = list(
+
+        risk_level = "no_threshold_exceedance",
+
+        preliminary_blocking = FALSE,
+
+        utility = list(
+
+            score = 50,
+
+            assessment_requested = TRUE,
+
+            assessment_complete = TRUE,
+
+            threshold_satisfied = FALSE
+
+        )
+
+    )
+
+    release = .anon_resolve_public_release_recommendation(
+
+        privacy = privacy,
+
+        assessment = assessment
+
+    )
+
+    expect_identical(
+
+        release$status,
+
+        "review_required"
+
+    )
+
+    expect_false(
+
+        release$release_authorised
+
+    )
+
+})
+
+
+###### 6.5. Preliminary Privacy Restrictions ####
+
+test_that("Preliminary privacy restrictions remain release blockers", {
+
+    privacy = list(
+
+        assessment_complete = TRUE,
+
+        export_status = "BLOCKED",
+
+        integrated = list(
+
+            summary = list()
+
+        )
+
+    )
+
+    assessment = list(
+
+        risk_level = "no_threshold_exceedance",
+
+        preliminary_blocking = TRUE,
+
+        utility = list(
+
+            score = 100,
+
+            assessment_requested = TRUE,
+
+            assessment_complete = TRUE,
+
+            threshold_satisfied = TRUE
+
+        )
+
+    )
+
+    release = .anon_resolve_public_release_recommendation(
+
+        privacy = privacy,
+
+        assessment = assessment
+
+    )
+
+    expect_identical(
+
+        release$status,
+
+        "do_not_release"
+
+    )
+
+    expect_true(
+
+        release$blocking
+
+    )
+
+    expect_false(
+
+        release$release_authorised
+
+    )
+
+})

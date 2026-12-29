@@ -1484,3 +1484,27 @@
 * Updated public documentation and development examples.
 * Added dedicated public privacy orchestration and integration tests.
 * Full test suite: 6,669 passing tests.
+
+
+### Stage 20C.4. Privacy-Utility Trade-Off
+
+* Integrated previously calculated statistical utility results into public privacy assessment.
+* Reused the existing Stage 19C privacy-utility trade-off and release recommendation engines.
+* Prevented redundant statistical utility calculations during integrated privacy assessment.
+* Established independent statistical utility and privacy-risk classifications.
+* Integrated configurable minimum statistical utility thresholds.
+* Prevented partial and unavailable utility scores from satisfying utility thresholds.
+* Prevented high statistical utility from compensating for disclosure risks.
+* Explicitly avoided constructing combined privacy-utility scores.
+* Integrated public privacy-risk classifications and assessment coverage safeguards.
+* Prevented incomplete privacy assessments from being interpreted as favourable privacy outcomes.
+* Integrated prioritised privacy recommendations and supplementary public assessment recommendations.
+* Integrated release recommendations distinguishing unacceptable risk, incomplete assessment, additional review and mandatory manual review.
+* Preserved preliminary privacy restrictions as independent release blockers.
+* Maintained separation between assessment results and external release authorisation.
+* Integrated privacy-utility and release diagnostics into public generation and processing metadata.
+* Extended public result integrity validation to reject unauthorised release claims.
+* Preserved support for independently disabled statistical utility and privacy assessments.
+* Updated public documentation and development examples.
+* Expanded public privacy orchestration and integration tests.
+* Full test suite: 6,762 passing tests.

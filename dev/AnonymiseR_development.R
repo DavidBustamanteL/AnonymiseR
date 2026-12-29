@@ -12315,6 +12315,108 @@ devtools::test(
 )
 
 
+###### 10.61. Public Privacy-Utility Trade-Off ####
+
+tradeoff_result = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    quasi_identifiers = c(
+
+        "gender",
+
+        "education",
+
+        "country"
+
+    ),
+
+    sensitive = c(
+
+        "income",
+
+        "employed"
+
+    ),
+
+    privacy_config = list(
+
+        min_utility_score = 80
+
+    ),
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+
+###### 10.62. Independent Utility and Privacy Classifications ####
+
+tradeoff_result$utility$overall
+
+tradeoff_result$privacy$risk_level
+
+tradeoff_result$privacy$utility
+
+tradeoff_result$privacy$tradeoff
+
+
+###### 10.63. Public Release Recommendation ####
+
+tradeoff_result$privacy$release
+
+tradeoff_result$metadata$release_status
+
+tradeoff_result$metadata$release_authorised
+
+tradeoff_result$metadata$export_eligible
+
+
+###### 10.64. Prioritised Public Privacy Recommendations ####
+
+tradeoff_result$privacy$recommendations
+
+tradeoff_result$privacy$public_recommendations
+
+
+###### 10.65. Privacy-Utility Assessment Without Privacy Execution ####
+
+incomplete_tradeoff_result = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    assess_privacy = FALSE,
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+incomplete_tradeoff_result$utility$overall
+
+incomplete_tradeoff_result$privacy$release
+
+
+###### 10.66. Automated Public Privacy-Utility Tests ####
+
+devtools::test(
+
+    filter = "^public-privacy$"
+
+)
+
+
 #### 11. Package Validation ####
 
 devtools::document()
