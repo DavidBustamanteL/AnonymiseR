@@ -808,6 +808,36 @@
 
     }
 
+    assembly = .anon_assemble_public_output(
+
+        data = synthetic,
+
+        original = type_inputs$data,
+
+        requested = selection$anonymise,
+
+        n = arguments$n,
+
+        type_plan = type_plan,
+
+        compositions = compositions
+
+    )
+
+    if (identical(assembly$diagnostics$status, "failed")) {
+
+        generation$diagnostics$pre_assembly_engine_status =
+
+            generation$diagnostics$engine_status
+
+        generation$status = "failed"
+
+        generation$diagnostics$engine_status = "failed"
+
+    }
+
+    synthetic = assembly$data
+
     result = .anon_finalise_public_generation(
 
         data = synthetic,
@@ -819,6 +849,22 @@
         n = arguments$n
 
     )
+
+    result$generation$diagnostics$dataset_assembly =
+
+        assembly$diagnostics
+
+    if (isTRUE(assembly$diagnostics$output_discarded)) {
+
+        result$generation$diagnostics$execution$
+            output_discarded = TRUE
+
+    }
+
+    result$generation$diagnostics$dataset_assembly$
+        output_returned =
+
+        !is.null(result$data)
 
     result$generation$diagnostics$type_integration =
 
@@ -5884,4 +5930,678 @@
         )
 
     result
+}
+
+
+#### 14. Public Synthetic Dataset Assembly ####
+
+
+###### 14.1. Generated Column Preparation ####
+
+.anon_prepare_public_column = function(
+    values,
+    reference,
+    n,
+    allow_double = FALSE
+) {
+
+    reject = function(reason) {
+
+        list(
+
+            values = NULL,
+
+            valid = FALSE,
+
+            reason = reason
+
+        )
+
+    }
+
+    if (
+        is.null(values) ||
+        length(values) != n ||
+        !is.null(dim(values))
+    ) {
+
+        return(
+            reject("invalid_column_structure")
+        )
+
+    }
+
+    if (
+        !is.atomic(values) &&
+        !inherits(values, "POSIXlt")
+    ) {
+
+        return(
+            reject("unsupported_column_structure")
+        )
+
+    }
+
+    if (is.factor(reference)) {
+
+        if (
+            !is.factor(values) &&
+            !is.character(values)
+        ) {
+
+            return(
+                reject("invalid_categorical_class")
+            )
+
+        }
+
+        labels = as.character(values)
+
+        codes = match(
+
+            labels,
+
+            levels(reference)
+
+        )
+
+        if (any(!is.na(values) & is.na(codes))) {
+
+            return(
+                reject("unexpected_categorical_levels")
+            )
+
+        }
+
+        codes[is.na(values)] = NA_integer_
+
+        prepared = structure(
+
+            as.integer(codes),
+
+            levels = levels(reference),
+
+            class = if (is.ordered(reference)) {
+
+                c("ordered", "factor")
+
+            } else {
+
+                "factor"
+
+            }
+
+        )
+
+    } else if (inherits(reference, "Date")) {
+
+        if (!inherits(values, "Date")) {
+
+            return(
+                reject("invalid_date_class")
+            )
+
+        }
+
+        prepared = structure(
+
+            as.numeric(values),
+
+            class = "Date"
+
+        )
+
+    } else if (inherits(reference, "POSIXt")) {
+
+        if (!inherits(values, "POSIXt")) {
+
+            return(
+                reject("invalid_datetime_class")
+            )
+
+        }
+
+        prepared = structure(
+
+            as.numeric(
+                as.POSIXct(values)
+            ),
+
+            class = c("POSIXct", "POSIXt")
+
+        )
+
+        timezone = attr(reference, "tzone")
+
+        if (length(timezone) > 0L) {
+
+            attr(prepared, "tzone") = timezone[1L]
+
+        }
+
+    } else if (inherits(reference, "difftime")) {
+
+        if (!inherits(values, "difftime")) {
+
+            return(
+                reject("invalid_duration_class")
+            )
+
+        }
+
+        units = attr(reference, "units")
+
+        prepared = structure(
+
+            as.numeric(
+                values,
+                units = units
+            ),
+
+            units = units,
+
+            class = "difftime"
+
+        )
+
+    } else if (is.logical(reference)) {
+
+        if (is.logical(values)) {
+
+            prepared = as.logical(values)
+
+        } else if (
+            is.numeric(values) &&
+            all(
+                is.na(values) |
+                    values %in% c(0, 1)
+            )
+        ) {
+
+            prepared = as.logical(values)
+
+        } else {
+
+            return(
+                reject("invalid_logical_values")
+            )
+
+        }
+
+    } else if (is.character(reference)) {
+
+        if (
+            !is.character(values) &&
+            !is.factor(values)
+        ) {
+
+            return(
+                reject("invalid_character_class")
+            )
+
+        }
+
+        prepared = as.character(values)
+
+        if (
+            any(
+
+                !is.na(prepared) &
+
+                    !prepared %in% reference
+
+            )
+        ) {
+
+            return(
+                reject("unexpected_categorical_values")
+            )
+
+        }
+
+    } else if (is.numeric(reference)) {
+
+        if (
+            !is.numeric(values) ||
+            !typeof(values) %in% c(
+                "integer",
+                "double"
+            )
+        ) {
+
+            return(
+                reject("invalid_numerical_class")
+            )
+
+        }
+
+        prepared = as.double(values)
+
+        if (
+            any(
+                !is.na(prepared) &
+                    !is.finite(prepared)
+            )
+        ) {
+
+            return(
+                reject("non_finite_numerical_values")
+            )
+
+        }
+
+        if (is.integer(reference)) {
+
+            lossless = all(
+
+                is.na(prepared) |
+
+                    (
+
+                        abs(prepared) <=
+                            .Machine$integer.max &
+
+                        prepared == trunc(prepared)
+
+                    )
+
+            )
+
+            if (lossless && !allow_double) {
+
+                prepared = as.integer(prepared)
+
+            } else if (!lossless && !allow_double) {
+
+                return(
+                    reject("invalid_integer_conversion")
+                )
+
+            }
+
+        }
+
+    } else {
+
+        return(
+            reject("unsupported_reference_class")
+        )
+
+    }
+
+    names(prepared) = NULL
+
+    list(
+
+        values = prepared,
+
+        valid = TRUE,
+
+        reason = "prepared"
+
+    )
+}
+
+
+###### 14.2. Dataset Assembly Diagnostics ####
+
+.anon_public_assembly_diagnostics = function(
+    requested,
+    n
+) {
+
+    list(
+
+        status = "unavailable",
+
+        performed = FALSE,
+
+        valid = FALSE,
+
+        complete = FALSE,
+
+        requested = requested,
+
+        generated = character(0),
+
+        omitted = requested,
+
+        invalid = character(0),
+
+        n_requested = as.integer(n),
+
+        n_generated = 0L,
+
+        p_requested = length(requested),
+
+        p_generated = 0L,
+
+        column_order_preserved = FALSE,
+
+        row_names_reset = FALSE,
+
+        record_attributes_removed = FALSE,
+
+        output_discarded = FALSE,
+
+        integrity = NULL,
+
+        columns = NULL,
+
+        original_records_retained = FALSE,
+
+        fitted_models_retained = FALSE,
+
+        row_matching_information_retained = FALSE,
+
+        local_only = TRUE
+
+    )
+}
+
+
+###### 14.3. Synthetic Dataset Assembly ####
+
+.anon_assemble_public_output = function(
+    data,
+    original,
+    requested,
+    n,
+    type_plan = NULL,
+    compositions = list()
+) {
+
+    diagnostics = .anon_public_assembly_diagnostics(
+
+        requested = requested,
+
+        n = n
+
+    )
+
+    if (is.null(data)) {
+
+        return(
+
+            list(
+
+                data = NULL,
+
+                diagnostics = diagnostics
+
+            )
+
+        )
+
+    }
+
+    integrity = .anon_assess_generation_integrity(
+
+        data = data,
+
+        requested = requested,
+
+        n = n
+
+    )
+
+    diagnostics$integrity = integrity
+
+    if (!isTRUE(integrity$valid)) {
+
+        diagnostics$status = "failed"
+
+        diagnostics$output_discarded = TRUE
+
+        return(
+
+            list(
+
+                data = NULL,
+
+                diagnostics = diagnostics
+
+            )
+
+        )
+
+    }
+
+    variables = requested[
+        requested %in% names(data)
+    ]
+
+    composition_variables = unlist(
+
+        compositions,
+
+        use.names = FALSE
+
+    )
+
+    columns = setNames(
+
+        vector("list", length(variables)),
+
+        variables
+
+    )
+
+    information = data.frame(
+
+        variable = variables,
+
+        source_class = rep(
+            NA_character_,
+            length(variables)
+        ),
+
+        generated_class = rep(
+            NA_character_,
+            length(variables)
+        ),
+
+        prepared_class = rep(
+            NA_character_,
+            length(variables)
+        ),
+
+        status = rep(
+            "not_prepared",
+            length(variables)
+        ),
+
+        reason = rep(
+            NA_character_,
+            length(variables)
+        ),
+
+        stringsAsFactors = FALSE
+
+    )
+
+    for (i in seq_along(variables)) {
+
+        variable = variables[i]
+
+        values = data[[variable]]
+
+        information$generated_class[i] = paste(
+
+            class(values),
+
+            collapse = "/"
+
+        )
+
+        if (!variable %in% names(original)) {
+
+            information$status[i] = "invalid"
+
+            information$reason[i] =
+                "reference_unavailable"
+
+            next
+
+        }
+
+        reference = original[[variable]]
+
+        information$source_class[i] = paste(
+
+            class(reference),
+
+            collapse = "/"
+
+        )
+
+        type = NULL
+
+        if (
+            !is.null(type_plan) &&
+            is.data.frame(type_plan$variables)
+        ) {
+
+            type = type_plan$variables$type[
+
+                type_plan$variables$variable ==
+                    variable
+
+            ]
+
+        }
+
+        allow_double =
+
+            variable %in% composition_variables ||
+
+            isTRUE(
+                type %in% c(
+                    "continuous",
+                    "proportion"
+                )
+            )
+
+        prepared = .anon_prepare_public_column(
+
+            values = values,
+
+            reference = reference,
+
+            n = n,
+
+            allow_double = allow_double
+
+        )
+
+        information$reason[i] = prepared$reason
+
+        if (!prepared$valid) {
+
+            information$status[i] = "invalid"
+
+            next
+
+        }
+
+        columns[[variable]] = prepared$values
+
+        information$status[i] = "prepared"
+
+        information$prepared_class[i] = paste(
+
+            class(prepared$values),
+
+            collapse = "/"
+
+        )
+
+    }
+
+    diagnostics$columns = information
+
+    diagnostics$invalid = information$variable[
+        information$status == "invalid"
+    ]
+
+    if (length(diagnostics$invalid) > 0L) {
+
+        diagnostics$status = "failed"
+
+        diagnostics$output_discarded = TRUE
+
+        return(
+
+            list(
+
+                data = NULL,
+
+                diagnostics = diagnostics
+
+            )
+
+        )
+
+    }
+
+    synthetic = structure(
+
+        columns,
+
+        class = "data.frame",
+
+        row.names = c(
+            NA_integer_,
+            -as.integer(n)
+        )
+
+    )
+
+    diagnostics$performed = TRUE
+
+    diagnostics$valid = TRUE
+
+    diagnostics$generated = names(synthetic)
+
+    diagnostics$omitted = setdiff(
+
+        requested,
+
+        names(synthetic)
+
+    )
+
+    diagnostics$n_generated = as.integer(
+        nrow(synthetic)
+    )
+
+    diagnostics$p_generated = ncol(synthetic)
+
+    diagnostics$complete =
+
+        length(diagnostics$omitted) == 0L
+
+    diagnostics$column_order_preserved = TRUE
+
+    diagnostics$row_names_reset = TRUE
+
+    diagnostics$record_attributes_removed = TRUE
+
+    diagnostics$status = if (diagnostics$complete) {
+
+        "assembled"
+
+    } else {
+
+        "partially_assembled"
+
+    }
+
+    list(
+
+        data = synthetic,
+
+        diagnostics = diagnostics
+
+    )
 }

@@ -7084,3 +7084,383 @@ test_that("Public generation returns consistent reproducibility diagnostics", {
     expect_false(diagnostics$original_records_retained)
 
 })
+
+
+#### 51. Public Synthetic Dataset Assembly ####
+
+
+###### 51.1. Complete Public Dataset Assembly ####
+
+test_that("Public generation returns a correctly assembled dataset", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        dataset_assembly
+
+    expect_identical(
+
+        class(result$data),
+
+        "data.frame"
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        names(data)
+
+    )
+
+    expect_equal(nrow(result$data), 200)
+
+    expect_equal(ncol(result$data), ncol(data))
+
+    expect_true(diagnostics$performed)
+
+    expect_true(diagnostics$valid)
+
+    expect_true(diagnostics$complete)
+
+    expect_true(diagnostics$output_returned)
+
+    expect_identical(
+
+        diagnostics$status,
+
+        "assembled"
+
+    )
+
+})
+
+
+###### 51.2. Public Column Class Preservation ####
+
+test_that("Public dataset assembly preserves supported column classes", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_type(result$data$income, "double")
+
+    expect_type(result$data$height, "double")
+
+    expect_type(result$data$children, "integer")
+
+    expect_true(is.factor(result$data$gender))
+
+    expect_type(result$data$employed, "logical")
+
+    expect_identical(
+
+        levels(result$data$gender),
+
+        levels(data$gender)
+
+    )
+
+})
+
+
+###### 51.3. Multivariate Dataset Assembly ####
+
+test_that("Multivariate generation preserves the requested dataset schema", {
+
+    data = public_dependence_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        dataset_assembly
+
+    expect_identical(
+
+        names(result$data),
+
+        names(data)
+
+    )
+
+    expect_true(is.ordered(result$data$education))
+
+    expect_identical(
+
+        levels(result$data$education),
+
+        levels(data$education)
+
+    )
+
+    expect_true(diagnostics$valid)
+
+    expect_true(diagnostics$complete)
+
+    expect_true(diagnostics$column_order_preserved)
+
+})
+
+
+###### 51.4. Public Record Metadata Removal ####
+
+test_that("Public generation does not retain original row names", {
+
+    data = public_generation_test_data()
+
+    rownames(data) = paste0(
+
+        "original_record_",
+
+        seq_len(nrow(data))
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        rownames(result$data),
+
+        as.character(1:100)
+
+    )
+
+    expect_false(
+
+        any(
+
+            rownames(result$data) %in%
+
+                rownames(data)
+
+        )
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$
+            dataset_assembly$row_names_reset
+
+    )
+
+    expect_false(
+
+        result$generation$diagnostics$
+            dataset_assembly$
+                row_matching_information_retained
+
+    )
+
+})
+
+
+###### 51.5. Partial Public Dataset Assembly ####
+
+test_that("Protected variables remain omitted during dataset assembly", {
+
+    set.seed(123)
+
+    data = data.frame(
+
+        id = seq_len(300),
+
+        income = rnorm(300, 50000, 5000)
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        dataset_assembly
+
+    expect_identical(
+
+        names(result$data),
+
+        "income"
+
+    )
+
+    expect_equal(nrow(result$data), 200)
+
+    expect_true(diagnostics$valid)
+
+    expect_false(diagnostics$complete)
+
+    expect_identical(
+
+        diagnostics$omitted,
+
+        "id"
+
+    )
+
+    expect_identical(
+
+        diagnostics$status,
+
+        "partially_assembled"
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "partially_generated"
+
+    )
+
+})
+
+
+###### 51.6. Public Dataset Assembly Diagnostics ####
+
+test_that("Public dataset assembly returns consistent structural diagnostics", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        dataset_assembly
+
+    expect_equal(diagnostics$n_requested, 150)
+
+    expect_equal(diagnostics$n_generated, 150)
+
+    expect_equal(
+
+        diagnostics$p_requested,
+
+        ncol(data)
+
+    )
+
+    expect_equal(
+
+        diagnostics$p_generated,
+
+        ncol(result$data)
+
+    )
+
+    expect_identical(
+
+        diagnostics$generated,
+
+        names(result$data)
+
+    )
+
+    expect_length(diagnostics$omitted, 0)
+
+    expect_length(diagnostics$invalid, 0)
+
+    expect_s3_class(diagnostics$columns, "data.frame")
+
+    expect_true(diagnostics$local_only)
+
+    expect_false(diagnostics$original_records_retained)
+
+    expect_false(diagnostics$fitted_models_retained)
+
+    expect_false(diagnostics$output_discarded)
+
+})

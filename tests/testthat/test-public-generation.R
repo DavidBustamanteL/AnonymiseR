@@ -5084,3 +5084,743 @@ test_that("Ambient seed metadata does not claim explicit reproducibility", {
     expect_false(result$random_state_retained)
 
 })
+
+
+#### 12. Public Synthetic Dataset Assembly ####
+
+
+###### 12.1. Integer Storage Preservation ####
+
+test_that("Dataset assembly preserves lossless integer storage", {
+
+    result = .anon_prepare_public_column(
+
+        values = c(1, 2, 3),
+
+        reference = c(4L, 5L, 6L),
+
+        n = 3
+
+    )
+
+    expect_true(result$valid)
+
+    expect_type(result$values, "integer")
+
+    expect_identical(
+
+        result$values,
+
+        c(1L, 2L, 3L)
+
+    )
+
+})
+
+
+###### 12.2. Invalid Integer Conversion ####
+
+test_that("Dataset assembly prevents lossy integer conversion", {
+
+    result = .anon_prepare_public_column(
+
+        values = c(1.5, 2.5, 3.5),
+
+        reference = c(1L, 2L, 3L),
+
+        n = 3
+
+    )
+
+    expect_false(result$valid)
+
+    expect_null(result$values)
+
+    expect_identical(
+
+        result$reason,
+
+        "invalid_integer_conversion"
+
+    )
+
+})
+
+
+###### 12.3. Continuous Integer Overrides ####
+
+test_that("Continuous generation permits double storage", {
+
+    result = .anon_prepare_public_column(
+
+        values = c(1.5, 2.5, 3.5),
+
+        reference = c(1L, 2L, 3L),
+
+        n = 3,
+
+        allow_double = TRUE
+
+    )
+
+    expect_true(result$valid)
+
+    expect_type(result$values, "double")
+
+    expect_equal(
+
+        result$values,
+
+        c(1.5, 2.5, 3.5)
+
+    )
+
+})
+
+
+###### 12.4. Categorical Level Preservation ####
+
+test_that("Dataset assembly preserves categorical levels", {
+
+    reference = factor(
+
+        c("A", "B", "C"),
+
+        levels = c("A", "B", "C", "D")
+
+    )
+
+    values = factor(
+
+        c("C", "A", "C")
+
+    )
+
+    result = .anon_prepare_public_column(
+
+        values = values,
+
+        reference = reference,
+
+        n = 3
+
+    )
+
+    expect_true(result$valid)
+
+    expect_true(is.factor(result$values))
+
+    expect_identical(
+
+        levels(result$values),
+
+        levels(reference)
+
+    )
+
+    expect_identical(
+
+        as.character(result$values),
+
+        c("C", "A", "C")
+
+    )
+
+})
+
+
+###### 12.5. Ordinal Level Preservation ####
+
+test_that("Dataset assembly preserves ordinal level ordering", {
+
+    reference = ordered(
+
+        c("Low", "Medium", "High"),
+
+        levels = c("Low", "Medium", "High")
+
+    )
+
+    result = .anon_prepare_public_column(
+
+        values = c("High", "Low", "High"),
+
+        reference = reference,
+
+        n = 3
+
+    )
+
+    expect_true(result$valid)
+
+    expect_true(is.ordered(result$values))
+
+    expect_identical(
+
+        levels(result$values),
+
+        levels(reference)
+
+    )
+
+})
+
+
+###### 12.6. Unexpected Categorical Levels ####
+
+test_that("Dataset assembly rejects unexpected categorical levels", {
+
+    result = .anon_prepare_public_column(
+
+        values = c("A", "B", "Unknown"),
+
+        reference = factor(c("A", "B", "C")),
+
+        n = 3
+
+    )
+
+    expect_false(result$valid)
+
+    expect_null(result$values)
+
+    expect_identical(
+
+        result$reason,
+
+        "unexpected_categorical_levels"
+
+    )
+
+})
+
+
+###### 12.7. Logical Storage Preservation ####
+
+test_that("Dataset assembly preserves logical variables", {
+
+    result = .anon_prepare_public_column(
+
+        values = c(1, 0, NA),
+
+        reference = c(TRUE, FALSE, TRUE),
+
+        n = 3
+
+    )
+
+    expect_true(result$valid)
+
+    expect_type(result$values, "logical")
+
+    expect_identical(
+
+        result$values,
+
+        c(TRUE, FALSE, NA)
+
+    )
+
+})
+
+
+###### 12.8. Date Class Preservation ####
+
+test_that("Dataset assembly preserves date classes", {
+
+    reference = as.Date(
+
+        c("2020-01-01", "2020-01-02", "2020-01-03")
+
+    )
+
+    values = reference + 30
+
+    result = .anon_prepare_public_column(
+
+        values = values,
+
+        reference = reference,
+
+        n = 3
+
+    )
+
+    expect_true(result$valid)
+
+    expect_s3_class(result$values, "Date")
+
+    expect_equal(result$values, values)
+
+})
+
+
+###### 12.9. Datetime Class Preservation ####
+
+test_that("Dataset assembly preserves datetime time zones", {
+
+    reference = as.POSIXct(
+
+        c(
+
+            "2020-01-01 10:00:00",
+
+            "2020-01-02 10:00:00"
+
+        ),
+
+        tz = "Europe/Berlin"
+
+    )
+
+    values = reference + 3600
+
+    result = .anon_prepare_public_column(
+
+        values = values,
+
+        reference = reference,
+
+        n = 2
+
+    )
+
+    expect_true(result$valid)
+
+    expect_s3_class(result$values, "POSIXct")
+
+    expect_identical(
+
+        attr(result$values, "tzone"),
+
+        "Europe/Berlin"
+
+    )
+
+    expect_equal(
+
+        as.numeric(result$values),
+
+        as.numeric(values)
+
+    )
+
+})
+
+
+###### 12.10. Duration Unit Preservation ####
+
+test_that("Dataset assembly preserves duration units", {
+
+    reference = as.difftime(
+
+        c(10, 20, 30),
+
+        units = "mins"
+
+    )
+
+    values = as.difftime(
+
+        c(3600, 7200, 10800),
+
+        units = "secs"
+
+    )
+
+    result = .anon_prepare_public_column(
+
+        values = values,
+
+        reference = reference,
+
+        n = 3
+
+    )
+
+    expect_true(result$valid)
+
+    expect_s3_class(result$values, "difftime")
+
+    expect_identical(
+
+        attr(result$values, "units"),
+
+        "mins"
+
+    )
+
+    expect_equal(
+
+        as.numeric(result$values),
+
+        c(60, 120, 180)
+
+    )
+
+})
+
+
+###### 12.11. Complete Dataset Assembly ####
+
+test_that("Public dataset assembly preserves column ordering", {
+
+    original = data.frame(
+
+        income = c(1000, 2000, 3000),
+
+        children = c(0L, 1L, 2L),
+
+        employed = c(TRUE, FALSE, TRUE)
+
+    )
+
+    synthetic = original[
+        ,
+        c("employed", "children", "income")
+    ]
+
+    result = .anon_assemble_public_output(
+
+        data = synthetic,
+
+        original = original,
+
+        requested = names(original),
+
+        n = 3
+
+    )
+
+    expect_s3_class(result$data, "data.frame")
+
+    expect_identical(
+
+        names(result$data),
+
+        names(original)
+
+    )
+
+    expect_equal(result$data, original)
+
+    expect_true(result$diagnostics$valid)
+
+    expect_true(result$diagnostics$complete)
+
+    expect_true(result$diagnostics$performed)
+
+    expect_identical(
+
+        result$diagnostics$status,
+
+        "assembled"
+
+    )
+
+})
+
+
+###### 12.12. Record-Level Attribute Removal ####
+
+test_that("Dataset assembly removes record-level metadata", {
+
+    original = data.frame(
+
+        income = c(1000, 2000, 3000)
+
+    )
+
+    synthetic = data.frame(
+
+        income = c(1500, 2500, 3500)
+
+    )
+
+    rownames(synthetic) = c(
+
+        "record_1",
+
+        "record_2",
+
+        "record_3"
+
+    )
+
+    attr(synthetic, "source_indices") = c(8, 4, 2)
+
+    attr(synthetic$income, "record_ids") = c(
+
+        "A",
+
+        "B",
+
+        "C"
+
+    )
+
+    result = .anon_assemble_public_output(
+
+        data = synthetic,
+
+        original = original,
+
+        requested = "income",
+
+        n = 3
+
+    )
+
+    expect_identical(
+
+        rownames(result$data),
+
+        as.character(1:3)
+
+    )
+
+    expect_null(
+
+        attr(result$data, "source_indices")
+
+    )
+
+    expect_null(
+
+        attr(result$data$income, "record_ids")
+
+    )
+
+    expect_true(result$diagnostics$row_names_reset)
+
+    expect_true(
+
+        result$diagnostics$record_attributes_removed
+
+    )
+
+    expect_false(
+
+        result$diagnostics$
+            row_matching_information_retained
+
+    )
+
+})
+
+
+###### 12.13. Partial Dataset Assembly ####
+
+test_that("Dataset assembly preserves valid partial output", {
+
+    original = data.frame(
+
+        income = c(1000, 2000, 3000),
+
+        children = c(0L, 1L, 2L)
+
+    )
+
+    result = .anon_assemble_public_output(
+
+        data = original["income"],
+
+        original = original,
+
+        requested = names(original),
+
+        n = 3
+
+    )
+
+    expect_true(result$diagnostics$valid)
+
+    expect_false(result$diagnostics$complete)
+
+    expect_identical(
+
+        result$diagnostics$status,
+
+        "partially_assembled"
+
+    )
+
+    expect_identical(
+
+        result$diagnostics$omitted,
+
+        "children"
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        "income"
+
+    )
+
+})
+
+
+###### 12.14. Invalid Column Structures ####
+
+test_that("Dataset assembly rejects unsupported list columns", {
+
+    result = .anon_prepare_public_column(
+
+        values = list(1, 2, 3),
+
+        reference = c(1, 2, 3),
+
+        n = 3
+
+    )
+
+    expect_false(result$valid)
+
+    expect_null(result$values)
+
+    expect_identical(
+
+        result$reason,
+
+        "unsupported_column_structure"
+
+    )
+
+})
+
+
+###### 12.15. Invalid Dataset Assembly ####
+
+test_that("Invalid generated columns prevent dataset assembly", {
+
+    original = data.frame(
+
+        income = c(1000, 2000, 3000),
+
+        gender = factor(c("A", "B", "A"))
+
+    )
+
+    synthetic = data.frame(
+
+        income = c(1500, 2500, 3500),
+
+        gender = factor(c("A", "Unknown", "B"))
+
+    )
+
+    result = .anon_assemble_public_output(
+
+        data = synthetic,
+
+        original = original,
+
+        requested = names(original),
+
+        n = 3
+
+    )
+
+    expect_null(result$data)
+
+    expect_false(result$diagnostics$valid)
+
+    expect_false(result$diagnostics$complete)
+
+    expect_true(result$diagnostics$output_discarded)
+
+    expect_identical(
+
+        result$diagnostics$status,
+
+        "failed"
+
+    )
+
+    expect_identical(
+
+        result$diagnostics$invalid,
+
+        "gender"
+
+    )
+
+})
+
+
+###### 12.16. Invalid Synthetic Sample Size ####
+
+test_that("Dataset assembly rejects incorrect sample sizes", {
+
+    original = data.frame(
+
+        income = c(1000, 2000, 3000)
+
+    )
+
+    result = .anon_assemble_public_output(
+
+        data = original,
+
+        original = original,
+
+        requested = "income",
+
+        n = 100
+
+    )
+
+    expect_null(result$data)
+
+    expect_false(result$diagnostics$valid)
+
+    expect_true(result$diagnostics$output_discarded)
+
+    expect_identical(
+
+        result$diagnostics$status,
+
+        "failed"
+
+    )
+
+})
+
+
+###### 12.17. Unavailable Dataset Assembly ####
+
+test_that("Dataset assembly handles unavailable generation output", {
+
+    result = .anon_assemble_public_output(
+
+        data = NULL,
+
+        original = data.frame(income = 1:10),
+
+        requested = "income",
+
+        n = 100
+
+    )
+
+    expect_null(result$data)
+
+    expect_false(result$diagnostics$performed)
+
+    expect_false(result$diagnostics$valid)
+
+    expect_false(result$diagnostics$output_discarded)
+
+    expect_identical(
+
+        result$diagnostics$status,
+
+        "unavailable"
+
+    )
+
+})

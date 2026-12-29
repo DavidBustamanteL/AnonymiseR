@@ -1145,3 +1145,22 @@
 * Validated reproducibility of explicit distribution overrides and compositional generation.
 * Added 93 passing test assertions.
 * Full test suite: 5,292 passing assertions.
+
+
+### Stage 20A.9 — Synthetic Dataset Assembly
+
+* Implemented final synthetic dataset assembly across public generation strategies.
+* Preserved requested variable names and column ordering.
+* Preserved supported numerical, logical and categorical storage classes.
+* Preserved categorical levels and ordinal level ordering.
+* Preserved date classes, datetime time zones and duration units.
+* Implemented lossless integer conversion and controlled double storage promotion.
+* Added individual generated column validation.
+* Implemented rejection of incompatible categorical values and unsupported column structures.
+* Removed custom row names and unnecessary record-level attributes.
+* Preserved valid partial generation outputs.
+* Implemented rejection of invalid assembled datasets.
+* Integrated dataset assembly and structural integrity diagnostics.
+* Preserved identifier protection and local execution safeguards.
+* Added 113 passing test assertions.
+* Full test suite: 5,405 passing assertions.

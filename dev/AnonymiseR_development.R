@@ -8399,6 +8399,95 @@ devtools::test(
 )
 
 
+###### 8.245. Public Synthetic Dataset Assembly ####
+
+assembled_result = anonymise(
+
+    data = dependent_data,
+
+    n = 1000,
+
+    method = "conditional",
+
+    generate = TRUE,
+
+    seed = 123
+
+)
+
+str(assembled_result$data)
+
+dim(assembled_result$data)
+
+names(assembled_result$data)
+
+
+###### 8.246. Dataset Assembly Diagnostics ####
+
+assembly_diagnostics = assembled_result$generation$
+    diagnostics$dataset_assembly
+
+assembly_diagnostics
+
+
+###### 8.247. Generated Column Classes ####
+
+assembly_diagnostics$columns
+
+
+###### 8.248. Dataset Structural Comparison ####
+
+data.frame(
+
+    Source_Class = vapply(
+
+        dependent_data,
+
+        function(x) {
+
+            paste(class(x), collapse = "/")
+
+        },
+
+        character(1)
+
+    ),
+
+    Synthetic_Class = vapply(
+
+        assembled_result$data,
+
+        function(x) {
+
+            paste(class(x), collapse = "/")
+
+        },
+
+        character(1)
+
+    )
+
+)
+
+
+###### 8.249. Synthetic Row Names ####
+
+head(
+    rownames(assembled_result$data)
+)
+
+
+###### 8.250. Automated Synthetic Dataset Assembly Tests ####
+
+devtools::test(
+    filter = "^public-generation$"
+)
+
+devtools::test(
+    filter = "^anonymise$"
+)
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####
