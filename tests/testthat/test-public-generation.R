@@ -7231,3 +7231,323 @@ test_that("Preserved variable alignment retains temporal values and units", {
     expect_true(result$diagnostics$values_verified)
 
 })
+
+
+#### 16. Public Conditional Generation with Preserved Variables ####
+
+
+###### 16.1. Numerical Preserved Predictor Preparation ####
+
+test_that("Numerical preserved predictors use original Gaussian score mappings", {
+
+    original = data.frame(
+
+        income = seq(
+
+            1000.5,
+
+            5000.5,
+
+            length.out = 100
+
+        )
+
+    )
+
+    preserved = list(
+
+        income = original$income[
+            c(10, 30, 50, 70, 90)
+        ]
+
+    )
+
+    result = .anon_prepare_public_conditional_predictors(
+
+        original = original,
+
+        preserved = preserved
+
+    )
+
+    expect_identical(
+
+        result$eligible,
+
+        "income"
+
+    )
+
+    expect_equal(nrow(result$source), 100)
+
+    expect_equal(nrow(result$preserved), 5)
+
+    expect_equal(ncol(result$source), 1)
+
+    expect_equal(
+
+        result$preserved[, 1],
+
+        result$source[
+            c(10, 30, 50, 70, 90),
+            1
+        ]
+
+    )
+
+})
+
+
+###### 16.2. Categorical Preserved Predictor Preparation ####
+
+test_that("Categorical preserved predictors are encoded consistently", {
+
+    original = data.frame(
+
+        country = factor(
+
+            rep(c("A", "B", "C"), 40)
+
+        )
+
+    )
+
+    indices = c(1L, 3L, 5L, 7L)
+
+    result = .anon_prepare_public_conditional_predictors(
+
+        original = original,
+
+        preserved = list(
+
+            country = original$country[indices]
+
+        )
+
+    )
+
+    expect_identical(
+
+        result$eligible,
+
+        "country"
+
+    )
+
+    expect_equal(ncol(result$source), 2)
+
+    expect_equal(
+
+        result$preserved,
+
+        result$source[
+            indices,
+            ,
+            drop = FALSE
+        ]
+
+    )
+
+})
+
+
+###### 16.3. Protected Predictor Exclusion ####
+
+test_that("Protected identifiers are excluded from conditional predictors", {
+
+    original = data.frame(
+
+        id = seq_len(100)
+
+    )
+
+    result = .anon_prepare_public_conditional_predictors(
+
+        original = original,
+
+        preserved = list(
+
+            id = original$id[1:50]
+
+        )
+
+    )
+
+    expect_length(result$eligible, 0)
+
+    expect_equal(ncol(result$source), 0)
+
+    expect_false(result$variables$eligible)
+
+})
+
+
+###### 16.4. Joint Conditional Latent Score Generation ####
+
+test_that("Joint conditional scores retain numerical predictor relationships", {
+
+    set.seed(123)
+
+    latent = rnorm(300)
+
+    original = data.frame(
+
+        height = 170 + 5 * latent,
+
+        income = 50000 + 5000 * latent +
+            rnorm(300, sd = 500),
+
+        expenditure = 10000 + 1000 * latent +
+            rnorm(300, sd = 100)
+
+    )
+
+    predictors = .anon_prepare_public_conditional_predictors(
+
+        original = original,
+
+        preserved = list(
+
+            height = original$height[1:200]
+
+        )
+
+    )
+
+    result = .anon_generate_public_conditional_scores(
+
+        original = original,
+
+        targets = c("income", "expenditure"),
+
+        predictors = predictors,
+
+        seed = 123
+
+    )
+
+    expect_identical(
+
+        result$status,
+
+        "generated"
+
+    )
+
+    expect_equal(nrow(result$scores), 200)
+
+    expect_equal(ncol(result$scores), 2)
+
+    expect_equal(result$n_conditioned, 200)
+
+    expect_true(
+
+        cor(
+
+            result$scores[, "income"],
+
+            predictors$preserved[, 1]
+
+        ) > 0.7
+
+    )
+
+    expect_true(
+
+        cor(
+
+            result$scores[, "expenditure"],
+
+            predictors$preserved[, 1]
+
+        ) > 0.7
+
+    )
+
+})
+
+
+###### 16.5. Conditional Synthetic Marginal Inversion ####
+
+test_that("Conditional marginal inversion preserves numerical support", {
+
+    synthetic = c(
+
+        10L,
+
+        20L,
+
+        30L,
+
+        40L,
+
+        50L
+
+    )
+
+    result = .anon_public_conditional_marginal(
+
+        synthetic = synthetic,
+
+        scores = c(-1, 0, 1),
+
+        rows = c(TRUE, FALSE, TRUE, FALSE, TRUE)
+
+    )
+
+    expect_type(result, "integer")
+
+    expect_length(result, 5)
+
+    expect_true(
+
+        all(result %in% synthetic)
+
+    )
+
+    expect_identical(
+
+        result[c(2L, 4L)],
+
+        synthetic[c(2L, 4L)]
+
+    )
+
+})
+
+
+###### 16.6. Conditional Ordinal Marginal Inversion ####
+
+test_that("Conditional marginal inversion preserves ordinal levels", {
+
+    synthetic = ordered(
+
+        c("Low", "Medium", "High", "Medium"),
+
+        levels = c("Low", "Medium", "High")
+
+    )
+
+    result = .anon_public_conditional_marginal(
+
+        synthetic = synthetic,
+
+        scores = c(1, -1),
+
+        rows = c(TRUE, FALSE, TRUE, FALSE)
+
+    )
+
+    expect_true(is.ordered(result))
+
+    expect_identical(
+
+        levels(result),
+
+        levels(synthetic)
+
+    )
+
+    expect_length(result, 4)
+
+})

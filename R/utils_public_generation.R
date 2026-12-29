@@ -51,16 +51,26 @@
 
     if (
         length(selection$preserve) > 0L &&
-        !identical(method, "independent")
+        !method %in% c(
+
+            "independent",
+
+            "conditional",
+
+            "auto"
+
+        )
     ) {
 
         .anon_error(
 
             message = paste(
 
-                "Preserved variable integration currently",
+                "Preserved variable integration requires",
 
-                "requires independent generation."
+                "independent, conditional or automatic",
+
+                "generation."
 
             ),
 
@@ -5962,6 +5972,89 @@
 
             )
 
+            preservation = NULL
+
+            conditional_requested =
+
+                length(selection$preserve) > 0L &&
+
+                arguments$method %in% c(
+
+                    "auto",
+
+                    "conditional"
+
+                )
+
+            result$generation$diagnostics$
+                preserved_conditioning =
+
+                .anon_public_preserved_conditioning_metadata(
+
+                    synthetic = names(result$data),
+
+                    preserved = selection$preserve,
+
+                    n = arguments$n,
+
+                    status = if (conditional_requested) {
+
+                        "unavailable"
+
+                    } else {
+
+                        "not_requested"
+
+                    }
+
+                )
+
+            if (
+
+                conditional_requested &&
+
+                is.data.frame(result$data) &&
+
+                nrow(result$data) > 0L
+
+            ) {
+
+                preservation =
+
+                    .anon_prepare_public_preservation_alignment(
+
+                        original = data,
+
+                        variables = selection$preserve,
+
+                        n = nrow(result$data),
+
+                        seed = seed
+
+                    )
+
+                result =
+
+                    .anon_apply_public_preserved_conditioning(
+
+                        result = result,
+
+                        original = data,
+
+                        selection = selection,
+
+                        preservation = preservation,
+
+                        types = types,
+
+                        compositions = compositions,
+
+                        seed = seed
+
+                    )
+
+            }
+
             result$generation =
 
                 .anon_reconcile_public_generation_metadata(
@@ -5990,7 +6083,9 @@
 
                 n = arguments$n,
 
-                seed = seed
+                seed = seed,
+
+                preservation = preservation
 
             )
 
@@ -8069,7 +8164,8 @@
     original,
     selection,
     n,
-    seed = NULL
+    seed = NULL,
+    preservation = NULL
 ) {
 
     synthetic = if (is.data.frame(result$data)) {
@@ -8121,25 +8217,53 @@
 
         if (length(selection$preserve) > 0L) {
 
-            preservation =
+            if (is.null(preservation)) {
 
-                .anon_prepare_public_preservation_alignment(
+                preservation =
 
-                    original = original,
+                    .anon_prepare_public_preservation_alignment(
 
-                    variables = selection$preserve,
+                        original = original,
 
-                    n = nrow(result$data),
+                        variables = selection$preserve,
 
-                    seed = seed
+                        n = nrow(result$data),
 
-                )
+                        seed = seed
+
+                    )
+
+            }
 
             preserved_data = preservation$data
 
             alignment = preservation$diagnostics
 
             preserved = names(preserved_data)
+
+            if (
+
+                !isTRUE(alignment$alignment_verified) ||
+
+                !identical(
+                    preserved,
+                    selection$preserve
+                ) ||
+
+                alignment$n_sampled !=
+                    nrow(result$data)
+
+            ) {
+
+                .anon_error(
+
+                    message = "Invalid preserved output alignment.",
+
+                    code = "ANON-G014"
+
+                )
+
+            }
 
             columns = c(
 
@@ -8272,6 +8396,19 @@
 
     )
 
+    conditioning = result$generation$diagnostics$
+        preserved_conditioning
+
+    diagnostics$cross_component_dependence_modelled =
+
+        isTRUE(conditioning$performed) &&
+
+        isTRUE(alignment$alignment_verified)
+
+    diagnostics$cross_component_dependence_status =
+
+        conditioning$status
+
     diagnostics$preserved_relationships_aligned =
 
         alignment$alignment_verified
@@ -8291,6 +8428,34 @@
     diagnostics$preservation_sampling_method =
 
         alignment$sampling_method
+
+    if (
+
+        diagnostics$cross_component_dependence_modelled &&
+
+        is.data.frame(output)
+
+    ) {
+
+        conditioning$dependence_assessment =
+
+            .anon_assess_public_dependence(
+
+                original = original[
+                    ,
+                    returned,
+                    drop = FALSE
+                ],
+
+                synthetic = output
+
+            )
+
+        conditioning$dependence_assessment$scope =
+
+            "returned_partially_synthetic_dataset"
+
+    }
 
     result["data"] = list(output)
 
@@ -8331,6 +8496,10 @@
     result$generation$diagnostics$preserved_alignment =
 
         alignment
+
+    result$generation$diagnostics$preserved_conditioning =
+
+        conditioning
 
     result
 }
@@ -9097,4 +9266,1540 @@
         diagnostics = diagnostics
 
     )
+}
+
+
+#### 18. Public Conditional Generation with Preserved Variables ####
+
+
+###### 18.1. Conditional Latent Variable Preparation ####
+
+.anon_public_conditional_numeric = function(x) {
+
+    if (
+        is.ordered(x) ||
+        is.logical(x)
+    ) {
+
+        values = as.double(x)
+
+    } else if (
+
+        is.numeric(x) &&
+
+        typeof(x) %in% c("integer", "double") &&
+
+        !inherits(
+            x,
+            c("Date", "POSIXt", "difftime")
+        )
+
+    ) {
+
+        values = as.double(x)
+
+    } else {
+
+        return(NULL)
+
+    }
+
+    values[!is.finite(values)] = NA_real_
+
+    values
+}
+
+
+###### 18.2. Preserved Predictor Preparation ####
+
+.anon_prepare_public_conditional_predictors = function(
+    original,
+    preserved,
+    min_observations = 30L,
+    min_category_count = 10L,
+    max_categories = 10L
+) {
+
+    variables = names(preserved)
+
+    n_original = nrow(original)
+
+    n_preserved = if (length(variables) > 0L) {
+
+        length(preserved[[1L]])
+
+    } else {
+
+        0L
+
+    }
+
+    source_matrix = matrix(
+
+        numeric(0),
+
+        nrow = n_original,
+
+        ncol = 0L
+
+    )
+
+    preserved_matrix = matrix(
+
+        numeric(0),
+
+        nrow = n_preserved,
+
+        ncol = 0L
+
+    )
+
+    information = data.frame(
+
+        variable = variables,
+
+        eligible = rep(FALSE, length(variables)),
+
+        encoding = rep(
+
+            NA_character_,
+
+            length(variables)
+
+        ),
+
+        reason = rep(
+
+            "unavailable",
+
+            length(variables)
+
+        ),
+
+        n_columns = rep(0L, length(variables)),
+
+        stringsAsFactors = FALSE
+
+    )
+
+    if (length(variables) > 0L) {
+
+        plan = .anon_create_public_type_plan(
+
+            data = original[
+                ,
+                variables,
+                drop = FALSE
+            ]
+
+        )
+
+    } else {
+
+        plan = NULL
+
+    }
+
+    for (i in seq_along(variables)) {
+
+        variable = variables[i]
+
+        protected = plan$variables[
+
+            plan$variables$variable == variable,
+
+            ,
+
+            drop = FALSE
+
+        ]
+
+        if (
+
+            any(
+                protected$type %in%
+                    c("identifier", "text", "unknown")
+            ) ||
+
+            any(
+                protected$potential_identifier %in% TRUE
+            )
+
+        ) {
+
+            information$reason[i] =
+
+                "protected_or_unsupported_predictor"
+
+            next
+
+        }
+
+        reference = original[[variable]]
+
+        observed = preserved[[variable]]
+
+        numeric_reference =
+
+            .anon_public_conditional_numeric(reference)
+
+        numeric_observed =
+
+            .anon_public_conditional_numeric(observed)
+
+        if (
+            !is.logical(reference) &&
+            !is.null(numeric_reference) &&
+            !is.null(numeric_observed)
+        ) {
+
+            if (
+                sum(!is.na(numeric_reference)) <
+                    min_observations ||
+
+                length(
+                    unique(
+                        numeric_reference[
+                            !is.na(numeric_reference)
+                        ]
+                    )
+                ) < 2L
+            ) {
+
+                information$reason[i] =
+
+                    "insufficient_predictor_information"
+
+                next
+
+            }
+
+            scores = .anon_copula_normal_scores(
+
+                numeric_reference
+
+            )
+
+            indices = match(
+
+                numeric_observed,
+
+                numeric_reference
+
+            )
+
+            source_columns = matrix(
+
+                scores,
+
+                ncol = 1L
+
+            )
+
+            preserved_columns = matrix(
+
+                scores[indices],
+
+                ncol = 1L
+
+            )
+
+            information$encoding[i] =
+
+                "gaussian_normal_scores"
+
+        } else if (
+
+            is.factor(reference) ||
+
+            is.character(reference) ||
+
+            is.logical(reference)
+
+        ) {
+
+            source_labels = as.character(reference)
+
+            preserved_labels = as.character(observed)
+
+            counts = table(source_labels)
+
+            categories = names(counts)
+
+            if (
+                length(categories) < 2L ||
+                length(categories) > max_categories ||
+                any(counts < min_category_count)
+            ) {
+
+                information$reason[i] =
+
+                    "insufficient_categorical_support"
+
+                next
+
+            }
+
+            categories = categories[-1L]
+
+            source_columns = vapply(
+
+                categories,
+
+                function(category) {
+
+                    as.double(
+                        source_labels == category
+                    )
+
+                },
+
+                numeric(n_original)
+
+            )
+
+            preserved_columns = vapply(
+
+                categories,
+
+                function(category) {
+
+                    as.double(
+                        preserved_labels == category
+                    )
+
+                },
+
+                numeric(n_preserved)
+
+            )
+
+            source_columns = matrix(
+
+                source_columns,
+
+                nrow = n_original
+
+            )
+
+            preserved_columns = matrix(
+
+                preserved_columns,
+
+                nrow = n_preserved
+
+            )
+
+            information$encoding[i] =
+
+                "categorical_indicators"
+
+        } else {
+
+            information$reason[i] =
+
+                "unsupported_predictor_class"
+
+            next
+
+        }
+
+        column_names = paste0(
+
+            variable,
+
+            "_",
+
+            seq_len(ncol(source_columns))
+
+        )
+
+        colnames(source_columns) = column_names
+
+        colnames(preserved_columns) = column_names
+
+        source_matrix = cbind(
+
+            source_matrix,
+
+            source_columns
+
+        )
+
+        preserved_matrix = cbind(
+
+            preserved_matrix,
+
+            preserved_columns
+
+        )
+
+        information$eligible[i] = TRUE
+
+        information$reason[i] = "prepared"
+
+        information$n_columns[i] =
+
+            ncol(source_columns)
+
+    }
+
+    list(
+
+        source = source_matrix,
+
+        preserved = preserved_matrix,
+
+        eligible = information$variable[
+            information$eligible
+        ],
+
+        variables = information
+
+    )
+}
+
+
+###### 18.3. Joint Conditional Gaussian Score Generation ####
+
+.anon_generate_public_conditional_scores = function(
+    original,
+    targets,
+    predictors,
+    seed = NULL
+) {
+
+    unavailable = list(
+
+        status = "unavailable",
+
+        scores = NULL,
+
+        rows = logical(0),
+
+        n_training = 0L,
+
+        n_conditioned = 0L
+
+    )
+
+    if (
+        length(targets) == 0L ||
+        ncol(predictors$source) == 0L
+    ) {
+
+        return(unavailable)
+
+    }
+
+    y = vapply(
+
+        targets,
+
+        function(variable) {
+
+            .anon_copula_normal_scores(
+
+                .anon_public_conditional_numeric(
+
+                    original[[variable]]
+
+                )
+
+            )
+
+        },
+
+        numeric(nrow(original))
+
+    )
+
+    y = matrix(
+
+        y,
+
+        nrow = nrow(original),
+
+        dimnames = list(NULL, targets)
+
+    )
+
+    x = cbind(
+
+        intercept = 1,
+
+        predictors$source
+
+    )
+
+    prediction = cbind(
+
+        intercept = 1,
+
+        predictors$preserved
+
+    )
+
+    training = stats::complete.cases(
+
+        x,
+
+        y
+
+    )
+
+    rows = stats::complete.cases(
+
+        prediction
+
+    )
+
+    n_training = sum(training)
+
+    minimum = max(
+
+        30L,
+
+        2L * (
+            ncol(x) + ncol(y)
+        )
+
+    )
+
+    if (
+        n_training < minimum ||
+        !any(rows)
+    ) {
+
+        unavailable$n_training = n_training
+
+        return(unavailable)
+
+    }
+
+    fitted = tryCatch(
+
+        {
+
+            x_train = x[
+                training,
+                ,
+                drop = FALSE
+            ]
+
+            y_train = y[
+                training,
+                ,
+                drop = FALSE
+            ]
+
+            decomposition = qr(x_train)
+
+            retained = sort(
+
+                decomposition$pivot[
+
+                    seq_len(decomposition$rank)
+
+                ]
+
+            )
+
+            x_train = x_train[
+                ,
+                retained,
+                drop = FALSE
+            ]
+
+            x_predict = prediction[
+                rows,
+                retained,
+                drop = FALSE
+            ]
+
+            fit = stats::lm.fit(
+
+                x = x_train,
+
+                y = y_train
+
+            )
+
+            coefficients = matrix(
+
+                fit$coefficients,
+
+                nrow = ncol(x_train),
+
+                ncol = length(targets)
+
+            )
+
+            residuals = matrix(
+
+                fit$residuals,
+
+                ncol = length(targets)
+
+            )
+
+            covariance = crossprod(residuals) /
+
+                (
+                    nrow(x_train) -
+                        ncol(x_train)
+                )
+
+            decomposition = eigen(
+
+                covariance,
+
+                symmetric = TRUE
+
+            )
+
+            eigenvalues = pmax(
+
+                decomposition$values,
+
+                1e-6
+
+            )
+
+            generated = .anon_univariate_with_seed(
+
+                seed = seed,
+
+                fun = function() {
+
+                    innovations = matrix(
+
+                        stats::rnorm(
+
+                            sum(rows) *
+                                length(targets)
+
+                        ),
+
+                        ncol = length(targets)
+
+                    )
+
+                    residual_draws =
+
+                        innovations %*%
+
+                        diag(
+
+                            sqrt(eigenvalues),
+
+                            nrow = length(targets),
+
+                            ncol = length(targets)
+
+                        ) %*%
+
+                        t(decomposition$vectors)
+
+                    x_predict %*% coefficients +
+
+                        residual_draws
+
+                }
+
+            )
+
+            colnames(generated) = targets
+
+            generated
+
+        },
+
+        error = function(e) {
+
+            NULL
+
+        }
+
+    )
+
+    if (
+        is.null(fitted) ||
+        any(!is.finite(fitted))
+    ) {
+
+        unavailable$status = "failed"
+
+        unavailable$n_training = n_training
+
+        return(unavailable)
+
+    }
+
+    list(
+
+        status = "generated",
+
+        scores = fitted,
+
+        rows = rows,
+
+        n_training = n_training,
+
+        n_conditioned = sum(rows)
+
+    )
+}
+
+
+###### 18.4. Conditional Synthetic Marginal Inversion ####
+
+.anon_public_conditional_marginal = function(
+    synthetic,
+    scores,
+    rows
+) {
+
+    probabilities = stats::pnorm(scores)
+
+    values = synthetic[
+        !is.na(synthetic)
+    ]
+
+    if (length(values) == 0L) {
+
+        return(NULL)
+
+    }
+
+    original_class = class(synthetic)
+
+    if (
+        is.ordered(synthetic) ||
+        is.logical(synthetic)
+    ) {
+
+        generated = stats::quantile(
+
+            as.integer(values),
+
+            probs = probabilities,
+
+            type = 1,
+
+            names = FALSE
+
+        )
+
+        if (is.ordered(synthetic)) {
+
+            generated = structure(
+
+                as.integer(generated),
+
+                levels = levels(synthetic),
+
+                class = original_class
+
+            )
+
+        } else {
+
+            generated = as.logical(generated)
+
+        }
+
+    } else if (is.numeric(synthetic)) {
+
+        values = values[
+            is.finite(values)
+        ]
+
+        if (length(values) == 0L) {
+
+            return(NULL)
+
+        }
+
+        discrete =
+
+            is.integer(synthetic) ||
+
+            all(values == trunc(values))
+
+        generated = stats::quantile(
+
+            values,
+
+            probs = probabilities,
+
+            type = if (discrete) 1 else 7,
+
+            names = FALSE
+
+        )
+
+        if (is.integer(synthetic)) {
+
+            generated = as.integer(generated)
+
+        } else {
+
+            generated = as.double(generated)
+
+        }
+
+    } else {
+
+        return(NULL)
+
+    }
+
+    synthetic[rows] = generated
+
+    synthetic
+}
+
+
+###### 18.5. Preserved Conditioning Metadata ####
+
+.anon_public_preserved_conditioning_metadata = function(
+    synthetic,
+    preserved,
+    n,
+    status = "not_requested"
+) {
+
+    variables = data.frame(
+
+        variable = synthetic,
+
+        status = rep(
+
+            "not_conditioned",
+
+            length(synthetic)
+
+        ),
+
+        method = rep(
+
+            NA_character_,
+
+            length(synthetic)
+
+        ),
+
+        predictor = rep(
+
+            NA_character_,
+
+            length(synthetic)
+
+        ),
+
+        reason = rep(
+
+            "unavailable",
+
+            length(synthetic)
+
+        ),
+
+        n_conditioned = rep(
+
+            0L,
+
+            length(synthetic)
+
+        ),
+
+        n_fallback = rep(
+
+            as.integer(n),
+
+            length(synthetic)
+
+        ),
+
+        stringsAsFactors = FALSE
+
+    )
+
+    list(
+
+        status = status,
+
+        performed = FALSE,
+
+        requested = synthetic,
+
+        preserved_predictors = preserved,
+
+        eligible_predictors = character(0),
+
+        conditioned = character(0),
+
+        not_conditioned = synthetic,
+
+        predictors = NULL,
+
+        variables = variables,
+
+        n_training = 0L,
+
+        original_target_values_resampled = FALSE,
+
+        fitted_models_retained = FALSE,
+
+        dependence_preservation_guaranteed = FALSE,
+
+        dependence_assessment = NULL,
+
+        local_only = TRUE
+
+    )
+}
+
+
+###### 18.6. Preserved Conditional Synthetic Generation ####
+
+.anon_condition_public_on_preserved = function(
+    original,
+    synthetic,
+    preserved,
+    compositions = list(),
+    seed = NULL
+) {
+
+    variables = names(synthetic)
+
+    n = nrow(synthetic)
+
+    diagnostics =
+
+        .anon_public_preserved_conditioning_metadata(
+
+            synthetic = variables,
+
+            preserved = names(preserved),
+
+            n = n,
+
+            status = "unavailable"
+
+        )
+
+    predictors = .anon_prepare_public_conditional_predictors(
+
+        original = original,
+
+        preserved = preserved
+
+    )
+
+    diagnostics$predictors = predictors$variables
+
+    diagnostics$eligible_predictors = predictors$eligible
+
+    if (length(predictors$eligible) == 0L) {
+
+        return(
+
+            list(
+
+                data = synthetic,
+
+                diagnostics = diagnostics
+
+            )
+
+        )
+
+    }
+
+    composition_variables = unlist(
+
+        compositions,
+
+        use.names = FALSE
+
+    )
+
+    targets = character(0)
+
+    categorical = character(0)
+
+    information = diagnostics$variables
+
+    for (i in seq_along(variables)) {
+
+        variable = variables[i]
+
+        if (variable %in% composition_variables) {
+
+            information$reason[i] =
+
+                "compositional_conditioning_unavailable"
+
+            next
+
+        }
+
+        reference = original[[variable]]
+
+        observed = reference[
+            !is.na(reference)
+        ]
+
+        generated = synthetic[[variable]]
+
+        if (
+            length(unique(observed)) < 2L ||
+
+            length(
+
+                unique(
+                    generated[!is.na(generated)]
+                )
+
+            ) < 2L
+        ) {
+
+            information$reason[i] =
+
+                "noninformative_target"
+
+            next
+
+        }
+
+        numeric = .anon_public_conditional_numeric(
+
+            reference
+
+        )
+
+        if (!is.null(numeric)) {
+
+            targets = c(
+
+                targets,
+
+                variable
+
+            )
+
+        } else if (
+
+            is.factor(reference) ||
+
+            is.character(reference)
+
+        ) {
+
+            categorical = c(
+
+                categorical,
+
+                variable
+
+            )
+
+        } else {
+
+            information$reason[i] =
+
+                "unsupported_target_class"
+
+        }
+
+    }
+
+    latent = .anon_generate_public_conditional_scores(
+
+        original = original,
+
+        targets = targets,
+
+        predictors = predictors,
+
+        seed = .anon_public_distribution_seed(
+
+            seed = seed,
+
+            index = -3L
+
+        )
+
+    )
+
+    diagnostics$n_training = latent$n_training
+
+    for (variable in targets) {
+
+        i = match(variable, variables)
+
+        if (!identical(latent$status, "generated")) {
+
+            information$status[i] =
+
+                "fallback_unconditional"
+
+            information$reason[i] =
+
+                "conditional_model_unavailable"
+
+            next
+
+        }
+
+        values = .anon_public_conditional_marginal(
+
+            synthetic = synthetic[[variable]],
+
+            scores = latent$scores[, variable],
+
+            rows = latent$rows
+
+        )
+
+        if (is.null(values)) {
+
+            information$status[i] =
+
+                "fallback_unconditional"
+
+            information$reason[i] =
+
+                "marginal_inversion_unavailable"
+
+            next
+
+        }
+
+        synthetic[[variable]] = values
+
+        information$method[i] =
+
+            "conditional_latent_gaussian"
+
+        information$predictor[i] = paste(
+
+            predictors$eligible,
+
+            collapse = ", "
+
+        )
+
+        information$n_conditioned[i] =
+
+            latent$n_conditioned
+
+        information$n_fallback[i] =
+
+            n - latent$n_conditioned
+
+        information$status[i] = if (
+
+            latent$n_conditioned == n
+
+        ) {
+
+            "conditioned"
+
+        } else {
+
+            "partially_conditioned"
+
+        }
+
+        information$reason[i] =
+
+            "synthetic_empirical_marginal_inversion"
+
+    }
+
+    for (variable in categorical) {
+
+        i = match(variable, variables)
+
+        fitted = tryCatch(
+
+            .anon_fit_conditional(
+
+                data = original,
+
+                variable = variable,
+
+                predictors = predictors$eligible
+
+            ),
+
+            error = function(e) NULL
+
+        )
+
+        if (
+
+            is.null(fitted) ||
+
+            !identical(
+
+                fitted$status,
+
+                "fitted_conditional"
+
+            ) ||
+
+            !isTRUE(
+
+                fitted$predictor %in%
+
+                    predictors$eligible
+
+            )
+
+        ) {
+
+            information$status[i] =
+
+                "fallback_unconditional"
+
+            information$reason[i] =
+
+                "categorical_conditioning_unavailable"
+
+            next
+
+        }
+
+        generated = tryCatch(
+
+            .anon_generate_conditional(
+
+                fitted = fitted,
+
+                predictor = preserved[[
+
+                    fitted$predictor
+
+                ]],
+
+                n = n,
+
+                seed =
+
+                    .anon_public_distribution_seed(
+
+                        seed = seed,
+
+                        index = -3L - i
+
+                    )
+
+            ),
+
+            error = function(e) NULL
+
+        )
+
+        if (
+
+            is.null(generated) ||
+
+            !identical(
+
+                generated$status,
+
+                "generated_conditional"
+
+            ) ||
+
+            !isTRUE(
+                generated$n_conditional > 0L
+            )
+
+        ) {
+
+            information$status[i] =
+
+                "fallback_unconditional"
+
+            information$reason[i] =
+
+                "categorical_generation_unavailable"
+
+            next
+
+        }
+
+        prepared = .anon_prepare_public_column(
+
+            values = generated$values,
+
+            reference = original[[variable]],
+
+            n = n
+
+        )
+
+        if (!prepared$valid) {
+
+            information$status[i] =
+
+                "fallback_unconditional"
+
+            information$reason[i] =
+
+                "invalid_conditional_output"
+
+            next
+
+        }
+
+        synthetic[[variable]] = prepared$values
+
+        information$method[i] =
+
+            "conditional_dirichlet"
+
+        information$predictor[i] = fitted$predictor
+
+        information$n_conditioned[i] =
+
+            generated$n_conditional
+
+        information$n_fallback[i] =
+
+            n - generated$n_conditional
+
+        information$status[i] = if (
+
+            generated$n_conditional == n
+
+        ) {
+
+            "conditioned"
+
+        } else {
+
+            "partially_conditioned"
+
+        }
+
+        information$reason[i] =
+
+            "conditional_posterior_generation"
+
+    }
+
+    diagnostics$variables = information
+
+    diagnostics$conditioned = information$variable[
+
+        information$n_conditioned > 0L
+
+    ]
+
+    diagnostics$not_conditioned = setdiff(
+
+        variables,
+
+        diagnostics$conditioned
+
+    )
+
+    diagnostics$performed =
+
+        length(diagnostics$conditioned) > 0L
+
+    diagnostics$status = if (!diagnostics$performed) {
+
+        "not_established"
+
+    } else if (
+        all(information$status == "conditioned")
+    ) {
+
+        "conditioned"
+
+    } else {
+
+        "partially_conditioned"
+
+    }
+
+    list(
+
+        data = synthetic,
+
+        diagnostics = diagnostics
+
+    )
+}
+
+
+###### 18.7. Conditional Preservation Integration ####
+
+.anon_apply_public_preserved_conditioning = function(
+    result,
+    original,
+    selection,
+    preservation,
+    types,
+    compositions,
+    seed = NULL
+) {
+
+    conditional = .anon_condition_public_on_preserved(
+
+        original = original[
+            ,
+            unique(
+
+                c(
+
+                    names(result$data),
+
+                    names(preservation$data)
+
+                )
+
+            ),
+            drop = FALSE
+        ],
+
+        synthetic = result$data,
+
+        preserved = preservation$data,
+
+        compositions = compositions,
+
+        seed = seed
+
+    )
+
+    diagnostics = conditional$diagnostics
+
+    if (diagnostics$performed) {
+
+        reference = original[
+            ,
+            selection$anonymise,
+            drop = FALSE
+        ]
+
+        type_plan = .anon_create_public_type_plan(
+
+            data = reference,
+
+            types = types
+
+        )
+
+        assembly = .anon_assemble_public_output(
+
+            data = conditional$data,
+
+            original = reference,
+
+            requested = selection$anonymise,
+
+            n = nrow(result$data),
+
+            type_plan = type_plan,
+
+            compositions = compositions
+
+        )
+
+        if (isTRUE(assembly$diagnostics$valid)) {
+
+            result$data = assembly$data
+
+            result$generation$diagnostics$dataset_assembly =
+
+                assembly$diagnostics
+
+            result$generation$diagnostics$dataset_assembly$
+                output_returned = TRUE
+
+            dependence = .anon_assess_public_dependence(
+
+                original = reference,
+
+                synthetic = result$data
+
+            )
+
+            result$generation$diagnostics$
+                dependence_generation = dependence
+
+            result$generation$dependence$performed =
+
+                dependence$performed ||
+
+                isTRUE(
+
+                    result$generation$dependence$
+                        model_fitted
+
+                )
+
+            result$generation$dependence$status =
+
+                dependence$status
+
+            result$generation$multivariate$
+                dependence_preservation_assessed =
+
+                dependence$performed
+
+        } else {
+
+            diagnostics$status = "failed"
+
+            diagnostics$performed = FALSE
+
+            diagnostics$conditioned = character(0)
+
+            diagnostics$not_conditioned =
+
+                names(result$data)
+
+            affected =
+
+                diagnostics$variables$n_conditioned > 0L
+
+            diagnostics$variables$status[affected] =
+
+                "fallback_unconditional"
+
+            diagnostics$variables$reason[affected] =
+
+                "conditional_assembly_failed"
+
+            diagnostics$variables$n_conditioned[affected] =
+
+                0L
+
+            diagnostics$variables$n_fallback[affected] =
+
+                nrow(result$data)
+
+        }
+
+    }
+
+    result$generation$diagnostics$preserved_conditioning =
+
+        diagnostics
+
+    result$generation$multivariate$
+        preserved_conditioning_performed =
+
+        diagnostics$performed
+
+    result
 }

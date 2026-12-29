@@ -443,6 +443,21 @@
         generation$diagnostics$
             preserved_alignment$sampling_fraction
 
+    metadata$cross_component_dependence_modelled =
+
+        isTRUE(
+            selection$cross_component_dependence_modelled
+        )
+
+    metadata$cross_component_dependence_status =
+
+        selection$cross_component_dependence_status
+
+    metadata$preserved_conditioned_variables =
+
+        generation$diagnostics$
+            preserved_conditioning$conditioned
+
     metadata$export_eligible = FALSE
 
     metadata

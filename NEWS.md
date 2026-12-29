@@ -1250,3 +1250,27 @@
 * Preserved caller random number generator state.
 * Added 92 passing test assertions.
 * Full test suite: 5,820 passing assertions.
+
+
+### Stage 20B.3 — Conditional Generation with Preserved Variables
+
+* Implemented conditional synthetic generation using explicitly preserved variables as predictors.
+* Integrated preserved-variable conditioning into automatic and conditional generation strategies.
+* Implemented Gaussian normal-score transformations for numerical predictors.
+* Implemented categorical predictor indicator encoding with minimum category support requirements.
+* Implemented joint latent Gaussian regression with correlated residual generation.
+* Added conditional numerical and ordinal generation through synthetic empirical marginal inversion.
+* Integrated existing conditional Dirichlet posterior generation for categorical variables.
+* Preserved consistent original observation alignment throughout conditional generation.
+* Prevented protected identifiers from being used as conditional predictors.
+* Implemented transparent unconditional fallback for missing or unavailable predictors.
+* Recorded unsupported conditional relationships and unsuccessful conditioning attempts.
+* Preserved compositional group integrity during conditional generation.
+* Integrated dependence assessment for returned partially synthetic datasets.
+* Implemented variable-level conditional generation diagnostics.
+* Extended public metadata to distinguish modelled cross-component dependencies.
+* Preserved reproducibility and dedicated random seed allocation across conditional generation components.
+* Prevented resampling of original target values during conditional generation.
+* Preserved fitted-model retention restrictions and disclosure assessment requirements.
+* Added 74 passing test assertions.
+* Full test suite: 5,894 passing assertions.

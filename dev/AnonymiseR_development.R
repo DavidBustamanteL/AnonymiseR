@@ -9054,6 +9054,138 @@ devtools::test(
 )
 
 
+###### 8.279. Conditional Generation with Preserved Variables ####
+
+conditional_preserved_result = anonymise(
+
+    data = dependent_data,
+
+    preserve = "height",
+
+    n = 500,
+
+    method = "conditional",
+
+    generate = TRUE,
+
+    seed = 123
+
+)
+
+head(conditional_preserved_result$data)
+
+
+###### 8.280. Independent Preserved Variable Benchmark ####
+
+independent_preserved_result = anonymise(
+
+    data = dependent_data,
+
+    preserve = "height",
+
+    n = 500,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123
+
+)
+
+
+###### 8.281. Preserved Observation Consistency ####
+
+identical(
+
+    conditional_preserved_result$data$height,
+
+    independent_preserved_result$data$height
+
+)
+
+
+###### 8.282. Cross-Component Dependence Comparison ####
+
+data.frame(
+
+    Dataset = c(
+
+        "Original",
+
+        "Independent",
+
+        "Conditional"
+
+    ),
+
+    Correlation = c(
+
+        cor(
+
+            dependent_data$height,
+
+            dependent_data$income
+
+        ),
+
+        cor(
+
+            independent_preserved_result$data$height,
+
+            independent_preserved_result$data$income
+
+        ),
+
+        cor(
+
+            conditional_preserved_result$data$height,
+
+            conditional_preserved_result$data$income
+
+        )
+
+    )
+
+)
+
+
+###### 8.283. Preserved Conditioning Diagnostics ####
+
+conditioning_diagnostics =
+
+    conditional_preserved_result$generation$
+        diagnostics$preserved_conditioning
+
+conditioning_diagnostics
+
+
+###### 8.284. Conditional Predictor Information ####
+
+conditioning_diagnostics$predictors
+
+
+###### 8.285. Conditional Generation Variable Information ####
+
+conditioning_diagnostics$variables
+
+
+###### 8.286. Partially Synthetic Dependence Assessment ####
+
+conditioning_diagnostics$dependence_assessment
+
+
+###### 8.287. Automated Preserved Conditional Generation Tests ####
+
+devtools::test(
+    filter = "^public-generation$"
+)
+
+devtools::test(
+    filter = "^anonymise$"
+)
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####

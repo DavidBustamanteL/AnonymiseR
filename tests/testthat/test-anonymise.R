@@ -3910,36 +3910,53 @@ test_that("Unimplemented execution options are not silently ignored", {
     expect_error(
 
         anonymise(
+
             data = data,
-            preserve = "gender",
+
+            variables = "income",
+
             generate = TRUE,
+
             warn = FALSE
+
         ),
 
         "ANON-G013"
+
     )
 
     expect_error(
 
         anonymise(
+
             data = data,
+
             methods = list(income = "normal"),
+
             generate = TRUE,
+
             warn = FALSE
+
         ),
 
         "ANON-G013"
+
     )
 
     expect_error(
 
         anonymise(
+
             data = data,
+
             generate = "TRUE",
+
             warn = FALSE
+
         ),
 
         "ANON-S313"
+
     )
 
 })
@@ -9533,7 +9550,7 @@ test_that("Selective anonymisation planning remains available", {
 
             preserve = "gender",
 
-            method = "conditional",
+            method = "copula",
 
             generate = TRUE,
 
@@ -10819,6 +10836,683 @@ test_that("Preservation alignment is unavailable when synthetic generation fails
         result$metadata$
             preservation_disclosure_assessment_required
 
+    )
+
+})
+
+
+#### 56. Public Conditional Generation with Preserved Variables ####
+
+
+###### 56.1. Numerical Preserved Variable Conditioning ####
+
+test_that("Public conditional generation models numerical preserved dependencies", {
+
+    data = public_dependence_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = "height",
+
+        n = 400,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        preserved_conditioning
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_equal(nrow(result$data), 400)
+
+    expect_identical(
+
+        names(result$data),
+
+        names(data)
+
+    )
+
+    expect_true(diagnostics$performed)
+
+    expect_true(
+
+        "income" %in% diagnostics$conditioned
+
+    )
+
+    expect_true(
+
+        cor(
+
+            result$data$height,
+
+            result$data$income,
+
+            method = "spearman"
+
+        ) > 0.65
+
+    )
+
+    expect_true(
+
+        result$metadata$cross_component_dependence_modelled
+
+    )
+
+    expect_true(
+
+        result$metadata$partially_synthetic_generated
+
+    )
+
+    expect_false(result$metadata$fully_synthetic_generated)
+
+})
+
+
+###### 56.2. Categorical Preserved Variable Conditioning ####
+
+test_that("Public conditional generation models categorical predictor relationships", {
+
+    data = public_dependence_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = "country",
+
+        exclude = "education",
+
+        n = 400,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        preserved_conditioning
+
+    means = tapply(
+
+        result$data$income,
+
+        result$data$country,
+
+        mean
+
+    )
+
+    expect_true(diagnostics$performed)
+
+    expect_true(
+
+        "country" %in% diagnostics$eligible_predictors
+
+    )
+
+    expect_true(
+
+        "income" %in% diagnostics$conditioned
+
+    )
+
+    expect_true(
+
+        means["C"] > means["B"]
+
+    )
+
+    expect_true(
+
+        means["B"] > means["A"]
+
+    )
+
+    expect_true(
+
+        means["C"] - means["A"] > 5000
+
+    )
+
+})
+
+
+###### 56.3. Conditional Ordinal Generation ####
+
+test_that("Public conditional generation preserves ordinal predictor dependencies", {
+
+    data = public_dependence_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = "height",
+
+        n = 400,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        preserved_conditioning
+
+    expect_true(is.ordered(result$data$education))
+
+    expect_identical(
+
+        levels(result$data$education),
+
+        levels(data$education)
+
+    )
+
+    expect_true(
+
+        "education" %in% diagnostics$conditioned
+
+    )
+
+    expect_true(
+
+        cor(
+
+            result$data$height,
+
+            as.integer(result$data$education),
+
+            method = "spearman"
+
+        ) > 0.4
+
+    )
+
+})
+
+
+###### 56.4. Automatic Preserved Variable Conditioning ####
+
+test_that("Automatic generation supports conditional preserved variable integration", {
+
+    data = public_dependence_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = "height",
+
+        n = 200,
+
+        method = "auto",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$requested_method,
+
+        "auto"
+
+    )
+
+    expect_identical(
+
+        result$generation$actual_method,
+
+        "conditional"
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$
+            preserved_conditioning$performed
+
+    )
+
+    expect_true(
+
+        result$metadata$cross_component_dependence_modelled
+
+    )
+
+})
+
+
+###### 56.5. Missing Preserved Predictor Values ####
+
+test_that("Missing numerical predictors receive transparent unconditional fallback", {
+
+    data = public_dependence_test_data()
+
+    data$height[
+        seq(1, nrow(data), by = 10)
+    ] = NA_real_
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = "height",
+
+        n = 400,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    information = result$generation$diagnostics$
+        preserved_conditioning$variables
+
+    income = information[
+
+        information$variable == "income",
+
+        ,
+
+        drop = FALSE
+
+    ]
+
+    expect_identical(
+
+        income$status,
+
+        "partially_conditioned"
+
+    )
+
+    expect_true(income$n_conditioned > 0L)
+
+    expect_true(income$n_fallback > 0L)
+
+    expect_equal(
+
+        income$n_conditioned + income$n_fallback,
+
+        400
+
+    )
+
+    expect_equal(
+
+        income$n_fallback,
+
+        sum(is.na(result$data$height))
+
+    )
+
+    expect_true(
+
+        result$metadata$preserved_missingness_verified
+
+    )
+
+})
+
+
+###### 56.6. Conditional Composition Protection ####
+
+test_that("Preserved conditioning retains compositional group integrity", {
+
+    fixture = public_integration_test_data()
+
+    data = fixture$data[
+        ,
+        c(
+
+            "income",
+
+            "height",
+
+            "housing",
+
+            "food",
+
+            "transport"
+
+        ),
+        drop = FALSE
+    ]
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = "height",
+
+        compositions = list(
+
+            expenditure = c(
+
+                "housing",
+
+                "food",
+
+                "transport"
+
+            )
+
+        ),
+
+        n = 200,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        preserved_conditioning
+
+    expect_true(
+
+        "income" %in% diagnostics$conditioned
+
+    )
+
+    expect_equal(
+
+        rowSums(
+
+            result$data[
+                ,
+                c("housing", "food", "transport")
+            ]
+
+        ),
+
+        rep(1, 200),
+
+        tolerance = 1e-8
+
+    )
+
+    components = diagnostics$variables[
+
+        diagnostics$variables$variable %in%
+            c("housing", "food", "transport"),
+
+        ,
+
+        drop = FALSE
+
+    ]
+
+    expect_true(
+
+        all(
+
+            components$reason ==
+
+                "compositional_conditioning_unavailable"
+
+        )
+
+    )
+
+    expect_true(
+
+        result$generation$compositional$
+            composition_totals_preserved
+
+    )
+
+})
+
+
+###### 56.7. Conditional Preservation Reproducibility ####
+
+test_that("Conditional preserved generation is reproducible and seed isolated", {
+
+    data = public_dependence_test_data()
+
+    set.seed(456)
+
+    original_seed = .Random.seed
+
+    first = anonymise(
+
+        data = data,
+
+        preserve = "height",
+
+        n = 200,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    second = anonymise(
+
+        data = data,
+
+        preserve = "height",
+
+        n = 200,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    independent = anonymise(
+
+        data = data,
+
+        preserve = "height",
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(first$data, second$data)
+
+    expect_identical(
+
+        first$data$height,
+
+        independent$data$height
+
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_seed
+
+    )
+
+    expect_true(
+
+        first$metadata$preserved_relationships_aligned
+
+    )
+
+    expect_false(
+
+        independent$metadata$cross_component_dependence_modelled
+
+    )
+
+})
+
+
+###### 56.8. Unavailable Conditional Predictor Integration ####
+
+test_that("Unavailable preserved predictors do not imply modelled dependence", {
+
+    data = data.frame(
+
+        income = rnorm(300, 50000, 5000),
+
+        group = factor(rep("A", 300))
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = "group",
+
+        n = 150,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        preserved_conditioning
+
+    expect_false(diagnostics$performed)
+
+    expect_length(diagnostics$conditioned, 0)
+
+    expect_false(
+
+        result$metadata$cross_component_dependence_modelled
+
+    )
+
+    expect_true(
+
+        result$metadata$partially_synthetic_generated
+
+    )
+
+})
+
+
+###### 56.9. Conditional Generation Privacy Boundaries ####
+
+test_that("Conditional generation preserves original-value disclosure boundaries", {
+
+    result = anonymise(
+
+        data = public_dependence_test_data(),
+
+        preserve = "height",
+
+        n = 200,
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        preserved_conditioning
+
+    expect_true(diagnostics$performed)
+
+    expect_false(
+
+        diagnostics$original_target_values_resampled
+
+    )
+
+    expect_false(diagnostics$fitted_models_retained)
+
+    expect_false(
+
+        diagnostics$dependence_preservation_guaranteed
+
+    )
+
+    expect_true(
+
+        result$metadata$preservation_linkage_possible
+
+    )
+
+    expect_false(result$metadata$export_eligible)
+
+    expect_null(result$generation$models)
+
+    expect_true(
+        .anon_validate_generated_result(result)
     )
 
 })
