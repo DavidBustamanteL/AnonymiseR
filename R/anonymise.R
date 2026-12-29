@@ -629,6 +629,68 @@
     metadata$constraints_reassessed_after_missingness =
 
         isTRUE(constraints$missingness_reassessed)
+    
+        final_structure =
+
+        generation$diagnostics$final_structure
+
+    metadata$final_structure_status =
+
+        final_structure$status
+
+    metadata$final_structure_validated =
+
+        isTRUE(final_structure$valid)
+
+    metadata$final_structure_complete =
+
+        isTRUE(final_structure$complete)
+
+    metadata$final_sample_size_valid =
+
+        isTRUE(final_structure$sample_size_valid)
+
+    metadata$final_column_order_valid =
+
+        isTRUE(final_structure$column_order_valid)
+
+    metadata$final_variable_structure_valid =
+
+        isTRUE(final_structure$variable_structure_valid)
+
+    metadata$final_selection_valid =
+
+        isTRUE(final_structure$selection_valid)
+
+    metadata$final_exclusion_protection_satisfied =
+
+        isTRUE(final_structure$excluded_protection_satisfied)
+
+    metadata$final_preservation_verified =
+
+        isTRUE(final_structure$preserved_components_verified)
+
+    metadata$final_transformation_verified =
+
+        isTRUE(final_structure$transformed_components_verified)
+
+    metadata$final_replacement_verified =
+
+        isTRUE(final_structure$replaced_components_verified)
+
+    metadata$final_compositional_structure_valid =
+
+        isTRUE(final_structure$compositional_structure_valid)
+
+    metadata$final_constraint_policy_satisfied =
+
+        isTRUE(final_structure$constraint_policy_satisfied)
+
+    metadata$generation_complete =
+
+        isTRUE(metadata$generation_complete) &&
+
+        isTRUE(final_structure$complete)
 
     metadata$export_eligible = FALSE
 
@@ -991,6 +1053,42 @@
             object$utility$assessment_complete,
             FALSE
         )
+    
+    final_structure =
+
+        object$generation$diagnostics$final_structure
+
+    if (is.data.frame(data)) {
+
+        valid = valid &&
+
+            isTRUE(final_structure$performed) &&
+
+            isTRUE(final_structure$valid) &&
+
+            isTRUE(final_structure$generation_status_consistent) &&
+
+            isTRUE(object$metadata$final_structure_validated)
+
+        if (identical(status, "generated")) {
+
+            valid = valid &&
+
+                isTRUE(final_structure$complete) &&
+
+                isTRUE(object$metadata$final_structure_complete)
+
+        }
+
+    } else {
+
+        valid = valid &&
+
+            !isTRUE(final_structure$available) &&
+
+            isTRUE(final_structure$generation_status_consistent)
+
+    }
 
     if (!isTRUE(valid)) {
 

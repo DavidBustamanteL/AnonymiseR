@@ -9891,6 +9891,144 @@ result_constraint_missing$generation$diagnostics$constraint_generation
 result_constraint_missing$metadata
 
 
+###### 8.305. Complete Final Dataset Structure ####
+
+result_structure = anonymise(
+
+    data = transformation_data,
+
+    n = 150,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+result_structure$generation$diagnostics$final_structure
+
+result_structure$generation$diagnostics$final_structure$variables
+
+
+###### 8.306. Selective Final Dataset Structure ####
+
+result_selective_structure = anonymise(
+
+    data = protection_data,
+
+    variables = c(
+        "income",
+        "height"
+    ),
+
+    preserve = "gender",
+
+    transform = list(
+
+        id = "synthetic_id",
+
+        notes = "text_placeholder"
+
+    ),
+
+    n = 150,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+result_selective_structure$data
+
+result_selective_structure$generation$diagnostics$final_structure
+
+result_selective_structure$generation$diagnostics$
+    final_structure$variables
+
+
+###### 8.307. Partial Final Dataset Structure ####
+
+result_partial_structure = anonymise(
+
+    data = protection_data,
+
+    types = list(
+
+        id = "identifier",
+
+        notes = "text"
+
+    ),
+
+    n = 150,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+result_partial_structure$generation$status
+
+result_partial_structure$generation$diagnostics$final_structure
+
+result_partial_structure$metadata
+
+
+###### 8.308. Final Structure Metadata ####
+
+result_selective_structure$metadata[
+
+    c(
+
+        "final_structure_status",
+
+        "final_structure_validated",
+
+        "final_structure_complete",
+
+        "final_sample_size_valid",
+
+        "final_column_order_valid",
+
+        "final_variable_structure_valid",
+
+        "final_selection_valid",
+
+        "final_exclusion_protection_satisfied",
+
+        "final_preservation_verified",
+
+        "final_transformation_verified",
+
+        "final_replacement_verified",
+
+        "final_compositional_structure_valid",
+
+        "final_constraint_policy_satisfied",
+
+        "generation_complete",
+
+        "export_eligible"
+
+    )
+
+]
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####

@@ -6114,7 +6114,6 @@
             }
 
             if (
-                constraint_configuration$requested &&
                 length(selection$preserve) > 0L &&
                 is.null(preservation) &&
                 is.data.frame(result$data) &&
@@ -6211,7 +6210,7 @@
 
             )
 
-            .anon_integrate_public_selection(
+            result = .anon_integrate_public_selection(
 
                 result = result,
 
@@ -6222,6 +6221,28 @@
                 n = arguments$n,
 
                 seed = seed,
+
+                preservation = preservation,
+
+                transformation = transformation
+
+            )
+
+            .anon_integrate_public_final_structure(
+
+                result = result,
+
+                original = data,
+
+                selection = selection,
+
+                n = arguments$n,
+
+                types = types,
+
+                compositions = compositions,
+
+                totals = totals,
 
                 preservation = preservation,
 
@@ -6245,6 +6266,7 @@
 
     result
 }
+
 
 #### 14. Public Synthetic Dataset Assembly ####
 
@@ -15093,6 +15115,1492 @@
     result$generation$missing_generation$constraints_reassessed =
 
         diagnostics$missingness_reassessed
+
+    result
+}
+
+
+#### 23. Final Public Dataset Structure Validation ####
+
+
+###### 23.1. Final Variable Structure Validation ####
+
+.anon_validate_public_final_column = function(
+    values,
+    reference,
+    action,
+    type = NULL,
+    expected = NULL,
+    replacement_method = NULL
+) {
+
+    storage_preserved = identical(
+
+        typeof(values),
+
+        typeof(reference)
+
+    )
+
+    class_preserved = identical(
+
+        class(values),
+
+        class(reference)
+
+    )
+
+    class_compatible = class_preserved
+
+    levels_preserved = NA
+
+    logical_preserved = NA
+
+    identifiers_unique = NA
+
+    replacement_collision_free = NA
+
+    component_verified = NA
+
+    semantics_valid = TRUE
+
+    entirely_missing_preserved = NA
+
+    if (
+        !is.atomic(values) ||
+        !is.null(dim(values))
+    ) {
+
+        semantics_valid = FALSE
+
+    }
+
+    if (is.factor(reference)) {
+
+        levels_preserved =
+
+            is.factor(values) &&
+
+            identical(
+
+                levels(values),
+
+                levels(reference)
+
+            )
+
+    }
+
+    if (is.logical(reference)) {
+
+        logical_preserved = is.logical(values)
+
+    }
+
+    if (identical(action, "synthetic")) {
+
+        if (
+            is.numeric(reference) &&
+            !is.object(reference)
+        ) {
+
+            class_compatible =
+
+                is.numeric(values) &&
+
+                !is.object(values)
+
+        }
+
+        if (is.factor(reference)) {
+
+            semantics_valid =
+
+                semantics_valid &&
+
+                isTRUE(levels_preserved) &&
+
+                identical(
+
+                    is.ordered(values),
+
+                    is.ordered(reference)
+
+                )
+
+        }
+
+        if (is.logical(reference)) {
+
+            semantics_valid =
+
+                semantics_valid &&
+
+                isTRUE(logical_preserved)
+
+        }
+
+        if (
+            is.character(reference) &&
+            !is.object(reference)
+        ) {
+
+            semantics_valid =
+
+                semantics_valid &&
+
+                is.character(values) &&
+
+                all(
+
+                    values[!is.na(values)] %in%
+
+                    reference[!is.na(reference)]
+
+                )
+
+        }
+
+        if (
+            is.numeric(values) ||
+            inherits(
+                values,
+                c("Date", "POSIXct", "difftime")
+            )
+        ) {
+
+            observed = as.numeric(
+
+                values[!is.na(values)]
+
+            )
+
+            semantics_valid =
+
+                semantics_valid &&
+
+                all(is.finite(observed))
+
+            if (
+                !is.null(type) &&
+                type %in% c("discrete", "count")
+            ) {
+
+                semantics_valid =
+
+                    semantics_valid &&
+
+                    all(
+
+                        abs(observed - round(observed)) <= 1e-8
+
+                    )
+
+            }
+
+            if (identical(type, "count")) {
+
+                semantics_valid =
+
+                    semantics_valid &&
+
+                    all(observed >= 0)
+
+            }
+
+            if (identical(type, "proportion")) {
+
+                semantics_valid =
+
+                    semantics_valid &&
+
+                    all(
+
+                        observed >= 0 &
+
+                        observed <= 1
+
+                    )
+
+            }
+
+            if (
+                identical(type, "binary") &&
+                is.numeric(reference)
+            ) {
+
+                semantics_valid =
+
+                    semantics_valid &&
+
+                    all(
+
+                        observed %in%
+
+                        reference[!is.na(reference)]
+
+                    )
+
+            }
+
+        }
+
+        if (inherits(reference, "POSIXct")) {
+
+            timezone = attr(reference, "tzone")
+
+            if (
+                !is.null(timezone) &&
+                length(timezone) > 0L &&
+                any(nzchar(timezone))
+            ) {
+
+                semantics_valid =
+
+                    semantics_valid &&
+
+                    identical(
+
+                        attr(values, "tzone"),
+
+                        timezone
+
+                    )
+
+            }
+
+        }
+
+        if (inherits(reference, "difftime")) {
+
+            semantics_valid =
+
+                semantics_valid &&
+
+                identical(
+
+                    attr(values, "units"),
+
+                    attr(reference, "units")
+
+                )
+
+        }
+
+        if (all(is.na(reference))) {
+
+            entirely_missing_preserved = all(
+
+                is.na(values)
+
+            )
+
+            semantics_valid =
+
+                semantics_valid &&
+
+                entirely_missing_preserved
+
+        }
+
+    } else if (
+
+        action %in% c("preserved", "transformed")
+
+    ) {
+
+        component_verified =
+
+            !is.null(expected) &&
+
+            identical(values, expected)
+
+        semantics_valid =
+
+            semantics_valid &&
+
+            isTRUE(component_verified)
+
+        if (identical(action, "preserved")) {
+
+            semantics_valid =
+
+                semantics_valid &&
+
+                storage_preserved &&
+
+                class_preserved
+
+        }
+
+    } else if (identical(action, "replaced")) {
+
+        class_compatible =
+
+            is.character(values) &&
+
+            !is.object(values)
+
+        component_verified =
+
+            !is.null(expected) &&
+
+            identical(values, expected)
+
+        original =
+
+            .anon_public_replacement_reference(
+
+                reference
+
+            )
+
+        replacement_collision_free =
+
+            !any(values %in% original)
+
+        semantics_valid =
+
+            semantics_valid &&
+
+            !anyNA(values) &&
+
+            isTRUE(component_verified) &&
+
+            replacement_collision_free
+
+        if (
+            identical(replacement_method, "synthetic_id")
+        ) {
+
+            identifiers_unique =
+
+                anyDuplicated(values) == 0L
+
+            semantics_valid =
+
+                semantics_valid &&
+
+                identifiers_unique
+
+        } else if (
+
+            identical(replacement_method, "text_placeholder")
+
+        ) {
+
+            semantics_valid =
+
+                semantics_valid &&
+
+                length(unique(values)) == 1L
+
+        } else {
+
+            semantics_valid = FALSE
+
+        }
+
+    } else {
+
+        semantics_valid = FALSE
+
+    }
+
+    list(
+
+        valid =
+
+            isTRUE(class_compatible) &&
+
+            isTRUE(semantics_valid),
+
+        class_preserved = class_preserved,
+
+        class_compatible = class_compatible,
+
+        storage_preserved = storage_preserved,
+
+        levels_preserved = levels_preserved,
+
+        logical_preserved = logical_preserved,
+
+        semantics_valid = semantics_valid,
+
+        entirely_missing_preserved =
+
+            entirely_missing_preserved,
+
+        component_verified = component_verified,
+
+        replacement_collision_free =
+
+            replacement_collision_free,
+
+        identifiers_unique = identifiers_unique
+
+    )
+}
+
+
+###### 23.2. Final Compositional Structure Validation ####
+
+.anon_public_final_compositions = function(
+    data,
+    compositions = list(),
+    totals = 1,
+    tolerance = 1e-8
+) {
+
+    diagnostics = data.frame(
+
+        group = character(0),
+
+        status = character(0),
+
+        valid = logical(0),
+
+        n_evaluated = integer(0),
+
+        n_entirely_missing = integer(0),
+
+        n_partially_missing = integer(0),
+
+        n_violated = integer(0),
+
+        totals_verified = logical(0),
+
+        stringsAsFactors = FALSE
+
+    )
+
+    if (length(compositions) == 0L) {
+
+        return(diagnostics)
+
+    }
+
+    for (group in names(compositions)) {
+
+        components = compositions[[group]]
+
+        returned = intersect(
+
+            components,
+
+            names(data)
+
+        )
+
+        status = "unavailable"
+
+        valid = TRUE
+
+        n_evaluated = 0L
+
+        n_entirely_missing = 0L
+
+        n_partially_missing = 0L
+
+        n_violated = 0L
+
+        totals_verified = FALSE
+
+        if (
+            length(returned) > 0L &&
+            length(returned) != length(components)
+        ) {
+
+            status = "incomplete"
+
+            valid = FALSE
+
+        }
+
+        if (length(returned) == length(components)) {
+
+            total = if (
+
+                is.numeric(totals) &&
+
+                length(totals) == 1L
+
+            ) {
+
+                totals
+
+            } else {
+
+                totals[[group]]
+
+            }
+
+            values = data[
+
+                ,
+
+                components,
+
+                drop = FALSE
+
+            ]
+
+            numeric_components = all(
+
+                vapply(
+
+                    values,
+
+                    function(column) {
+
+                        is.numeric(column) &&
+
+                        !is.object(column)
+
+                    },
+
+                    logical(1)
+
+                )
+
+            )
+
+            valid_total =
+
+                is.numeric(total) &&
+
+                length(total) == 1L &&
+
+                is.finite(total) &&
+
+                total > 0
+
+            if (
+                !numeric_components ||
+                !valid_total
+            ) {
+
+                valid = FALSE
+
+                status = "invalid"
+
+            } else {
+
+                matrix_values = as.matrix(values)
+
+                missing = rowSums(
+
+                    is.na(matrix_values)
+
+                )
+
+                entirely_missing =
+
+                    missing == length(components)
+
+                partially_missing =
+
+                    missing > 0L &
+
+                    missing < length(components)
+
+                evaluated = missing == 0L
+
+                n_evaluated = sum(evaluated)
+
+                n_entirely_missing = sum(entirely_missing)
+
+                n_partially_missing = sum(partially_missing)
+
+                observed = matrix_values[
+
+                    evaluated,
+
+                    ,
+
+                    drop = FALSE
+
+                ]
+
+                correct_totals =
+
+                    abs(
+
+                        rowSums(observed) - total
+
+                    ) <= tolerance * max(1, abs(total))
+
+                valid_rows =
+
+                    correct_totals &
+
+                    rowSums(
+
+                        !is.finite(observed) |
+
+                        observed < 0
+
+                    ) == 0L
+
+                n_violated = sum(
+
+                    !valid_rows
+
+                )
+
+                valid =
+
+                    n_partially_missing == 0L &&
+
+                    n_violated == 0L
+
+                totals_verified =
+
+                    n_evaluated > 0L &&
+
+                    valid
+
+                status = if (!valid) {
+
+                    "invalid"
+
+                } else if (n_evaluated == 0L) {
+
+                    "entirely_missing"
+
+                } else {
+
+                    "validated"
+
+                }
+
+            }
+
+        }
+
+        diagnostics = rbind(
+
+            diagnostics,
+
+            data.frame(
+
+                group = group,
+
+                status = status,
+
+                valid = valid,
+
+                n_evaluated = n_evaluated,
+
+                n_entirely_missing = n_entirely_missing,
+
+                n_partially_missing = n_partially_missing,
+
+                n_violated = n_violated,
+
+                totals_verified = totals_verified,
+
+                stringsAsFactors = FALSE
+
+            )
+
+        )
+
+    }
+
+    diagnostics
+}
+
+
+###### 23.3. Final Structure Metadata ####
+
+.anon_public_final_structure_metadata = function(
+    requested,
+    n,
+    status = "unavailable"
+) {
+
+    list(
+
+        status = status,
+
+        performed = FALSE,
+
+        available = FALSE,
+
+        valid = FALSE,
+
+        complete = FALSE,
+
+        requested = requested,
+
+        returned = character(0),
+
+        omitted = requested,
+
+        n_requested = as.integer(n),
+
+        n_returned = 0L,
+
+        p_requested = length(requested),
+
+        p_returned = 0L,
+
+        sample_size_valid = FALSE,
+
+        column_order_valid = FALSE,
+
+        unique_column_names = FALSE,
+
+        row_names_valid = FALSE,
+
+        selection_valid = FALSE,
+
+        variable_structure_valid = FALSE,
+
+        excluded_protection_satisfied = FALSE,
+
+        preserved_components_verified = FALSE,
+
+        transformed_components_verified = FALSE,
+
+        replaced_components_verified = FALSE,
+
+        compositional_structure_valid = FALSE,
+
+        constraint_policy_satisfied = FALSE,
+
+        constraint_assessment_complete = FALSE,
+
+        generation_status_consistent = FALSE,
+
+        source_indices_retained = FALSE,
+
+        fitted_models_retained = FALSE,
+
+        local_only = TRUE,
+
+        variables = data.frame(
+
+            variable = character(0),
+
+            action = character(0),
+
+            type = character(0),
+
+            valid = logical(0),
+
+            class_preserved = logical(0),
+
+            class_compatible = logical(0),
+
+            storage_preserved = logical(0),
+
+            levels_preserved = logical(0),
+
+            logical_preserved = logical(0),
+
+            semantics_valid = logical(0),
+
+            entirely_missing_preserved = logical(0),
+
+            component_verified = logical(0),
+
+            replacement_collision_free = logical(0),
+
+            identifiers_unique = logical(0),
+
+            stringsAsFactors = FALSE
+
+        ),
+
+        compositions = NULL
+
+    )
+}
+
+
+###### 23.4. Final Selection Structure Validation ####
+
+.anon_validate_public_final_selection = function(
+    data,
+    selection,
+    diagnostics
+) {
+
+    returned = names(data)
+
+    components = c(
+
+        diagnostics$synthetic,
+
+        diagnostics$preserved,
+
+        diagnostics$transformed
+
+    )
+
+    valid =
+
+        identical(
+
+            returned,
+
+            diagnostics$returned
+
+        ) &&
+
+        anyDuplicated(components) == 0L &&
+
+        setequal(components, returned) &&
+
+        all(
+
+            diagnostics$synthetic %in%
+
+                selection$anonymise
+
+        ) &&
+
+        all(
+
+            diagnostics$preserved %in%
+
+                selection$preserve
+
+        ) &&
+
+        all(
+
+            diagnostics$transformed %in%
+
+                selection$transform
+
+        ) &&
+
+        all(
+
+            diagnostics$replaced %in%
+
+                diagnostics$transformed
+
+        ) &&
+
+        identical(
+
+            diagnostics$omitted,
+
+            setdiff(selection$output, returned)
+
+        ) &&
+
+        diagnostics$p_returned == ncol(data) &&
+
+        diagnostics$n_returned == nrow(data) &&
+
+        diagnostics$p_synthetic ==
+
+            length(diagnostics$synthetic) &&
+
+        diagnostics$p_preserved ==
+
+            length(diagnostics$preserved) &&
+
+        diagnostics$p_transformed ==
+
+            length(diagnostics$transformed) &&
+
+        diagnostics$p_replaced ==
+
+            length(diagnostics$replaced)
+
+    isTRUE(valid)
+}
+
+
+###### 23.5. Final Variable Structure Assessment ####
+
+.anon_assess_public_final_variables = function(
+    data,
+    original,
+    selection,
+    diagnostics,
+    types = NULL,
+    preservation = NULL,
+    transformation = NULL
+) {
+
+    type_information = .anon_detect_types(
+
+        data = original,
+
+        types = types
+
+    )$types
+
+    results = list()
+
+    for (variable in names(data)) {
+
+        position = match(
+
+            variable,
+
+            type_information$variable
+
+        )
+
+        type = type_information$type[position]
+
+        if (is.na(type)) {
+
+            type = "unknown"
+
+        }
+
+        action = if (
+
+            variable %in% diagnostics$replaced
+
+        ) {
+
+            "replaced"
+
+        } else if (
+
+            variable %in% diagnostics$transformed
+
+        ) {
+
+            "transformed"
+
+        } else if (
+
+            variable %in% diagnostics$preserved
+
+        ) {
+
+            "preserved"
+
+        } else if (
+
+            variable %in% diagnostics$synthetic
+
+        ) {
+
+            "synthetic"
+
+        } else {
+
+            "unknown"
+
+        }
+
+        expected = NULL
+
+        replacement_method = NULL
+
+        if (identical(action, "preserved")) {
+
+            expected = preservation$data[[variable]]
+
+        }
+
+        if (
+            action %in% c(
+                "transformed",
+                "replaced"
+            )
+        ) {
+
+            expected = transformation$data[[variable]]
+
+        }
+
+        if (identical(action, "replaced")) {
+
+            replacement_method =
+
+                selection$transforms[[variable]]$method
+
+        }
+
+        assessment = .anon_validate_public_final_column(
+
+            values = data[[variable]],
+
+            reference = original[[variable]],
+
+            action = action,
+
+            type = type,
+
+            expected = expected,
+
+            replacement_method = replacement_method
+
+        )
+
+        protected =
+
+            identical(type, "identifier") ||
+
+            isTRUE(
+
+                type_information$potential_identifier[position]
+
+            )
+
+        if (
+            protected &&
+            action %in% c(
+                "synthetic",
+                "preserved",
+                "transformed"
+            )
+        ) {
+
+            assessment$valid = FALSE
+
+            assessment$semantics_valid = FALSE
+
+        }
+
+        results[[variable]] = data.frame(
+
+            variable = variable,
+
+            action = action,
+
+            type = type,
+
+            valid = assessment$valid,
+
+            class_preserved = assessment$class_preserved,
+
+            class_compatible = assessment$class_compatible,
+
+            storage_preserved = assessment$storage_preserved,
+
+            levels_preserved = assessment$levels_preserved,
+
+            logical_preserved = assessment$logical_preserved,
+
+            semantics_valid = assessment$semantics_valid,
+
+            entirely_missing_preserved =
+
+                assessment$entirely_missing_preserved,
+
+            component_verified =
+
+                assessment$component_verified,
+
+            replacement_collision_free =
+
+                assessment$replacement_collision_free,
+
+            identifiers_unique =
+
+                assessment$identifiers_unique,
+
+            stringsAsFactors = FALSE
+
+        )
+
+    }
+
+    output = do.call(
+
+        rbind,
+
+        results
+
+    )
+
+    rownames(output) = NULL
+
+    output
+}
+
+
+###### 23.6. Complete Final Structure Assessment ####
+
+.anon_assess_public_final_structure = function(
+    data,
+    original,
+    selection,
+    generation,
+    n,
+    types = NULL,
+    compositions = list(),
+    totals = 1,
+    preservation = NULL,
+    transformation = NULL
+) {
+
+    diagnostics = .anon_public_final_structure_metadata(
+
+        requested = selection$output,
+
+        n = n
+
+    )
+
+    status = generation$status
+
+    if (is.null(data)) {
+
+        diagnostics$generation_status_consistent =
+
+            status %in% c(
+                "not_generated",
+                "failed"
+            )
+
+        return(diagnostics)
+
+    }
+
+    diagnostics$performed = TRUE
+
+    diagnostics$available = TRUE
+
+    if (
+        !is.data.frame(data) ||
+        nrow(data) == 0L ||
+        ncol(data) == 0L
+    ) {
+
+        diagnostics$status = "invalid"
+
+        return(diagnostics)
+
+    }
+
+    diagnostics$returned = names(data)
+
+    diagnostics$omitted = setdiff(
+
+        selection$output,
+
+        names(data)
+
+    )
+
+    diagnostics$n_returned = as.integer(nrow(data))
+
+    diagnostics$p_returned = ncol(data)
+
+    diagnostics$sample_size_valid =
+
+        nrow(data) == n &&
+
+        generation$n_generated == nrow(data)
+
+    diagnostics$column_order_valid = identical(
+
+        names(data),
+
+        selection$output[
+
+            selection$output %in% names(data)
+
+        ]
+
+    )
+
+    diagnostics$unique_column_names =
+
+        anyDuplicated(names(data)) == 0L
+
+    diagnostics$row_names_valid =
+
+        identical(
+
+            rownames(data),
+
+            as.character(seq_len(nrow(data)))
+
+        )
+
+    diagnostics$excluded_protection_satisfied =
+
+        !any(selection$exclude %in% names(data))
+
+    selection_diagnostics =
+
+        generation$diagnostics$selection_integration
+
+    diagnostics$selection_valid =
+
+        .anon_validate_public_final_selection(
+
+            data = data,
+
+            selection = selection,
+
+            diagnostics = selection_diagnostics
+
+        )
+
+    if (
+        !diagnostics$selection_valid ||
+        !diagnostics$column_order_valid ||
+        !diagnostics$unique_column_names ||
+        !all(names(data) %in% names(original))
+    ) {
+
+        diagnostics$status = "invalid"
+
+        return(diagnostics)
+
+    }
+
+    diagnostics$variables =
+
+        .anon_assess_public_final_variables(
+
+            data = data,
+
+            original = original,
+
+            selection = selection,
+
+            diagnostics = selection_diagnostics,
+
+            types = types,
+
+            preservation = preservation,
+
+            transformation = transformation
+
+        )
+
+    diagnostics$variable_structure_valid =
+
+        all(diagnostics$variables$valid)
+
+    preserved = diagnostics$variables$action == "preserved"
+
+    transformed = diagnostics$variables$action == "transformed"
+
+    replaced = diagnostics$variables$action == "replaced"
+
+    diagnostics$preserved_components_verified =
+
+        all(
+
+            diagnostics$variables$component_verified[preserved]
+
+            %in% TRUE
+
+        )
+
+    diagnostics$transformed_components_verified =
+
+        all(
+
+            diagnostics$variables$component_verified[transformed]
+
+            %in% TRUE
+
+        )
+
+    diagnostics$replaced_components_verified =
+
+        all(
+
+            diagnostics$variables$valid[replaced]
+
+        )
+
+    diagnostics$compositions =
+
+        .anon_public_final_compositions(
+
+            data = data,
+
+            compositions = compositions,
+
+            totals = totals
+
+        )
+
+    diagnostics$compositional_structure_valid =
+
+        all(diagnostics$compositions$valid)
+
+    constraints =
+
+        generation$diagnostics$constraint_generation
+
+    if (isTRUE(constraints$requested)) {
+
+        diagnostics$constraint_policy_satisfied =
+
+            isTRUE(constraints$final_assessed) &&
+
+            isTRUE(constraints$accepted_under_policy)
+
+        diagnostics$constraint_assessment_complete =
+
+            isTRUE(constraints$complete)
+
+    } else {
+
+        diagnostics$constraint_policy_satisfied = TRUE
+
+    }
+
+    output_complete =
+
+        identical(names(data), selection$output) &&
+
+        diagnostics$sample_size_valid
+
+    diagnostics$generation_status_consistent =
+
+        status %in% c(
+            "generated",
+            "partially_generated"
+        ) &&
+
+        (
+            !identical(status, "generated") ||
+
+            output_complete
+        )
+
+    diagnostics$valid = all(
+
+        c(
+
+            diagnostics$sample_size_valid,
+
+            diagnostics$column_order_valid,
+
+            diagnostics$unique_column_names,
+
+            diagnostics$row_names_valid,
+
+            diagnostics$selection_valid,
+
+            diagnostics$variable_structure_valid,
+
+            diagnostics$excluded_protection_satisfied,
+
+            diagnostics$preserved_components_verified,
+
+            diagnostics$transformed_components_verified,
+
+            diagnostics$replaced_components_verified,
+
+            diagnostics$compositional_structure_valid,
+
+            diagnostics$constraint_policy_satisfied,
+
+            diagnostics$generation_status_consistent
+
+        )
+
+    )
+
+    diagnostics$complete =
+
+        diagnostics$valid &&
+
+        output_complete &&
+
+        identical(status, "generated") &&
+
+        isTRUE(selection_diagnostics$complete)
+
+    diagnostics$status = if (!diagnostics$valid) {
+
+        "invalid"
+
+    } else if (diagnostics$complete) {
+
+        "validated"
+
+    } else {
+
+        "partially_validated"
+
+    }
+
+    diagnostics
+}
+
+
+###### 23.7. Final Structure Validation Integration ####
+
+.anon_integrate_public_final_structure = function(
+    result,
+    original,
+    selection,
+    n,
+    types = NULL,
+    compositions = list(),
+    totals = 1,
+    preservation = NULL,
+    transformation = NULL
+) {
+
+    diagnostics = .anon_assess_public_final_structure(
+
+        data = result$data,
+
+        original = original,
+
+        selection = selection,
+
+        generation = result$generation,
+
+        n = n,
+
+        types = types,
+
+        compositions = compositions,
+
+        totals = totals,
+
+        preservation = preservation,
+
+        transformation = transformation
+
+    )
+
+    if (
+        (
+            diagnostics$available &&
+            !isTRUE(diagnostics$valid)
+        ) ||
+        !isTRUE(diagnostics$generation_status_consistent)
+    ) {
+
+        .anon_error(
+
+            message = "Final public dataset structure validation failed.",
+
+            code = "ANON-G014"
+
+        )
+
+    }
+
+    result$generation$diagnostics$final_structure =
+
+        diagnostics
+
+    result$generation$structure_validated =
+
+        isTRUE(diagnostics$valid)
+
+    result$generation$structure_complete =
+
+        isTRUE(diagnostics$complete)
 
     result
 }

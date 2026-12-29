@@ -9168,3 +9168,433 @@ test_that("Constraint assessment includes aligned selected components", {
     )
 
 })
+
+
+#### 21. Final Public Dataset Structure Validation ####
+
+
+###### 21.1. Numerical Structure Validation ####
+
+test_that("Final numerical validation preserves variable semantics", {
+
+    result = .anon_validate_public_final_column(
+
+        values = c(1L, 2L, 3L),
+
+        reference = c(1L, 2L, 3L),
+
+        action = "synthetic",
+
+        type = "count"
+
+    )
+
+    expect_true(result$valid)
+
+    expect_true(result$class_preserved)
+
+    expect_true(result$storage_preserved)
+
+    expect_true(result$semantics_valid)
+
+    invalid = .anon_validate_public_final_column(
+
+        values = c(-1, 2, 3),
+
+        reference = c(1L, 2L, 3L),
+
+        action = "synthetic",
+
+        type = "count"
+
+    )
+
+    expect_false(invalid$valid)
+
+    expect_false(invalid$semantics_valid)
+
+})
+
+
+###### 21.2. Categorical Level Validation ####
+
+test_that("Final categorical validation protects factor levels", {
+
+    reference = factor(
+
+        c("A", "B"),
+
+        levels = c("A", "B", "C")
+
+    )
+
+    valid = .anon_validate_public_final_column(
+
+        values = factor(
+
+            c("B", "A"),
+
+            levels = levels(reference)
+
+        ),
+
+        reference = reference,
+
+        action = "synthetic",
+
+        type = "nominal"
+
+    )
+
+    expect_true(valid$valid)
+
+    expect_true(valid$levels_preserved)
+
+    invalid = .anon_validate_public_final_column(
+
+        values = factor(c("A", "D")),
+
+        reference = reference,
+
+        action = "synthetic",
+
+        type = "nominal"
+
+    )
+
+    expect_false(invalid$valid)
+
+    expect_false(invalid$levels_preserved)
+
+})
+
+
+###### 21.3. Logical Variable Validation ####
+
+test_that("Final validation protects logical storage semantics", {
+
+    reference = c(TRUE, FALSE, NA)
+
+    result = .anon_validate_public_final_column(
+
+        values = c(FALSE, TRUE, NA),
+
+        reference = reference,
+
+        action = "synthetic",
+
+        type = "binary"
+
+    )
+
+    expect_true(result$valid)
+
+    expect_true(result$logical_preserved)
+
+    invalid = .anon_validate_public_final_column(
+
+        values = c(0, 1, NA_real_),
+
+        reference = reference,
+
+        action = "synthetic",
+
+        type = "binary"
+
+    )
+
+    expect_false(invalid$valid)
+
+    expect_false(invalid$logical_preserved)
+
+})
+
+
+###### 21.4. Entirely Missing Variable Validation ####
+
+test_that("Final validation protects entirely missing variables", {
+
+    reference = rep(NA_real_, 50)
+
+    valid = .anon_validate_public_final_column(
+
+        values = rep(NA_real_, 100),
+
+        reference = reference,
+
+        action = "synthetic",
+
+        type = "continuous"
+
+    )
+
+    expect_true(valid$valid)
+
+    expect_true(valid$entirely_missing_preserved)
+
+    invalid = .anon_validate_public_final_column(
+
+        values = c(1, rep(NA_real_, 99)),
+
+        reference = reference,
+
+        action = "synthetic",
+
+        type = "continuous"
+
+    )
+
+    expect_false(invalid$valid)
+
+    expect_false(invalid$entirely_missing_preserved)
+
+})
+
+
+###### 21.5. Preserved Component Equality ####
+
+test_that("Final validation verifies preserved component values", {
+
+    expected = c(20L, 30L, 40L)
+
+    valid = .anon_validate_public_final_column(
+
+        values = expected,
+
+        reference = expected,
+
+        action = "preserved",
+
+        expected = expected
+
+    )
+
+    expect_true(valid$valid)
+
+    expect_true(valid$component_verified)
+
+    invalid = .anon_validate_public_final_column(
+
+        values = c(20L, 99L, 40L),
+
+        reference = expected,
+
+        action = "preserved",
+
+        expected = expected
+
+    )
+
+    expect_false(invalid$valid)
+
+    expect_false(invalid$component_verified)
+
+})
+
+
+###### 21.6. Transformed Component Equality ####
+
+test_that("Final validation verifies transformed component values", {
+
+    reference = c(1234.5, 2456.5)
+
+    expected = c(1000, 2000)
+
+    result = .anon_validate_public_final_column(
+
+        values = expected,
+
+        reference = reference,
+
+        action = "transformed",
+
+        expected = expected
+
+    )
+
+    expect_true(result$valid)
+
+    expect_true(result$component_verified)
+
+    invalid = .anon_validate_public_final_column(
+
+        values = c(1000, 3000),
+
+        reference = reference,
+
+        action = "transformed",
+
+        expected = expected
+
+    )
+
+    expect_false(invalid$valid)
+
+})
+
+
+###### 21.7. Replacement Identifier Structure ####
+
+test_that("Replacement identifiers are validated independently of original storage", {
+
+    reference = 1:3
+
+    expected = c("SYN-1", "SYN-2", "SYN-3")
+
+    result = .anon_validate_public_final_column(
+
+        values = expected,
+
+        reference = reference,
+
+        action = "replaced",
+
+        expected = expected,
+
+        replacement_method = "synthetic_id"
+
+    )
+
+    expect_true(result$valid)
+
+    expect_true(result$class_compatible)
+
+    expect_false(result$class_preserved)
+
+    expect_true(result$replacement_collision_free)
+
+    expect_true(result$identifiers_unique)
+
+    duplicate = c("SYN-1", "SYN-1", "SYN-3")
+
+    invalid = .anon_validate_public_final_column(
+
+        values = duplicate,
+
+        reference = reference,
+
+        action = "replaced",
+
+        expected = duplicate,
+
+        replacement_method = "synthetic_id"
+
+    )
+
+    expect_false(invalid$valid)
+
+    expect_false(invalid$identifiers_unique)
+
+})
+
+
+###### 21.8. Final Compositional Totals ####
+
+test_that("Final composition validation protects required totals", {
+
+    data = data.frame(
+
+        first = c(0.3, 0.4),
+
+        second = c(0.7, 0.6)
+
+    )
+
+    groups = list(
+
+        shares = c(
+            "first",
+            "second"
+        )
+
+    )
+
+    result = .anon_public_final_compositions(
+
+        data = data,
+
+        compositions = groups,
+
+        totals = 1
+
+    )
+
+    expect_true(result$valid)
+
+    expect_true(result$totals_verified)
+
+    expect_equal(result$n_violated, 0)
+
+    data$first[1] = 0.9
+
+    invalid = .anon_public_final_compositions(
+
+        data = data,
+
+        compositions = groups,
+
+        totals = 1
+
+    )
+
+    expect_false(invalid$valid)
+
+    expect_equal(invalid$n_violated, 1)
+
+})
+
+
+###### 21.9. Compositional Missingness Validation ####
+
+test_that("Final composition validation distinguishes missing and invalid rows", {
+
+    data = data.frame(
+
+        first = c(0.3, NA_real_),
+
+        second = c(0.7, NA_real_)
+
+    )
+
+    groups = list(
+
+        shares = c(
+            "first",
+            "second"
+        )
+
+    )
+
+    result = .anon_public_final_compositions(
+
+        data = data,
+
+        compositions = groups,
+
+        totals = 1
+
+    )
+
+    expect_true(result$valid)
+
+    expect_equal(result$n_evaluated, 1)
+
+    expect_equal(result$n_entirely_missing, 1)
+
+    data$second[2] = 0.5
+
+    invalid = .anon_public_final_compositions(
+
+        data = data,
+
+        compositions = groups,
+
+        totals = 1
+
+    )
+
+    expect_false(invalid$valid)
+
+    expect_equal(invalid$n_partially_missing, 1)
+
+})

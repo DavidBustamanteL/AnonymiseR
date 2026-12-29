@@ -13967,3 +13967,477 @@ test_that("Public constraint generation is reproducible", {
     )
 
 })
+
+
+#### 61. Final Public Dataset Structure Validation ####
+
+
+###### 61.1. Complete Generated Dataset Validation ####
+
+test_that("Complete public datasets receive final structure validation", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics =
+
+        result$generation$diagnostics$final_structure
+
+    expect_identical(
+
+        diagnostics$status,
+
+        "validated"
+
+    )
+
+    expect_true(diagnostics$performed)
+
+    expect_true(diagnostics$valid)
+
+    expect_true(diagnostics$complete)
+
+    expect_true(diagnostics$sample_size_valid)
+
+    expect_true(diagnostics$column_order_valid)
+
+    expect_true(diagnostics$variable_structure_valid)
+
+    expect_true(diagnostics$selection_valid)
+
+    expect_true(diagnostics$row_names_valid)
+
+    expect_true(
+
+        result$metadata$final_structure_validated
+
+    )
+
+    expect_true(
+
+        result$metadata$final_structure_complete
+
+    )
+
+    expect_true(
+
+        all(diagnostics$variables$valid)
+
+    )
+
+    expect_false(
+
+        diagnostics$source_indices_retained
+
+    )
+
+})
+
+
+###### 61.2. Selective Dataset Structure Validation ####
+
+test_that("Final validation verifies all selective dataset components", {
+
+    data = public_generation_test_data()
+
+    data$id = seq_len(nrow(data))
+
+    result = anonymise(
+
+        data = data,
+
+        variables = c(
+            "height",
+            "children"
+        ),
+
+        preserve = "gender",
+
+        exclude = "employed",
+
+        transform = list(
+
+            income = list(
+
+                method = "generalise",
+
+                width = 1000
+
+            ),
+
+            id = "synthetic_id"
+
+        ),
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics =
+
+        result$generation$diagnostics$final_structure
+
+    expect_true(diagnostics$valid)
+
+    expect_true(diagnostics$complete)
+
+    expect_true(
+
+        diagnostics$excluded_protection_satisfied
+
+    )
+
+    expect_true(
+
+        diagnostics$preserved_components_verified
+
+    )
+
+    expect_true(
+
+        diagnostics$transformed_components_verified
+
+    )
+
+    expect_true(
+
+        diagnostics$replaced_components_verified
+
+    )
+
+    expect_false(
+
+        "employed" %in% names(result$data)
+
+    )
+
+    expect_true(
+
+        result$metadata$final_preservation_verified
+
+    )
+
+    expect_true(
+
+        result$metadata$final_transformation_verified
+
+    )
+
+    expect_true(
+
+        result$metadata$final_replacement_verified
+
+    )
+
+    expect_equal(
+
+        anyDuplicated(result$data$id),
+
+        0
+
+    )
+
+})
+
+
+###### 61.3. Partial Dataset Structure Validation ####
+
+test_that("Structurally valid partial datasets are not classified as complete", {
+
+    data = public_generation_test_data()
+
+    data$id = seq_len(nrow(data))
+
+    result = anonymise(
+
+        data = data,
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics =
+
+        result$generation$diagnostics$final_structure
+
+    expect_identical(
+
+        result$generation$status,
+
+        "partially_generated"
+
+    )
+
+    expect_identical(
+
+        diagnostics$status,
+
+        "partially_validated"
+
+    )
+
+    expect_true(diagnostics$valid)
+
+    expect_false(diagnostics$complete)
+
+    expect_true(
+
+        "id" %in% diagnostics$omitted
+
+    )
+
+    expect_false(
+
+        result$metadata$generation_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$final_structure_complete
+
+    )
+
+})
+
+
+###### 61.4. Unavailable Dataset Structure Validation ####
+
+test_that("Unavailable datasets do not claim final structure validation", {
+
+    data = data.frame(
+
+        id = seq_len(100)
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics =
+
+        result$generation$diagnostics$final_structure
+
+    expect_null(result$data)
+
+    expect_identical(
+
+        diagnostics$status,
+
+        "unavailable"
+
+    )
+
+    expect_false(diagnostics$available)
+
+    expect_false(diagnostics$valid)
+
+    expect_false(diagnostics$complete)
+
+    expect_true(
+
+        diagnostics$generation_status_consistent
+
+    )
+
+    expect_false(
+
+        result$metadata$final_structure_validated
+
+    )
+
+})
+
+
+###### 61.5. Corrupted Dataset Protection ####
+
+test_that("Final structure validation rejects corrupted column ordering", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    selection = .anon_resolve_selection(
+
+        data = data,
+
+        warn = FALSE
+
+    )
+
+    corrupted = list(
+
+        data = result$data[
+
+            ,
+
+            rev(names(result$data)),
+
+            drop = FALSE
+
+        ],
+
+        generation = result$generation
+
+    )
+
+    expect_error(
+
+        .anon_integrate_public_final_structure(
+
+            result = corrupted,
+
+            original = data,
+
+            selection = selection,
+
+            n = 100
+
+        ),
+
+        "ANON-G014"
+
+    )
+
+})
+
+
+###### 61.6. Final Constraint Policy Validation ####
+
+test_that("Final structure validation respects the configured constraint policy", {
+
+    data = public_generation_test_data()
+
+    data$income[1:90] = NA_real_
+
+    result = anonymise(
+
+        data = data,
+
+        n = 300,
+
+        method = "independent",
+
+        missing_method = "independent",
+
+        constraints = list(
+
+            income = list(min = 0)
+
+        ),
+
+        constraint_config = list(
+
+            missing = "ignore"
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics =
+
+        result$generation$diagnostics$final_structure
+
+    expect_true(diagnostics$valid)
+
+    expect_true(
+
+        diagnostics$constraint_policy_satisfied
+
+    )
+
+    expect_false(
+
+        diagnostics$constraint_assessment_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$constraints_satisfied
+
+    )
+
+    expect_true(
+
+        result$metadata$final_structure_validated
+
+    )
+
+})
