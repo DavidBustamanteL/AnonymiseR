@@ -5966,11 +5966,39 @@
 
             )
 
+            constraint_configuration =
+
+                arguments$constraint_configuration
+
+            if (is.null(constraint_configuration)) {
+
+                constraint_configuration =
+
+                    .anon_public_constraint_configuration(
+
+                        data = data,
+
+                        selection = selection,
+
+                        constraints = arguments$constraints,
+
+                        compositions = compositions,
+
+                        totals = totals
+
+                    )
+
+            }
+
+            core_arguments = arguments
+
+            core_arguments["constraints"] = list(NULL)
+
             result = .anon_execute_public_generation_core(
 
                 data = data,
 
-                arguments = arguments,
+                arguments = core_arguments,
 
                 selection = selection,
 
@@ -6085,6 +6113,52 @@
 
             }
 
+            if (
+                constraint_configuration$requested &&
+                length(selection$preserve) > 0L &&
+                is.null(preservation) &&
+                is.data.frame(result$data) &&
+                nrow(result$data) > 0L
+            ) {
+
+                preservation = .anon_prepare_public_preservation_alignment(
+
+                    original = data,
+
+                    variables = selection$preserve,
+
+                    n = nrow(result$data),
+
+                    seed = seed
+
+                )
+
+            }
+
+            result = .anon_integrate_public_constraints(
+
+                result = result,
+
+                original = data,
+
+                arguments = arguments,
+
+                selection = selection,
+
+                configuration = constraint_configuration,
+
+                preservation = preservation,
+
+                transformation = transformation,
+
+                types = types,
+
+                compositions = compositions,
+
+                totals = totals
+
+            )
+
             result = .anon_integrate_public_missingness(
 
                 result = result,
@@ -6096,6 +6170,20 @@
                 configuration = missing_configuration,
 
                 compositions = compositions
+
+            )
+
+            result = .anon_reassess_public_constraints(
+
+                result = result,
+
+                selection = selection,
+
+                configuration = constraint_configuration,
+
+                preservation = preservation,
+
+                transformation = transformation
 
             )
 
@@ -6116,6 +6204,12 @@
                     compositions = compositions
 
                 )
+
+            result = .anon_update_public_constraint_generation(
+
+                result
+
+            )
 
             .anon_integrate_public_selection(
 
@@ -6151,7 +6245,6 @@
 
     result
 }
-
 
 #### 14. Public Synthetic Dataset Assembly ####
 
@@ -13736,6 +13829,1270 @@
             diagnostics$missingness_generated
 
     }
+
+    result
+}
+
+
+#### 22. Public Structural Constraints ####
+
+
+###### 22.1. Public Constraint Configuration ####
+
+.anon_public_constraint_configuration = function(
+    data,
+    selection,
+    constraints = NULL,
+    rules = list(),
+    config = list(),
+    compositions = list(),
+    totals = 1
+) {
+
+    if (is.null(constraints)) {
+
+        constraints = list()
+
+    }
+
+    if (is.null(rules)) {
+
+        rules = list()
+
+    }
+
+    if (
+        !is.list(config) ||
+        (
+            length(config) > 0L &&
+            (
+                is.null(names(config)) ||
+                anyNA(names(config)) ||
+                any(!nzchar(names(config))) ||
+                anyDuplicated(names(config)) > 0L
+            )
+        )
+    ) {
+
+        .anon_error(
+
+            message = "Invalid public constraint configuration.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    allowed = c(
+
+        "max_batches",
+
+        "batch_factor",
+
+        "tolerance",
+
+        "missing",
+
+        "on_failure"
+
+    )
+
+    if (any(!names(config) %in% allowed)) {
+
+        .anon_error(
+
+            message = "Unsupported public constraint configuration argument.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    on_failure = config$on_failure
+
+    if (is.null(on_failure)) {
+
+        on_failure = "error"
+
+    }
+
+    if (
+        !is.character(on_failure) ||
+        length(on_failure) != 1L ||
+        is.na(on_failure) ||
+        !on_failure %in% c(
+            "error",
+            "failed"
+        )
+    ) {
+
+        .anon_error(
+
+            message = "Unsupported public constraint failure behaviour.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    config$on_failure = "partial"
+
+    engine_config = do.call(
+
+        .anon_constraints_config,
+
+        config
+
+    )
+
+    requested =
+
+        length(constraints) > 0L ||
+
+        length(rules) > 0L
+
+    if (
+        requested &&
+        length(compositions) > 0L
+    ) {
+
+        for (group in names(compositions)) {
+
+            total = if (
+
+                is.numeric(totals) &&
+
+                length(totals) == 1L
+
+            ) {
+
+                totals
+
+            } else {
+
+                totals[[group]]
+
+            }
+
+            name = paste0(
+
+                "composition:",
+
+                group
+
+            )
+
+            if (name %in% names(rules)) {
+
+                .anon_error(
+
+                    message = "Duplicate compositional constraint name.",
+
+                    code = "ANON-G013"
+
+                )
+
+            }
+
+            rules[[name]] = list(
+
+                type = "sum",
+
+                components = compositions[[group]],
+
+                total = total,
+
+                repair = FALSE,
+
+                tolerance = engine_config$tolerance
+
+            )
+
+        }
+
+    }
+
+    if (requested) {
+
+        valid = tryCatch(
+
+            {
+
+                .anon_constraints_validate_specification(
+
+                    data = data[
+                        ,
+                        selection$output,
+                        drop = FALSE
+                    ],
+
+                    constraints = constraints,
+
+                    rules = rules
+
+                )
+
+                TRUE
+
+            },
+
+            error = function(error) {
+
+                FALSE
+
+            }
+
+        )
+
+        if (!isTRUE(valid)) {
+
+            .anon_error(
+
+                message = "Invalid public structural constraint specification.",
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        for (rule in rules) {
+
+            if (isTRUE(rule$repair)) {
+
+                if (
+                    is.null(rule$target) ||
+                    !rule$target %in% selection$anonymise
+                ) {
+
+                    .anon_error(
+
+                        message = paste(
+
+                            "Constraint repair targets must belong",
+
+                            "to the statistically synthetic component."
+
+                        ),
+
+                        code = "ANON-G013"
+
+                    )
+
+                }
+
+            }
+
+        }
+
+    }
+
+    list(
+
+        requested = requested,
+
+        constraints = constraints,
+
+        rules = rules,
+
+        config = engine_config,
+
+        on_failure = on_failure
+
+    )
+}
+
+
+###### 22.2. Public Constraint Metadata ####
+
+.anon_public_constraint_metadata = function(
+    configuration
+) {
+
+    list(
+
+        requested = configuration$requested,
+
+        status = if (configuration$requested) {
+
+            "unavailable"
+
+        } else {
+
+            "not_requested"
+
+        },
+
+        performed = FALSE,
+
+        complete = FALSE,
+
+        constraints_validated = configuration$requested,
+
+        violations_assessed = FALSE,
+
+        deterministic_repair_performed = FALSE,
+
+        rejection_performed = FALSE,
+
+        regeneration_performed = FALSE,
+
+        final_assessed = FALSE,
+
+        constraints_satisfied = FALSE,
+
+        accepted_under_policy = FALSE,
+
+        unknown_checks = 0L,
+
+        violated_checks = 0L,
+
+        n_cell_repairs = 0L,
+
+        n_candidates_rejected = 0L,
+
+        preserved_components_protected = TRUE,
+
+        missingness_reassessed = FALSE,
+
+        before = NULL,
+
+        after_repair = NULL,
+
+        final = NULL,
+
+        attempts = NULL,
+
+        error_class = NULL,
+
+        candidate_diagnostics_scope = NULL,
+
+        row_matching_information_retained = FALSE,
+
+        original_records_retained = FALSE,
+
+        fitted_models_retained = FALSE,
+
+        local_only = TRUE
+
+    )
+}
+
+
+###### 22.3. Public Constraint Assessment Summary ####
+
+.anon_public_constraint_summary = function(
+    assessment
+) {
+
+    if (is.null(assessment)) {
+
+        return(NULL)
+
+    }
+
+    list(
+
+        status = assessment$status,
+
+        satisfied = assessment$satisfied,
+
+        summary = assessment$summary,
+
+        counts = assessment$counts,
+
+        n_violated = sum(
+
+            assessment$summary$n_violated
+
+        ),
+
+        n_unknown = sum(
+
+            assessment$summary$n_unknown
+
+        ),
+
+        complete =
+
+            sum(assessment$summary$n_unknown) == 0L
+
+    )
+}
+
+
+###### 22.4. Constraint Assessment Dataset ####
+
+.anon_public_constraint_dataset = function(
+    synthetic,
+    selection,
+    preservation = NULL,
+    transformation = NULL
+) {
+
+    if (
+        !is.data.frame(synthetic) ||
+        nrow(synthetic) == 0L
+    ) {
+
+        return(NULL)
+
+    }
+
+    columns = as.list(synthetic)
+
+    if (!is.null(preservation)) {
+
+        columns = c(
+
+            columns,
+
+            preservation$data
+
+        )
+
+    }
+
+    if (!is.null(transformation)) {
+
+        columns = c(
+
+            columns,
+
+            transformation$data
+
+        )
+
+    }
+
+    if (
+        anyDuplicated(names(columns)) > 0L ||
+        any(lengths(columns) != nrow(synthetic))
+    ) {
+
+        .anon_error(
+
+            message = "Invalid constraint assessment component structure.",
+
+            code = "ANON-G014"
+
+        )
+
+    }
+
+    returned = selection$output[
+
+        selection$output %in% names(columns)
+
+    ]
+
+    structure(
+
+        columns[returned],
+
+        class = "data.frame",
+
+        row.names = c(
+
+            NA_integer_,
+
+            -as.integer(nrow(synthetic))
+
+        )
+
+    )
+}
+
+
+###### 22.5. Constraint Repair Protection ####
+
+.anon_validate_public_constraint_repair = function(
+    before,
+    after,
+    synthetic
+) {
+
+    if (
+        !is.data.frame(before) ||
+        !is.data.frame(after) ||
+        !identical(names(before), names(after)) ||
+        nrow(before) != nrow(after)
+    ) {
+
+        return(FALSE)
+
+    }
+
+    for (variable in names(before)) {
+
+        previous = before[[variable]]
+
+        current = after[[variable]]
+
+        if (
+            !identical(class(previous), class(current)) ||
+            !identical(typeof(previous), typeof(current))
+        ) {
+
+            return(FALSE)
+
+        }
+
+        if (is.factor(previous)) {
+
+            if (
+                !identical(
+
+                    levels(previous),
+
+                    levels(current)
+
+                )
+            ) {
+
+                return(FALSE)
+
+            }
+
+        }
+
+        if (!variable %in% synthetic) {
+
+            if (!identical(previous, current)) {
+
+                return(FALSE)
+
+            }
+
+        }
+
+        if (
+            !identical(
+
+                is.na(previous),
+
+                is.na(current)
+
+            )
+        ) {
+
+            return(FALSE)
+
+        }
+
+    }
+
+    TRUE
+}
+
+
+###### 22.6. Public Constraint Failure Handling ####
+
+.anon_public_constraint_failure = function(
+    result,
+    diagnostics,
+    configuration,
+    reason
+) {
+
+    diagnostics$status = "failed"
+
+    diagnostics$complete = FALSE
+
+    diagnostics$constraints_satisfied = FALSE
+
+    diagnostics$accepted_under_policy = FALSE
+
+    diagnostics$error_class = reason
+
+    if (identical(configuration$on_failure, "error")) {
+
+        .anon_error(
+
+            message = paste(
+
+                "Public structural constraint enforcement failed:",
+
+                reason
+
+            ),
+
+            code = "ANON-G014"
+
+        )
+
+    }
+
+    result["data"] = list(NULL)
+
+    result$generation$status = "failed"
+
+    result$generation$diagnostics$engine_status = "failed"
+
+    result$generation$diagnostics$constraint_generation =
+
+        diagnostics
+
+    result
+}
+
+
+###### 22.7. Constraint-Based Public Regeneration ####
+
+.anon_regenerate_public_constraints = function(
+    result,
+    original,
+    arguments,
+    selection,
+    configuration,
+    types = NULL,
+    compositions = list(),
+    totals = 1
+) {
+
+    initial = result$data
+
+    initial_used = FALSE
+
+    original_classes = lapply(
+
+        initial,
+
+        class
+
+    )
+
+    original_storage = vapply(
+
+        initial,
+
+        typeof,
+
+        character(1)
+
+    )
+
+    generator = function(batch_n) {
+
+        if (
+            !initial_used &&
+            nrow(initial) == batch_n
+        ) {
+
+            initial_used <<- TRUE
+
+            return(initial)
+
+        }
+
+        batch_arguments = arguments
+
+        batch_arguments$n = batch_n
+
+        batch_arguments$seed = NULL
+
+        batch_arguments["constraints"] = list(NULL)
+
+        candidate = .anon_execute_public_generation_core(
+
+            data = original,
+
+            arguments = batch_arguments,
+
+            selection = selection,
+
+            types = types,
+
+            compositions = compositions,
+
+            totals = totals
+
+        )
+
+        generated = candidate$data
+
+        if (
+            !is.data.frame(generated) ||
+            nrow(generated) != batch_n ||
+            !identical(names(generated), names(initial)) ||
+            !identical(
+
+                lapply(generated, class),
+
+                original_classes
+
+            ) ||
+            !identical(
+
+                vapply(generated, typeof, character(1)),
+
+                original_storage
+
+            )
+        ) {
+
+            stop(
+
+                "Invalid public constraint regeneration batch.",
+
+                call. = FALSE
+
+            )
+
+        }
+
+        generated
+
+    }
+
+    regenerated = .anon_enforce_constraints(
+
+        generator = generator,
+
+        n = arguments$n,
+
+        constraints = configuration$constraints,
+
+        rules = configuration$rules,
+
+        config = configuration$config
+
+    )
+
+    regenerated
+}
+
+
+###### 22.8. Public Constraint Enforcement ####
+
+.anon_integrate_public_constraints = function(
+    result,
+    original,
+    arguments,
+    selection,
+    configuration,
+    preservation = NULL,
+    transformation = NULL,
+    types = NULL,
+    compositions = list(),
+    totals = 1
+) {
+
+    diagnostics = .anon_public_constraint_metadata(
+
+        configuration
+
+    )
+
+    result$generation$diagnostics$constraint_generation =
+
+        diagnostics
+
+    if (
+        !configuration$requested ||
+        !is.data.frame(result$data) ||
+        nrow(result$data) == 0L
+    ) {
+
+        return(result)
+
+    }
+
+    candidate = .anon_public_constraint_dataset(
+
+        synthetic = result$data,
+
+        selection = selection,
+
+        preservation = preservation,
+
+        transformation = transformation
+
+    )
+
+    repair = tryCatch(
+
+        .anon_repair_constraints(
+
+            data = candidate,
+
+            constraints = configuration$constraints,
+
+            rules = configuration$rules,
+
+            config = configuration$config
+
+        ),
+
+        error = function(error) {
+
+            NULL
+
+        }
+
+    )
+
+    if (is.null(repair)) {
+
+        return(
+
+            .anon_public_constraint_failure(
+
+                result = result,
+
+                diagnostics = diagnostics,
+
+                configuration = configuration,
+
+                reason = "constraint_assessment_unavailable"
+
+            )
+
+        )
+
+    }
+
+    diagnostics$performed = TRUE
+
+    diagnostics$violations_assessed = TRUE
+
+    diagnostics$before =
+
+        .anon_public_constraint_summary(
+
+            repair$before
+
+        )
+
+    diagnostics$after_repair =
+
+        .anon_public_constraint_summary(
+
+            repair$after
+
+        )
+
+    diagnostics$n_cell_repairs =
+
+        repair$n_cell_repairs
+
+    diagnostics$deterministic_repair_performed =
+
+        repair$n_cell_repairs > 0L
+
+    valid = .anon_validate_public_constraint_repair(
+
+        before = candidate,
+
+        after = repair$data,
+
+        synthetic = names(result$data)
+
+    )
+
+    if (!isTRUE(valid)) {
+
+        return(
+
+            .anon_public_constraint_failure(
+
+                result = result,
+
+                diagnostics = diagnostics,
+
+                configuration = configuration,
+
+                reason = "invalid_constraint_repair_structure"
+
+            )
+
+        )
+
+    }
+
+    if (isTRUE(repair$after$satisfied)) {
+
+        result$data = repair$data[
+
+            ,
+
+            names(result$data),
+
+            drop = FALSE
+
+        ]
+
+    } else {
+
+        if (
+            length(selection$preserve) > 0L ||
+            length(selection$transform) > 0L
+        ) {
+
+            return(
+
+                .anon_public_constraint_failure(
+
+                    result = result,
+
+                    diagnostics = diagnostics,
+
+                    configuration = configuration,
+
+                    reason = "selective_component_constraints_unsatisfied"
+
+                )
+
+            )
+
+        }
+
+        regenerated = tryCatch(
+
+            .anon_regenerate_public_constraints(
+
+                result = result,
+
+                original = original,
+
+                arguments = arguments,
+
+                selection = selection,
+
+                configuration = configuration,
+
+                types = types,
+
+                compositions = compositions,
+
+                totals = totals
+
+            ),
+
+            error = function(error) {
+
+                NULL
+
+            }
+
+        )
+
+        if (is.null(regenerated)) {
+
+            return(
+
+                .anon_public_constraint_failure(
+
+                    result = result,
+
+                    diagnostics = diagnostics,
+
+                    configuration = configuration,
+
+                    reason = "constraint_regeneration_failed"
+
+                )
+
+            )
+
+        }
+
+        diagnostics$attempts = regenerated$attempts
+
+        diagnostics$n_candidates_rejected =
+
+            regenerated$counts$n_candidates_rejected
+
+        diagnostics$rejection_performed =
+
+            diagnostics$n_candidates_rejected > 0L
+
+        diagnostics$regeneration_performed = TRUE
+
+        diagnostics$candidate_diagnostics_scope =
+
+            "initial_candidate_generation"
+
+        if (
+            !is.data.frame(regenerated$data) ||
+            nrow(regenerated$data) != arguments$n ||
+            !identical(
+
+                names(regenerated$data),
+
+                names(result$data)
+
+            ) ||
+            !identical(
+
+                lapply(regenerated$data, class),
+
+                lapply(result$data, class)
+
+            ) ||
+            !identical(
+
+                vapply(regenerated$data, typeof, character(1)),
+
+                vapply(result$data, typeof, character(1))
+
+            )
+        ) {
+
+            return(
+
+                .anon_public_constraint_failure(
+
+                    result = result,
+
+                    diagnostics = diagnostics,
+
+                    configuration = configuration,
+
+                    reason = "insufficient_valid_constraint_observations"
+
+                )
+
+            )
+
+        }
+
+        diagnostics$n_cell_repairs =
+
+            diagnostics$n_cell_repairs +
+
+            sum(regenerated$attempts$n_cell_repairs)
+
+        diagnostics$deterministic_repair_performed =
+
+            diagnostics$n_cell_repairs > 0L
+
+        result$data = regenerated$data
+
+    }
+
+    diagnostics$status = "enforced"
+
+    result$generation$diagnostics$constraint_generation =
+
+        diagnostics
+
+    result
+}
+
+
+###### 22.9. Final Public Constraint Reassessment ####
+
+.anon_reassess_public_constraints = function(
+    result,
+    selection,
+    configuration,
+    preservation = NULL,
+    transformation = NULL
+) {
+
+    diagnostics =
+
+        result$generation$diagnostics$constraint_generation
+
+    if (is.null(diagnostics)) {
+
+        diagnostics = .anon_public_constraint_metadata(
+
+            configuration
+
+        )
+
+    }
+
+    if (
+        configuration$requested &&
+        is.data.frame(result$data) &&
+        nrow(result$data) > 0L
+    ) {
+
+        candidate = .anon_public_constraint_dataset(
+
+            synthetic = result$data,
+
+            selection = selection,
+
+            preservation = preservation,
+
+            transformation = transformation
+
+        )
+
+        assessment = tryCatch(
+
+            .anon_check_constraints(
+
+                data = candidate,
+
+                constraints = configuration$constraints,
+
+                rules = configuration$rules,
+
+                config = configuration$config
+
+            ),
+
+            error = function(error) {
+
+                NULL
+
+            }
+
+        )
+
+        if (is.null(assessment)) {
+
+            return(
+
+                .anon_public_constraint_failure(
+
+                    result = result,
+
+                    diagnostics = diagnostics,
+
+                    configuration = configuration,
+
+                    reason = "final_constraint_assessment_unavailable"
+
+                )
+
+            )
+
+        }
+
+        diagnostics$final =
+
+            .anon_public_constraint_summary(
+
+                assessment
+
+            )
+
+        diagnostics$final_assessed = TRUE
+
+        diagnostics$missingness_reassessed = TRUE
+
+        diagnostics$unknown_checks =
+
+            diagnostics$final$n_unknown
+
+        diagnostics$violated_checks =
+
+            diagnostics$final$n_violated
+
+        diagnostics$accepted_under_policy =
+
+            isTRUE(assessment$satisfied)
+
+        diagnostics$complete =
+
+            isTRUE(diagnostics$final$complete)
+
+        diagnostics$constraints_satisfied =
+
+            isTRUE(assessment$satisfied) &&
+
+            diagnostics$complete
+
+        if (!isTRUE(assessment$satisfied)) {
+
+            return(
+
+                .anon_public_constraint_failure(
+
+                    result = result,
+
+                    diagnostics = diagnostics,
+
+                    configuration = configuration,
+
+                    reason = "final_constraints_unsatisfied"
+
+                )
+
+            )
+
+        }
+
+        diagnostics$status = if (diagnostics$complete) {
+
+            "satisfied"
+
+        } else {
+
+            "partially_assessed"
+
+        }
+
+    }
+
+    result$generation$diagnostics$constraint_generation =
+
+        diagnostics
+
+    result
+}
+
+
+###### 22.10. Public Constraint Generation Metadata ####
+
+.anon_update_public_constraint_generation = function(
+    result
+) {
+
+    diagnostics =
+
+        result$generation$diagnostics$constraint_generation
+
+    result$generation$constraints$performed =
+
+        diagnostics$performed
+
+    result$generation$constraints$status =
+
+        diagnostics$status
+
+    result$generation$constraints$constraints_validated =
+
+        diagnostics$constraints_validated
+
+    result$generation$constraints$violations_assessed =
+
+        diagnostics$violations_assessed
+
+    result$generation$constraints$deterministic_repair_performed =
+
+        diagnostics$deterministic_repair_performed
+
+    result$generation$constraints$rejection_performed =
+
+        diagnostics$rejection_performed
+
+    result$generation$constraints$regeneration_performed =
+
+        diagnostics$regeneration_performed
+
+    result$generation$constraints$constraints_satisfied =
+
+        diagnostics$constraints_satisfied
+
+    result$generation$diagnostics$constraints_enforced =
+
+        diagnostics$performed &&
+
+        diagnostics$accepted_under_policy
+
+    result$generation$missing_generation$constraints_reassessed =
+
+        diagnostics$missingness_reassessed
 
     result
 }

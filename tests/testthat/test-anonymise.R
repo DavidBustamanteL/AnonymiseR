@@ -189,7 +189,9 @@ test_that("The public function has the expected arguments", {
             "compositions",
             "totals",
             "missing_method",
-            "missing_predictors"
+            "missing_predictors",
+            "constraint_rules",
+            "constraint_config"
         )
 
     )
@@ -717,7 +719,7 @@ test_that("Invalid constraint specifications are rejected", {
 })
 
 
-test_that("Unimplemented constraints produce errors", {
+test_that("Invalid public constraint specifications produce errors", {
 
     expect_error(
 
@@ -758,6 +760,55 @@ test_that("Empty constraint lists are accepted", {
         result$specification$constraints,
 
         list()
+    )
+
+})
+
+
+test_that("Valid structural constraints are accepted during planning", {
+
+    result = anonymise(
+
+        data = anonymise_test_data(),
+
+        constraints = list(
+
+            age = list(
+
+                min = 18,
+
+                max = 100
+
+            )
+
+        ),
+
+        generate = FALSE,
+
+        warn = FALSE
+
+    )
+
+    expect_null(
+
+        result$data
+
+    )
+
+    expect_identical(
+
+        result$specification$constraints$age$min,
+
+        18
+
+    )
+
+    expect_identical(
+
+        result$specification$constraints$age$max,
+
+        100
+
     )
 
 })
@@ -13308,6 +13359,610 @@ test_that("Missingness predictors cannot reference excluded variables", {
         ),
 
         "ANON-G013"
+
+    )
+
+})
+
+
+#### 60. Public Structural Constraint Integration ####
+
+
+###### 60.1. Variable-Specific Constraints ####
+
+test_that("Public generation satisfies numerical constraints", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 150,
+
+        method = "independent",
+
+        constraints = list(
+
+            income = list(
+
+                min = 25000,
+
+                max = 45000
+
+            )
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_equal(
+
+        nrow(result$data),
+
+        150
+
+    )
+
+    expect_true(
+
+        all(result$data$income >= 25000)
+
+    )
+
+    expect_true(
+
+        all(result$data$income <= 45000)
+
+    )
+
+    expect_true(
+
+        result$metadata$constraints_satisfied
+
+    )
+
+    expect_true(
+
+        result$metadata$constraint_assessment_complete
+
+    )
+
+    expect_equal(
+
+        result$metadata$constraint_violated_checks,
+
+        0
+
+    )
+
+})
+
+
+###### 60.2. Accounting Identity Integration ####
+
+test_that("Public constraint repair restores accounting identities", {
+
+    data = public_generation_test_data()
+
+    data$capital_income =
+
+        data$income * 0.1
+
+    data$total_income =
+
+        data$income + data$capital_income
+
+    result = anonymise(
+
+        data = data,
+
+        n = 150,
+
+        method = "independent",
+
+        constraint_rules = list(
+
+            accounting_identity = list(
+
+                type = "sum",
+
+                components = c(
+                    "income",
+                    "capital_income"
+                ),
+
+                target = "total_income",
+
+                repair = TRUE
+
+            )
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_equal(
+
+        result$data$total_income,
+
+        result$data$income + result$data$capital_income
+
+    )
+
+    expect_true(
+
+        result$metadata$constraints_satisfied
+
+    )
+
+    expect_true(
+
+        result$generation$constraints$
+            deterministic_repair_performed
+
+    )
+
+})
+
+
+###### 60.3. Preserved Variable Constraint Protection ####
+
+test_that("Public constraint repair protects preserved variables", {
+
+    data = public_generation_test_data()
+
+    data$hours = ifelse(
+
+        data$employed,
+
+        data$height / 5,
+
+        0
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        variables = setdiff(
+
+            names(data),
+
+            "employed"
+
+        ),
+
+        preserve = "employed",
+
+        n = 150,
+
+        method = "independent",
+
+        constraint_rules = list(
+
+            structural_zero = list(
+
+                type = "conditional",
+
+                when = "employed",
+
+                equals = FALSE,
+
+                target = "hours",
+
+                value = 0,
+
+                repair = TRUE
+
+            )
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_true(
+
+        all(
+
+            result$data$hours[
+                !result$data$employed
+            ] == 0
+
+        )
+
+    )
+
+    expect_true(
+
+        result$metadata$preserved_values_verified
+
+    )
+
+    expect_true(
+
+        result$metadata$constraints_satisfied
+
+    )
+
+})
+
+
+###### 60.4. Prohibited Preserved Variable Repair ####
+
+test_that("Constraint repair cannot target preserved original variables", {
+
+    data = public_generation_test_data()
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            variables = setdiff(
+
+                names(data),
+
+                "income"
+
+            ),
+
+            preserve = "income",
+
+            constraint_rules = list(
+
+                structural_zero = list(
+
+                    type = "conditional",
+
+                    when = "employed",
+
+                    equals = FALSE,
+
+                    target = "income",
+
+                    value = 0,
+
+                    repair = TRUE
+
+                )
+
+            ),
+
+            generate = TRUE,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 60.5. Constraint Failure Protection ####
+
+test_that("Impossible constraints cannot release invalid observations", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 50,
+
+        method = "independent",
+
+        constraints = list(
+
+            income = list(min = 1e9)
+
+        ),
+
+        constraint_config = list(
+
+            max_batches = 2L,
+
+            on_failure = "failed"
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_null(
+
+        result$data
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "failed"
+
+    )
+
+    expect_false(
+
+        result$metadata$constraints_satisfied
+
+    )
+
+    expect_false(
+
+        result$metadata$generation_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 60.6. Constraint Failure Error Behaviour ####
+
+test_that("Constraint enforcement respects explicit error behaviour", {
+
+    data = public_generation_test_data()
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            n = 50,
+
+            method = "independent",
+
+            constraints = list(
+
+                income = list(min = 1e9)
+
+            ),
+
+            constraint_config = list(
+
+                max_batches = 2L,
+
+                on_failure = "error"
+
+            ),
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G014"
+
+    )
+
+})
+
+
+###### 60.7. Post-Missingness Constraint Assessment ####
+
+test_that("Unknown constraint checks are not reported as satisfied", {
+
+    data = public_generation_test_data()
+
+    data$income[1:90] = NA_real_
+
+    result = anonymise(
+
+        data = data,
+
+        n = 300,
+
+        method = "independent",
+
+        missing_method = "independent",
+
+        constraints = list(
+
+            income = list(min = 0)
+
+        ),
+
+        constraint_config = list(
+
+            missing = "ignore"
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_true(
+
+        result$metadata$constraints_reassessed_after_missingness
+
+    )
+
+    expect_gt(
+
+        result$metadata$constraint_unknown_checks,
+
+        0
+
+    )
+
+    expect_equal(
+
+        result$metadata$constraint_violated_checks,
+
+        0
+
+    )
+
+    expect_false(
+
+        result$metadata$constraint_assessment_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$constraints_satisfied
+
+    )
+
+    expect_true(
+
+        result$metadata$constraints_accepted_under_policy
+
+    )
+
+    expect_identical(
+
+        result$metadata$constraint_generation_status,
+
+        "partially_assessed"
+
+    )
+
+})
+
+
+###### 60.8. Excluded Variable Constraint Protection ####
+
+test_that("Constraints cannot reference excluded variables", {
+
+    data = public_generation_test_data()
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            exclude = "income",
+
+            constraints = list(
+
+                income = list(min = 0)
+
+            ),
+
+            generate = TRUE,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 60.9. Constraint Generation Reproducibility ####
+
+test_that("Public constraint generation is reproducible", {
+
+    data = public_generation_test_data()
+
+    execute = function() {
+
+        anonymise(
+
+            data = data,
+
+            n = 150,
+
+            method = "independent",
+
+            constraints = list(
+
+                income = list(
+
+                    min = 25000,
+
+                    max = 45000
+
+                )
+
+            ),
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+    }
+
+    first = execute()
+
+    second = execute()
+
+    expect_identical(
+
+        first$data,
+
+        second$data
+
+    )
+
+    expect_identical(
+
+        first$generation$diagnostics$constraint_generation,
+
+        second$generation$diagnostics$constraint_generation
 
     )
 

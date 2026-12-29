@@ -587,6 +587,48 @@
     metadata$missingness_fallback =
 
         isTRUE(missingness$fallback)
+    
+        constraints = generation$diagnostics$constraint_generation
+
+    metadata$constraint_generation_status =
+
+        constraints$status
+
+    metadata$constraint_assessment_performed =
+
+        isTRUE(constraints$performed)
+
+    metadata$constraint_assessment_complete =
+
+        isTRUE(constraints$complete)
+
+    metadata$constraints_satisfied =
+
+        isTRUE(constraints$constraints_satisfied)
+
+    metadata$constraints_accepted_under_policy =
+
+        isTRUE(constraints$accepted_under_policy)
+
+    metadata$constraint_unknown_checks =
+
+        constraints$unknown_checks
+
+    metadata$constraint_violated_checks =
+
+        constraints$violated_checks
+
+    metadata$constraint_cell_repairs =
+
+        constraints$n_cell_repairs
+
+    metadata$constraint_regeneration_performed =
+
+        isTRUE(constraints$regeneration_performed)
+
+    metadata$constraints_reassessed_after_missingness =
+
+        isTRUE(constraints$missingness_reassessed)
 
     metadata$export_eligible = FALSE
 
@@ -1042,8 +1084,24 @@
 #'   Each list element identifies a synthetic target variable
 #'   and its corresponding synthetic predictor variables. 
 #' 
-#' @param constraints Optional list containing data
-#'   constraints.
+#' @param constraints Named list containing variable-specific
+#'   structural constraints. Supported restrictions include
+#'   minimum values, maximum values, integer requirements and
+#'   allowed values.
+#' @param constraint_rules Named list containing cross-variable
+#'   structural rules, including relational constraints,
+#'   accounting identities, conditional constraints and
+#'   compositional totals. Deterministic repair must be
+#'   explicitly requested and may only modify statistically
+#'   synthetic variables.
+#' @param constraint_config Optional named list configuring
+#'   constraint enforcement. Supported arguments include
+#'   \code{max_batches}, \code{batch_factor}, \code{tolerance},
+#'   \code{missing} and \code{on_failure}.
+#'   The missing-value policy may be \code{"fail"} or
+#'   \code{"ignore"}. Failure behaviour may be \code{"error"}
+#'   or \code{"failed"}. The latter returns a failed generation
+#'   result without releasing an invalid dataset.
 #'
 #' @param privacy Character string specifying the requested
 #'   privacy framework.
@@ -1157,10 +1215,18 @@ anonymise = function(
     compositions = list(),
     totals = 1,
     missing_method = "independent",
-    missing_predictors = NULL
+    missing_predictors = NULL,
+    constraint_rules = list(),
+    constraint_config = list()
 ) {
 
     ###### 7.1. Input Validation ####
+
+    validated_constraints = .anon_validate_constraints(
+
+        constraints
+
+    )
 
     arguments = .anon_validate_public_arguments(
 
@@ -1174,7 +1240,7 @@ anonymise = function(
 
         missing = missing,
 
-        constraints = constraints,
+        constraints = NULL,
 
         privacy = privacy,
 
@@ -1185,6 +1251,12 @@ anonymise = function(
         seed = seed,
 
         warn = warn
+
+    )
+
+    arguments["constraints"] = list(
+
+        validated_constraints
 
     )
 
@@ -1242,6 +1314,26 @@ anonymise = function(
 
     )
 
+    arguments$constraint_configuration =
+
+        .anon_public_constraint_configuration(
+
+            data = data,
+
+            selection = selection,
+
+            constraints = validated_constraints,
+
+            rules = constraint_rules,
+
+            config = constraint_config,
+
+            compositions = compositions,
+
+            totals = totals
+
+        )
+
 
     ###### 7.3. Statistical Type Detection ####
 
@@ -1290,6 +1382,18 @@ anonymise = function(
     specification$missing_predictors =
 
         arguments$missing_predictors
+    
+    specification$constraint_rules =
+
+        arguments$constraint_configuration$rules
+
+    specification$constraint_config =
+
+        arguments$constraint_configuration$config
+
+    specification$constraint_config$on_failure =
+
+        arguments$constraint_configuration$on_failure
 
 
     ###### 7.6. Generation Execution ####

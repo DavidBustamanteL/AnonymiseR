@@ -9722,6 +9722,175 @@ result_missing_conditional$generation$diagnostics$missing_generation
 result_missing_conditional$metadata
 
 
+###### 8.301. Public Structural Constraint Data ####
+
+constraint_data = data.frame(
+
+    income = rep(
+        seq(20000.5, 80000.5, length.out = 60),
+        5
+    ),
+
+    capital_income = rep(
+        seq(2000.5, 8000.5, length.out = 60),
+        5
+    ),
+
+    children = rep(
+        0:4,
+        60
+    ),
+
+    employed = rep(
+        c(TRUE, FALSE),
+        150
+    )
+
+)
+
+constraint_data$total_income =
+
+    constraint_data$income +
+
+    constraint_data$capital_income
+
+
+###### 8.302. Public Variable-Specific Constraints ####
+
+result_constraints = anonymise(
+
+    data = constraint_data,
+
+    n = 300,
+
+    method = "independent",
+
+    constraints = list(
+
+        income = list(
+
+            min = 30000,
+
+            max = 60000
+
+        ),
+
+        children = list(
+
+            min = 0,
+
+            integer = TRUE
+
+        )
+
+    ),
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+summary(result_constraints$data)
+
+result_constraints$generation$diagnostics$constraint_generation
+
+result_constraints$metadata
+
+
+###### 8.303. Public Accounting Identity Repair ####
+
+result_accounting = anonymise(
+
+    data = constraint_data,
+
+    n = 300,
+
+    method = "independent",
+
+    constraint_rules = list(
+
+        accounting_identity = list(
+
+            type = "sum",
+
+            components = c(
+                "income",
+                "capital_income"
+            ),
+
+            target = "total_income",
+
+            repair = TRUE
+
+        )
+
+    ),
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+summary(
+
+    result_accounting$data$total_income -
+
+        result_accounting$data$income -
+
+        result_accounting$data$capital_income
+
+)
+
+result_accounting$generation$diagnostics$constraint_generation
+
+
+###### 8.304. Post-Missingness Constraint Reassessment ####
+
+constraint_missing_data = constraint_data
+
+constraint_missing_data$income[1:90] = NA_real_
+
+result_constraint_missing = anonymise(
+
+    data = constraint_missing_data,
+
+    n = 300,
+
+    method = "independent",
+
+    missing_method = "joint",
+
+    constraints = list(
+
+        income = list(min = 0)
+
+    ),
+
+    constraint_config = list(
+
+        missing = "ignore"
+
+    ),
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+result_constraint_missing$generation$diagnostics$constraint_generation
+
+result_constraint_missing$metadata
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####
@@ -11594,7 +11763,7 @@ integrated_privacy_plan =
 integrated_privacy_plan$generation$disclosure
 
 
-#### 11. Package Testing ####
+#### 11. Package Validation ####
 
 devtools::document()
 

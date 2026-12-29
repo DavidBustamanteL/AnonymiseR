@@ -1342,3 +1342,32 @@
 * Updated public function documentation and development examples.
 * Extended internal missingness and public integration tests.
 * Full test suite: 6,090 passing tests and no failures, warnings or skipped tests.
+
+
+### 20B.7. Structural Constraint Integration
+
+* Integrated the existing Stage 16 constraint engine into the public anonymise() execution pipeline.
+* Integrated variable-specific minimum, maximum, integer and allowed-value constraints.
+* Integrated cross-variable relational constraints.
+* Integrated accounting identities and conditional structural rules.
+* Integrated compositional total constraint validation.
+* Introduced the public `constraint_rules` argument.
+* Introduced the public `constraint_config` argument.
+* Implemented dataset-specific public constraint validation.
+* Integrated explicitly authorised deterministic constraint repair.
+* Integrated rejection-based constrained generation and bounded regeneration.
+* Preserved requested statistical generation methods during constrained regeneration.
+* Restricted constraint repair targets to statistically synthetic variables.
+* Protected preserved, transformed and replacement variables against unauthorised modification.
+* Protected variable classes, storage types, categorical levels and existing missingness during constraint repair.
+* Integrated configurable regeneration limits, numerical tolerances and missing-value policies.
+* Implemented configurable constraint failure behaviour.
+* Prevented invalid or insufficiently generated datasets from being returned as successful outputs.
+* Integrated final structural constraint reassessment following missingness generation.
+* Distinguished evaluated constraint violations from unavailable constraint checks.
+* Distinguished complete constraint satisfaction from acceptance under an explicit missing-value policy.
+* Extended public generation and specification metadata with constraint diagnostics.
+* Preserved reproducibility throughout constrained generation.
+* Updated public function documentation and development examples.
+* Extended internal constraint and public integration tests.
+* Full test suite: 6,136 passing tests and no failures, warnings or skipped tests.

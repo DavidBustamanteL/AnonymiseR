@@ -8898,3 +8898,273 @@ test_that("Missingness diagnostics record generated missing observations", {
     )
 
 })
+
+
+#### 20. Public Structural Constraint Integration ####
+
+
+###### 20.1. Constraint Repair Protection ####
+
+test_that("Constraint repair cannot modify preserved variables", {
+
+    before = data.frame(
+
+        income = c(1000, 2000, 3000),
+
+        age = c(20L, 30L, 40L)
+
+    )
+
+    after = before
+
+    after$income[1] = 1500
+
+    expect_true(
+
+        .anon_validate_public_constraint_repair(
+
+            before = before,
+
+            after = after,
+
+            synthetic = "income"
+
+        )
+
+    )
+
+    after$age[1] = 99L
+
+    expect_false(
+
+        .anon_validate_public_constraint_repair(
+
+            before = before,
+
+            after = after,
+
+            synthetic = "income"
+
+        )
+
+    )
+
+})
+
+
+###### 20.2. Constraint Repair Missingness Protection ####
+
+test_that("Constraint repair cannot silently remove missingness", {
+
+    before = data.frame(
+
+        income = c(1000, NA_real_, 3000)
+
+    )
+
+    after = before
+
+    after$income[2] = 2000
+
+    expect_false(
+
+        .anon_validate_public_constraint_repair(
+
+            before = before,
+
+            after = after,
+
+            synthetic = "income"
+
+        )
+
+    )
+
+})
+
+
+###### 20.3. Constraint Repair Class Protection ####
+
+test_that("Constraint repair preserves variable classes", {
+
+    before = data.frame(
+
+        children = c(1L, 2L, 3L)
+
+    )
+
+    after = before
+
+    after$children = as.double(after$children)
+
+    expect_false(
+
+        .anon_validate_public_constraint_repair(
+
+            before = before,
+
+            after = after,
+
+            synthetic = "children"
+
+        )
+
+    )
+
+})
+
+
+###### 20.4. Constraint Assessment Summary ####
+
+test_that("Public constraint summaries distinguish unknown checks", {
+
+    data = data.frame(
+
+        income = c(1000, NA_real_, 3000)
+
+    )
+
+    assessment = .anon_check_constraints(
+
+        data = data,
+
+        constraints = list(
+
+            income = list(min = 0)
+
+        ),
+
+        config = .anon_constraints_config(
+
+            missing = "ignore"
+
+        )
+
+    )
+
+    summary = .anon_public_constraint_summary(
+
+        assessment
+
+    )
+
+    expect_equal(
+
+        summary$n_unknown,
+
+        1
+
+    )
+
+    expect_equal(
+
+        summary$n_violated,
+
+        0
+
+    )
+
+    expect_false(
+
+        summary$complete
+
+    )
+
+    expect_true(
+
+        summary$satisfied
+
+    )
+
+    expect_false(
+
+        "row_valid" %in% names(summary)
+
+    )
+
+})
+
+
+###### 20.5. Constraint Dataset Assembly ####
+
+test_that("Constraint assessment includes aligned selected components", {
+
+    synthetic = data.frame(
+
+        income = c(1000, 2000, 3000)
+
+    )
+
+    preservation = list(
+
+        data = list(
+
+            age = c(20L, 30L, 40L)
+
+        )
+
+    )
+
+    transformation = list(
+
+        data = list(
+
+            id = c("SYN-1", "SYN-2", "SYN-3")
+
+        )
+
+    )
+
+    candidate = .anon_public_constraint_dataset(
+
+        synthetic = synthetic,
+
+        selection = list(
+
+            output = c(
+                "id",
+                "age",
+                "income"
+            )
+
+        ),
+
+        preservation = preservation,
+
+        transformation = transformation
+
+    )
+
+    expect_identical(
+
+        names(candidate),
+
+        c("id", "age", "income")
+
+    )
+
+    expect_equal(
+
+        nrow(candidate),
+
+        3
+
+    )
+
+    expect_identical(
+
+        candidate$age,
+
+        preservation$data$age
+
+    )
+
+    expect_identical(
+
+        candidate$id,
+
+        transformation$data$id
+
+    )
+
+})

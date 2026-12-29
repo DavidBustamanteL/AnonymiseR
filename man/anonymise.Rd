@@ -26,7 +26,9 @@ anonymise(
   compositions = list(),
   totals = 1,
   missing_method = "independent",
-  missing_predictors = NULL
+  missing_predictors = NULL,
+  constraint_rules = list(),
+  constraint_config = list()
 )
 }
 \arguments{
@@ -86,8 +88,10 @@ structure.}
 \item{missing}{Character string specifying the requested
 missing-value handling strategy.}
 
-\item{constraints}{Optional list containing data
-constraints.}
+\item{constraints}{Named list containing variable-specific
+structural constraints. Supported restrictions include
+minimum values, maximum values, integer requirements and
+allowed values.}
 
 \item{privacy}{Character string specifying the requested
 privacy framework.}
@@ -127,6 +131,22 @@ transformed components.}
 predictors for conditional missingness generation.
 Each list element identifies a synthetic target variable
 and its corresponding synthetic predictor variables.}
+
+\item{constraint_rules}{Named list containing cross-variable
+structural rules, including relational constraints,
+accounting identities, conditional constraints and
+compositional totals. Deterministic repair must be
+explicitly requested and may only modify statistically
+synthetic variables.}
+
+\item{constraint_config}{Optional named list configuring
+constraint enforcement. Supported arguments include
+\code{max_batches}, \code{batch_factor}, \code{tolerance},
+\code{missing} and \code{on_failure}.
+The missing-value policy may be \code{"fail"} or
+\code{"ignore"}. Failure behaviour may be \code{"error"}
+or \code{"failed"}. The latter returns a failed generation
+result without releasing an invalid dataset.}
 }
 \value{
 An object of class anonymiser containing the
