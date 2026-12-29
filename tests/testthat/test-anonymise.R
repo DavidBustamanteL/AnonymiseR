@@ -14441,3 +14441,1480 @@ test_that("Final structure validation respects the configured constraint policy"
     )
 
 })
+
+
+#### 62. Comprehensive Public Generation Integration ####
+
+###### 62.1. Combined Selective Generation ####
+
+test_that("Public generation integrates all selection actions", {
+
+    data = public_generation_test_data()
+
+    data$salary = ifelse(
+
+        data$gender == "A",
+
+        1050.5,
+
+        2050.5
+
+    )
+
+    data$id = paste0(
+
+        "SYN-",
+
+        seq_len(nrow(data))
+
+    )
+
+    data$excluded_value = rep(
+
+        c("X", "Y"),
+
+        length.out = nrow(data)
+
+    )
+
+    original = data
+
+    result = anonymise(
+
+        data = data,
+
+        n = 180,
+
+        variables = c(
+            "income",
+            "height",
+            "children",
+            "employed"
+        ),
+
+        preserve = "gender",
+
+        exclude = "excluded_value",
+
+        transform = list(
+
+            salary = list(
+
+                method = "round",
+
+                digits = -2
+
+            ),
+
+            id = list(
+
+                method = "synthetic_id"
+
+            )
+
+        ),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_equal(
+
+        nrow(result$data),
+
+        180
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        setdiff(
+
+            names(data),
+
+            "excluded_value"
+
+        )
+
+    )
+
+    expect_false(
+
+        "excluded_value" %in% names(result$data)
+
+    )
+
+    expect_identical(
+
+        levels(result$data$gender),
+
+        levels(data$gender)
+
+    )
+
+    expect_equal(
+
+        result$data$salary,
+
+        ifelse(
+
+            result$data$gender == "A",
+
+            1100,
+
+            2100
+
+        )
+
+    )
+
+    expect_type(
+
+        result$data$id,
+
+        "character"
+
+    )
+
+    expect_equal(
+
+        length(unique(result$data$id)),
+
+        180
+
+    )
+
+    expect_false(
+
+        any(result$data$id %in% data$id)
+
+    )
+
+    expect_equal(
+
+        result$metadata$p_transformed,
+
+        2
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$final_structure$valid
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$final_structure$complete
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 62.2. Conditional Generation and Preservation ####
+
+test_that("Conditional generation preserves group alignment", {
+
+    data = public_generation_test_data()
+
+    data = data[
+
+        ,
+
+        c("gender", "income"),
+
+        drop = FALSE
+
+    ]
+
+    data$income =
+
+        data$income +
+
+        ifelse(
+
+            data$gender == "B",
+
+            50000,
+
+            0
+
+        )
+
+    original = data
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        variables = "income",
+
+        preserve = "gender",
+
+        method = "conditional",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_equal(
+
+        nrow(result$data),
+
+        200
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        names(data)
+
+    )
+
+    expect_identical(
+
+        levels(result$data$gender),
+
+        levels(data$gender)
+
+    )
+
+    group_means = tapply(
+
+        result$data$income,
+
+        result$data$gender,
+
+        mean,
+
+        na.rm = TRUE
+
+    )
+
+    expect_true(
+
+        all(is.finite(group_means))
+
+    )
+
+    expect_gt(
+
+        unname(group_means["B"]),
+
+        unname(group_means["A"])
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$final_structure$valid
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$final_structure$complete
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 62.3. Independent Missingness and Variable Selection ####
+
+test_that("Independent missingness respects variable selection", {
+
+    data = public_generation_test_data()
+
+    missing_rows = seq(
+
+        from = 1,
+
+        to = nrow(data),
+
+        by = 3
+
+    )
+
+    data$income[missing_rows] = NA_real_
+
+    original = data
+
+    result = anonymise(
+
+        data = data,
+
+        n = 180,
+
+        variables = c(
+            "income",
+            "children",
+            "employed"
+        ),
+
+        preserve = "gender",
+
+        exclude = "height",
+
+        method = "independent",
+
+        missing_method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_equal(
+
+        nrow(result$data),
+
+        180
+
+    )
+
+    expect_true(
+
+        anyNA(result$data$income)
+
+    )
+
+    expect_false(
+
+        all(is.na(result$data$income))
+
+    )
+
+    expect_false(
+
+        anyNA(result$data$gender)
+
+    )
+
+    expect_false(
+
+        anyNA(result$data$children)
+
+    )
+
+    expect_false(
+
+        anyNA(result$data$employed)
+
+    )
+
+    expect_false(
+
+        "height" %in% names(result$data)
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$missingness_generated
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$final_structure$valid
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 62.4. Joint Missingness and Final Structure ####
+
+test_that("Joint missingness preserves shared missingness patterns", {
+
+    data = public_generation_test_data()
+
+    missing_rows = seq(
+
+        from = 1,
+
+        to = nrow(data),
+
+        by = 3
+
+    )
+
+    data$income[missing_rows] = NA_real_
+
+    data$height[missing_rows] = NA_real_
+
+    original = data
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        missing_method = "joint",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_equal(
+
+        nrow(result$data),
+
+        200
+
+    )
+
+    expect_identical(
+
+        is.na(result$data$income),
+
+        is.na(result$data$height)
+
+    )
+
+    expect_true(
+
+        anyNA(result$data$income)
+
+    )
+
+    expect_false(
+
+        all(is.na(result$data$income))
+
+    )
+
+    expect_false(
+
+        anyNA(result$data$gender)
+
+    )
+
+    expect_false(
+
+        anyNA(result$data$children)
+
+    )
+
+    expect_false(
+
+        anyNA(result$data$employed)
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$final_structure$valid
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$final_structure$complete
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 62.5. Conditional Missingness and Synthetic Predictors ####
+
+test_that("Conditional missingness integrates synthetic predictors", {
+
+    data = public_generation_test_data()
+
+    employed_rows = which(data$employed)
+
+    missing_rows = employed_rows[
+
+        seq(
+
+            from = 1,
+
+            to = length(employed_rows),
+
+            by = 2
+
+        )
+
+    ]
+
+    data$income[missing_rows] = NA_real_
+
+    original = data
+
+    result = anonymise(
+
+        data = data,
+
+        n = 300,
+
+        method = "independent",
+
+        missing_method = "conditional",
+
+        missing_predictors = list(
+
+            income = "employed"
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_equal(
+
+        nrow(result$data),
+
+        300
+
+    )
+
+    expect_true(
+
+        anyNA(result$data$income)
+
+    )
+
+    expect_false(
+
+        all(is.na(result$data$income))
+
+    )
+
+    expect_false(
+
+        anyNA(result$data$employed)
+
+    )
+
+    expect_type(
+
+        result$data$employed,
+
+        "logical"
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$missingness_generated
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$final_structure$valid
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 62.6. Compositional Generation and Missingness ####
+
+test_that("Compositional missingness preserves valid totals", {
+
+    set.seed(123)
+
+    share_a = runif(
+
+        300,
+
+        min = 0.1,
+
+        max = 0.8
+
+    )
+
+    share_b = (1 - share_a) * runif(
+
+        300,
+
+        min = 0.1,
+
+        max = 0.9
+
+    )
+
+    data = data.frame(
+
+        share_a = share_a,
+
+        share_b = share_b,
+
+        share_c = 1 - share_a - share_b
+
+    )
+
+    missing_rows = seq(
+
+        from = 1,
+
+        to = nrow(data),
+
+        by = 4
+
+    )
+
+    data[missing_rows, ] = NA_real_
+
+    original = data
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        compositions = list(
+
+            shares = c(
+                "share_a",
+                "share_b",
+                "share_c"
+            )
+
+        ),
+
+        totals = 1,
+
+        missing_method = "joint",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_equal(
+
+        nrow(result$data),
+
+        200
+
+    )
+
+    missing_counts = rowSums(
+
+        is.na(result$data)
+
+    )
+
+    expect_true(
+
+        all(missing_counts %in% c(0, 3))
+
+    )
+
+    expect_true(
+
+        any(missing_counts == 3)
+
+    )
+
+    expect_true(
+
+        any(missing_counts == 0)
+
+    )
+
+    observed = result$data[
+
+        missing_counts == 0,
+
+        ,
+
+        drop = FALSE
+
+    ]
+
+    expect_true(
+
+        all(as.matrix(observed) >= 0)
+
+    )
+
+    expect_equal(
+
+        unname(rowSums(observed)),
+
+        rep(1, nrow(observed)),
+
+        tolerance = 1e-8
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$final_structure$valid
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$final_structure$complete
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 62.7. Structural Constraint Integration ####
+
+test_that("Structural constraints remain satisfied in the final dataset", {
+
+    data = public_generation_test_data()
+
+    original = data
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        constraints = list(
+
+            children = list(
+
+                min = 0,
+
+                max = 4,
+
+                integer = TRUE
+
+            ),
+
+            income = list(
+
+                min = 0
+
+            )
+
+        ),
+
+        missing_method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_equal(
+
+        nrow(result$data),
+
+        200
+
+    )
+
+    expect_true(
+
+        all(result$data$children >= 0)
+
+    )
+
+    expect_true(
+
+        all(result$data$children <= 4)
+
+    )
+
+    expect_true(
+
+        all(
+
+            result$data$children ==
+
+                floor(result$data$children)
+
+        )
+
+    )
+
+    expect_true(
+
+        all(result$data$income >= 0)
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$constraints_enforced
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$final_structure$valid
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$final_structure$complete
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 62.8. Structural Constraint Failure ####
+
+test_that("Unsatisfiable constraints prevent successful generation", {
+
+    data = data.frame(
+
+        value_a = rep(2.5, 100),
+
+        value_b = rep(3.5, 100)
+
+    )
+
+    original = data
+
+    result = anonymise(
+
+        data = data,
+
+        n = 100,
+
+        method = "independent",
+
+        constraint_rules = list(
+
+            impossible_total = list(
+
+                type = "sum",
+
+                components = c(
+                    "value_a",
+                    "value_b"
+                ),
+
+                total = 1,
+
+                repair = FALSE
+
+            )
+
+        ),
+
+        constraint_config = list(
+
+            max_batches = 1L,
+
+            on_failure = "failed"
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "failed"
+
+    )
+
+    expect_null(
+
+        result$data
+
+    )
+
+    expect_false(
+
+        result$metadata$generation_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$final_structure_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+
+    )
+
+})
+
+
+###### 62.9. Partial Generation and Identifier Protection ####
+
+test_that("Partial generation maintains identifier protection", {
+
+    data = public_generation_test_data()
+
+    data$id = seq_len(nrow(data))
+
+    original = data
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "partially_generated"
+
+    )
+
+    expect_equal(
+
+        nrow(result$data),
+
+        200
+
+    )
+
+    expect_false(
+
+        "id" %in% names(result$data)
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        setdiff(names(data), "id")
+
+    )
+
+    expect_true(
+
+        result$generation$diagnostics$final_structure$valid
+
+    )
+
+    expect_false(
+
+        result$generation$diagnostics$final_structure$complete
+
+    )
+
+    expect_false(
+
+        result$metadata$generation_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 62.10. Incompatible Generation Specifications ####
+
+test_that("Incompatible generation specifications are rejected", {
+
+    data = public_generation_test_data()
+
+    original = data
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            n = nrow(data) + 1L,
+
+            preserve = "gender",
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        ),
+
+        class = "anonymiser_error"
+
+    )
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            n = 100,
+
+            preserve = "gender",
+
+            missing_method = "conditional",
+
+            missing_predictors = list(
+
+                income = "gender"
+
+            ),
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        ),
+
+        class = "anonymiser_error"
+
+    )
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            n = 100,
+
+            variables = "income",
+
+            exclude = "income",
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        ),
+
+        class = "anonymiser_error"
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+
+    )
+
+})
+
+
+###### 62.11. Complete Generation Reproducibility ####
+
+test_that("Integrated generation is reproducible and preserves RNG state", {
+
+    data = public_generation_test_data()
+
+    data$income[seq(1, nrow(data), by = 4)] = NA_real_
+
+    original = data
+
+    set.seed(987)
+
+    original_rng = .Random.seed
+
+    original_rng_kind = RNGkind()
+
+    execute = function() {
+
+        anonymise(
+
+            data = data,
+
+            n = 180,
+
+            preserve = "gender",
+
+            transform = list(
+
+                height = list(
+
+                    method = "round",
+
+                    digits = 0
+
+                )
+
+            ),
+
+            method = "independent",
+
+            missing_method = "joint",
+
+            constraints = list(
+
+                children = list(
+
+                    min = 0,
+
+                    integer = TRUE
+
+                )
+
+            ),
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+    }
+
+    first = execute()
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_rng
+
+    )
+
+    expect_identical(
+
+        RNGkind(),
+
+        original_rng_kind
+
+    )
+
+    second = execute()
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_rng
+
+    )
+
+    expect_identical(
+
+        RNGkind(),
+
+        original_rng_kind
+
+    )
+
+    expect_identical(
+
+        first$data,
+
+        second$data
+
+    )
+
+    expect_identical(
+
+        first$generation$status,
+
+        second$generation$status
+
+    )
+
+    expect_identical(
+
+        first$generation$status,
+
+        "generated"
+
+    )
+
+    expect_true(
+
+        first$generation$diagnostics$final_structure$valid
+
+    )
+
+    expect_true(
+
+        second$generation$diagnostics$final_structure$valid
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(first)
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(second)
+
+    )
+
+})

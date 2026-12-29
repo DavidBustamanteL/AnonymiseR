@@ -1388,3 +1388,20 @@
 * Prevented structurally invalid datasets from being returned as successful generation results.
 * Expanded internal and public integration tests.
 * Full test suite: 6,222 passing tests and no failures, warnings or skipped tests.
+
+
+### 20B.9. Comprehensive Testing
+
+* Completed Stage 20B: Selective Anonymisation and Structural Integration.
+* Added comprehensive end-to-end public generation integration tests.
+* Verified complete and partial synthetic generation.
+* Verified combined synthetic, preserved, excluded, transformed and replaced variables.
+* Validated preserved-variable alignment and conditional generation.
+* Tested independent, joint and conditional missingness integration.
+* Verified compositional missingness and preservation of compositional totals.
+* Tested structural constraint integration and failure behaviour.
+* Verified rejection of incompatible generation specifications.
+* Verified original dataset preservation.
+* Confirmed reproducibility and random number generator state preservation.
+* Successfully executed the complete package test suite.
+* Full test suite: 6,334 passing tests.
