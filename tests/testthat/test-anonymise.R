@@ -191,7 +191,11 @@ test_that("The public function has the expected arguments", {
             "missing_method",
             "missing_predictors",
             "constraint_rules",
-            "constraint_config"
+            "constraint_config",
+            "assess_utility",
+            "utility_variables",
+            "utility_weights",
+            "utility_allow_partial"
         )
 
     )
@@ -4026,7 +4030,8 @@ test_that("Public generation does not authorise external release", {
         generate = TRUE,
         n = 100,
         seed = 123,
-        warn = FALSE
+        warn = FALSE,
+        assess_utility = FALSE
     )
 
     expect_false(
@@ -7998,7 +8003,7 @@ test_that("Generation completion does not imply privacy or export eligibility", 
 
     expect_false(result$metadata$privacy_assessment_complete)
 
-    expect_false(result$metadata$utility_assessment_complete)
+    expect_true(result$metadata$utility_assessment_complete)
 
     expect_false(result$metadata$export_eligible)
 
@@ -8061,7 +8066,6 @@ test_that("Planning mode does not claim completed generation", {
 
 
 #### 53. Comprehensive Public Generation Integration ####
-
 
 ###### 53.1. Comprehensive Integration Test Data ####
 
@@ -9684,7 +9688,7 @@ test_that("Complete multivariate generation maintains public privacy boundaries"
 
     )
 
-    expect_false(
+    expect_true(
 
         result$metadata$utility_assessment_complete
 
@@ -15914,6 +15918,831 @@ test_that("Integrated generation is reproducible and preserves RNG state", {
     expect_true(
 
         .anon_validate_generated_result(second)
+
+    )
+
+})
+
+
+#### 63. Automatic Statistical Utility Assessment ####
+
+###### 63.1. Automatic Utility Integration ####
+
+test_that("Public generation automatically assesses statistical utility", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_true(
+
+        result$utility$performed
+
+    )
+
+    expect_true(
+
+        result$utility$requested
+
+    )
+
+    expect_s3_class(
+
+        result$utility$univariate$variables,
+
+        "data.frame"
+
+    )
+
+    expect_true(
+
+        is.list(result$utility$distributional)
+
+    )
+
+    expect_true(
+
+        is.list(result$utility$multivariate)
+
+    )
+
+    expect_true(
+
+        is.list(result$utility$missing_dependence)
+
+    )
+
+    expect_s3_class(
+
+        result$utility$missingness,
+
+        "data.frame"
+
+    )
+
+    expect_true(
+
+        .anon_public_utility_score_available(
+
+            result$utility$overall
+
+        )
+
+    )
+
+    expect_equal(
+
+        result$utility$diagnostics$variable_coverage,
+
+        1
+
+    )
+
+    expect_true(
+
+        result$generation$utility$performed
+
+    )
+
+    expect_true(
+
+        result$metadata$utility_score_available
+
+    )
+
+    expect_equal(
+
+        result$metadata$utility_score,
+
+        result$utility$overall$score
+
+    )
+
+    expect_false(
+
+        result$privacy$assessment_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 63.2. Existing Statistical Utility Engine Integration ####
+
+test_that("Public utility agrees with the existing statistical utility engine", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    direct = .anon_assess_statistical_utility(
+
+        original = data,
+
+        synthetic = result$data,
+
+        distribution_config =
+
+            .anon_utility_distribution_config(
+
+                allow_partial_score = TRUE
+
+            )
+
+    )
+
+    expect_equal(
+
+        result$utility$overall$score,
+
+        direct$overall$score
+
+    )
+
+    expect_equal(
+
+        result$utility$overall$components,
+
+        direct$overall$components
+
+    )
+
+    expect_equal(
+
+        result$utility$univariate$summary,
+
+        direct$univariate$summary
+
+    )
+
+})
+
+
+###### 63.3. Explicit Utility Disabling ####
+
+test_that("Automatic statistical utility may be disabled", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        assess_utility = FALSE,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_identical(
+
+        result$utility$status,
+
+        "disabled"
+
+    )
+
+    expect_false(
+
+        result$utility$performed
+
+    )
+
+    expect_false(
+
+        result$metadata$utility_assessment_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$utility_score_available
+
+    )
+
+    expect_null(
+
+        result$utility$overall
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 63.4. Custom Utility Weights ####
+
+test_that("Public utility supports custom component weights", {
+
+    weights = c(
+
+        distributional = 0.30,
+
+        dependence = 0.50,
+
+        missingness = 0.10,
+
+        missing_dependence = 0.10
+
+    )
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 200,
+
+        method = "independent",
+
+        utility_weights = weights,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    components = result$utility$overall$components
+
+    expect_equal(
+
+        result$specification$utility_weights,
+
+        weights
+
+    )
+
+    expect_equal(
+
+        components$weight,
+
+        unname(weights[components$component])
+
+    )
+
+    expect_true(
+
+        result$utility$performed
+
+    )
+
+})
+
+
+###### 63.5. Selective Utility Assessment ####
+
+test_that("Utility assessment supports a restricted variable scope", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 200,
+
+        method = "independent",
+
+        utility_variables = "income",
+
+        utility_allow_partial = TRUE,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$utility$diagnostics$requested,
+
+        "income"
+
+    )
+
+    expect_identical(
+
+        result$utility$diagnostics$compared,
+
+        "income"
+
+    )
+
+    expect_equal(
+
+        result$utility$diagnostics$variable_coverage,
+
+        1
+
+    )
+
+    expect_identical(
+
+        result$utility$overall$status,
+
+        "partial"
+
+    )
+
+    expect_false(
+
+        result$utility$assessment_complete
+
+    )
+
+    expect_true(
+
+        result$metadata$utility_score_available
+
+    )
+
+    expect_gt(
+
+        ncol(result$data),
+
+        1
+
+    )
+
+})
+
+
+###### 63.6. Strict Utility Assessment ####
+
+test_that("Strict utility assessment rejects incomplete overall scores", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 200,
+
+        method = "independent",
+
+        utility_variables = "income",
+
+        utility_allow_partial = FALSE,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_true(
+
+        result$utility$performed
+
+    )
+
+    expect_false(
+
+        result$utility$assessment_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$utility_score_available
+
+    )
+
+    expect_true(
+
+        is.na(result$utility$overall$score)
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+})
+
+
+###### 63.7. Partial Generation Utility Assessment ####
+
+test_that("Utility assessment records incomplete generation coverage", {
+
+    data = public_generation_test_data()
+
+    data$id = seq_len(nrow(data))
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "partially_generated"
+
+    )
+
+    expect_true(
+
+        result$utility$performed
+
+    )
+
+    expect_true(
+
+        "id" %in% result$utility$diagnostics$omitted
+
+    )
+
+    expect_false(
+
+        "id" %in% result$utility$diagnostics$compared
+
+    )
+
+    expect_lt(
+
+        result$utility$diagnostics$variable_coverage,
+
+        1
+
+    )
+
+    expect_false(
+
+        result$utility$assessment_complete
+
+    )
+
+    expect_identical(
+
+        result$utility$overall$status,
+
+        "partial"
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 63.8. Unavailable Public Utility Assessment ####
+
+test_that("Unavailable generation prevents statistical utility assessment", {
+
+    data = data.frame(
+
+        id = 1:100
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_null(
+
+        result$data
+
+    )
+
+    expect_identical(
+
+        result$utility$status,
+
+        "unavailable"
+
+    )
+
+    expect_false(
+
+        result$utility$performed
+
+    )
+
+    expect_false(
+
+        result$utility$assessment_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$utility_score_available
+
+    )
+
+    expect_null(
+
+        result$utility$overall
+
+    )
+
+})
+
+
+###### 63.9. Default Selective Generation Utility Scope ####
+
+test_that("Preserved variables do not inflate default synthetic utility", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 200,
+
+        preserve = "gender",
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_false(
+
+        "gender" %in% result$utility$diagnostics$requested
+
+    )
+
+    expect_false(
+
+        "gender" %in% result$utility$diagnostics$compared
+
+    )
+
+    expect_true(
+
+        "gender" %in% names(result$data)
+
+    )
+
+    expect_identical(
+
+        result$utility$diagnostics$scope,
+
+        "synthetic"
+
+    )
+
+})
+
+
+###### 63.10. Explicit Preserved Variable Utility ####
+
+test_that("Preserved variables may contribute to explicit utility assessment", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 200,
+
+        preserve = "gender",
+
+        utility_variables = c("income", "gender"),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$utility$diagnostics$requested,
+
+        c("income", "gender")
+
+    )
+
+    expect_setequal(
+
+        result$utility$diagnostics$compared,
+
+        c("income", "gender")
+
+    )
+
+    expect_identical(
+
+        result$utility$diagnostics$scope,
+
+        "synthetic_and_preserved"
+
+    )
+
+    expect_true(
+
+        result$utility$performed
+
+    )
+
+})
+
+
+###### 63.11. Utility Assessment RNG Isolation ####
+
+test_that("Automatic utility does not alter synthetic generation or RNG state", {
+
+    data = public_generation_test_data()
+
+    original = data
+
+    set.seed(987)
+
+    original_rng = .Random.seed
+
+    assessed = anonymise(
+
+        data = data,
+
+        n = 100,
+
+        method = "independent",
+
+        assess_utility = TRUE,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_rng
+
+    )
+
+    unassessed = anonymise(
+
+        data = data,
+
+        n = 100,
+
+        method = "independent",
+
+        assess_utility = FALSE,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        assessed$data,
+
+        unassessed$data
+
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_rng
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+
+    )
+
+    expect_true(
+
+        assessed$utility$performed
+
+    )
+
+    expect_false(
+
+        unassessed$utility$performed
 
     )
 

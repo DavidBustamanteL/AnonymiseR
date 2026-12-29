@@ -28,7 +28,11 @@ anonymise(
   missing_method = "independent",
   missing_predictors = NULL,
   constraint_rules = list(),
-  constraint_config = list()
+  constraint_config = list(),
+  assess_utility = TRUE,
+  utility_variables = NULL,
+  utility_weights = NULL,
+  utility_allow_partial = TRUE
 )
 }
 \arguments{
@@ -147,8 +151,41 @@ The missing-value policy may be \code{"fail"} or
 \code{"ignore"}. Failure behaviour may be \code{"error"}
 or \code{"failed"}. The latter returns a failed generation
 result without releasing an invalid dataset.}
+
+\item{assess_utility}{Logical indicating whether statistical
+utility should be assessed automatically after synthetic
+data generation. Defaults to \code{TRUE}. Statistical
+utility assessment does not establish disclosure protection
+or authorise external data sharing.}
+
+\item{utility_variables}{Optional character vector specifying
+the variables included in statistical utility assessment.
+By default, all variables selected for synthetic generation
+are assessed. Preserved variables may be included explicitly.
+Excluded and transformed variables, including replacement
+identifiers, are not eligible for this assessment.}
+
+\item{utility_weights}{Optional named numerical vector
+specifying the relative weights of statistical utility
+components: \code{distributional}, \code{dependence},
+\code{missingness} and \code{missing_dependence}.
+If NULL, the default statistical utility weights are used.}
+
+\item{utility_allow_partial}{Logical indicating whether an
+overall statistical utility score may be calculated when
+some requested components or variables are unavailable.
+Defaults to \code{TRUE}. Partial scores are explicitly
+identified and must not be interpreted as complete
+utility assessments.}
 }
 \value{
+An object of class \code{anonymiser} containing
+the generated dataset when available, validated
+specification, variable selection, statistical type
+classifications, generation diagnostics, statistical
+utility assessment, preliminary privacy assessment,
+structured warnings and processing metadata.
+
 An object of class anonymiser containing the
 validated specification, variable selection,
 statistical type classifications, generation status,
@@ -162,6 +199,63 @@ handling, statistical type detection and preliminary
 privacy diagnostics.
 }
 \details{
+AnonymiseR validates the requested anonymisation specification,
+identifies statistical variable types and constructs a
+preliminary privacy assessment.
+
+Synthetic generation is available through independent,
+Gaussian copula, conditional and complete multivariate
+generation methods where supported.
+
+If generate is FALSE, the function returns a planning
+result and the data component is NULL.
+
+If variables is NULL, all variables are selected for
+anonymisation unless explicitly preserved, excluded or
+transformed.
+
+If variables is supplied, unspecified variables are
+implicitly preserved unless another explicit action
+is assigned.
+
+Selective generation supports preserved-variable alignment,
+conditional generation, variable transformations, replacement
+identifiers and text placeholders.
+
+Synthetic missingness generation supports independent,
+joint and conditional missingness mechanisms, including
+coordinated missingness within compositional groups.
+
+Structural constraints are assessed and enforced according
+to the requested constraint specification. Invalid datasets
+are not returned as successful generation results.
+
+The final assembled dataset is validated for structural
+integrity, variable compatibility, sample size, selection
+completeness, preservation, transformation and applicable
+compositional and structural constraints.
+
+Statistical utility is assessed automatically following
+complete or partial synthetic generation unless explicitly
+disabled. Assessment includes univariate statistical
+comparisons, distributional utility, multivariate dependence,
+missingness utility and missingness dependence.
+
+Overall statistical utility scores range from zero to 100.
+Complete and partial utility assessments are distinguished,
+and unavailable components are explicitly reported.
+
+Incomplete, unavailable and failed generation outcomes
+are explicitly identified.
+
+Automatic econometric utility and disclosure-risk assessment
+are not yet integrated into the public execution pipeline.
+
+Statistical utility, preliminary privacy warnings and
+successful synthetic generation do not constitute a formal
+anonymity guarantee or approval for external disclosure.
+Returned diagnostic objects should remain local.
+
 The current development version validates an anonymisation
 specification and constructs a preliminary privacy
 assessment.

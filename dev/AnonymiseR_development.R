@@ -11145,6 +11145,126 @@ complete_analytical_utility$analytical$privacy
 complete_analytical_utility$analytical$assessment
 
 
+###### 9.56. Automatic Public Statistical Utility Assessment ####
+
+public_utility_result = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+public_utility_result$utility$status
+
+public_utility_result$utility$summary
+
+public_utility_result$utility$overall
+
+
+###### 9.57. Public Utility Component Scores ####
+
+public_utility_result$utility$overall$components
+
+public_utility_result$utility$diagnostics
+
+
+###### 9.58. Custom Public Statistical Utility Weights ####
+
+weighted_utility_result = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    utility_weights = c(
+
+        distributional = 0.30,
+
+        dependence = 0.50,
+
+        missingness = 0.10,
+
+        missing_dependence = 0.10
+
+    ),
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+weighted_utility_result$utility$overall
+
+
+###### 9.59. Selective Public Utility Assessment ####
+
+selective_public_utility = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    utility_variables = c(
+
+        "income",
+
+        "education"
+
+    ),
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+selective_public_utility$utility$diagnostics
+
+selective_public_utility$utility$overall
+
+
+###### 9.60. Disabled Public Utility Assessment ####
+
+disabled_public_utility = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    assess_utility = FALSE,
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+disabled_public_utility$utility$status
+
+
+###### 9.61. Automated Public Utility Integration Tests ####
+
+devtools::test(
+
+    filter = "^public-utility$"
+
+)
+
+
 #### 10. Privacy Assessment ####
 
 ###### 10.1. Disclosure-Risk Configuration ####

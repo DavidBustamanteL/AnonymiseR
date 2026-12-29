@@ -1276,7 +1276,7 @@
 * Full test suite: 5,894 passing assertions.
 
 
-### 20B.4. Variable Transformations
+### Stage 20B.4. Variable Transformations
 
 * Implemented public variable transformation execution.
 * Integrated numerical generalisation, rounding, clipping and categorical redaction.
@@ -1297,7 +1297,7 @@
 * Full test suite: 5,972 passing tests and no failures, warnings or skipped tests.
 
 
-### 20B.5. Identifier and Text Protection
+### Stage 20B.5. Identifier and Text Protection
 
 * Implemented public synthetic identifier generation.
 * Implemented sensitive text replacement using standard placeholders.
@@ -1319,7 +1319,7 @@
 * Full test suite: 6,052 passing tests and no failures, warnings or skipped tests.
 
 
-### 20B.6. Missingness Generation
+### Stage 20B.6. Missingness Generation
 
 * Integrated the existing missingness generation engine into the public anonymise() execution pipeline.
 * Integrated independent, joint and conditional missingness generation methods.
@@ -1344,7 +1344,7 @@
 * Full test suite: 6,090 passing tests and no failures, warnings or skipped tests.
 
 
-### 20B.7. Structural Constraint Integration
+### Stage 20B.7. Structural Constraint Integration
 
 * Integrated the existing Stage 16 constraint engine into the public anonymise() execution pipeline.
 * Integrated variable-specific minimum, maximum, integer and allowed-value constraints.
@@ -1373,7 +1373,7 @@
 * Full test suite: 6,136 passing tests and no failures, warnings or skipped tests.
 
 
-### 20B.8. Final Dataset Structure Validation
+### Stage 20B.8. Final Dataset Structure Validation
 
 * Implemented automatic validation of the final assembled dataset.
 * Validated synthetic sample sizes, column names and variable ordering.
@@ -1390,7 +1390,7 @@
 * Full test suite: 6,222 passing tests and no failures, warnings or skipped tests.
 
 
-### 20B.9. Comprehensive Testing
+### Stage 20B.9. Comprehensive Testing
 
 * Completed Stage 20B: Selective Anonymisation and Structural Integration.
 * Added comprehensive end-to-end public generation integration tests.
@@ -1405,3 +1405,30 @@
 * Confirmed reproducibility and random number generator state preservation.
 * Successfully executed the complete package test suite.
 * Full test suite: 6,334 passing tests.
+
+
+## Stage 20C — Automatic Utility and Privacy Assessment and S3 Integration
+
+### Stage 20C.1. Automatic Statistical Utility Assessment
+
+* Integrated the existing statistical utility engines into the public anonymise() workflow.
+* Introduced the dedicated utils_public_utility.R orchestration module.
+* Implemented automatic univariate and distributional utility assessment.
+* Integrated numerical and categorical statistical comparisons.
+* Integrated multivariate dependence utility.
+* Integrated missingness and missingness dependence utility.
+* Integrated overall weighted statistical utility scores.
+* Added configurable utility component weights.
+* Added configurable utility assessment scope.
+* Supported explicit inclusion of preserved variables in utility assessment.
+* Prevented preserved and replacement variables from inflating default synthetic utility scores.
+* Distinguished complete, partial, unavailable, disabled and failed utility assessments.
+* Added utility variable coverage and unavailable component diagnostics.
+* Supported explicit disabling of automatic utility assessment.
+* Integrated utility assessment results into public generation and processing metadata.
+* Extended public result integrity validation to cover utility assessment consistency.
+* Maintained separation between statistical utility, privacy assessment and export eligibility.
+* Verified reproducibility, RNG isolation and original dataset preservation.
+* Updated public function documentation and development examples.
+* Added dedicated public utility orchestration and integration tests.
+* Full test suite: 6,447 passing tests.
