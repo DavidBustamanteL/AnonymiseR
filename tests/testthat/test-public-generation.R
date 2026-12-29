@@ -6381,3 +6381,263 @@ test_that("Failed generation does not claim returned observations", {
     expect_false(result$fitted_models_retained)
 
 })
+
+
+#### 14. Public Selective Generation Integration ####
+
+
+###### 14.1. Selective Generation Metadata ####
+
+test_that("Selective metadata distinguishes generated and preserved variables", {
+
+    data = data.frame(
+
+        income = 1:10,
+
+        country = factor(
+
+            rep(c("A", "B"), 5)
+
+        ),
+
+        id = 1:10
+
+    )
+
+    selection = .anon_resolve_selection(
+
+        data = data,
+
+        preserve = "country",
+
+        exclude = "id"
+
+    )
+
+    result = .anon_public_selection_metadata(
+
+        selection = selection,
+
+        synthetic = "income",
+
+        preserved = "country",
+
+        returned = c("income", "country"),
+
+        n_requested = 10,
+
+        n_returned = 10,
+
+        status = "generated"
+
+    )
+
+    expect_true(result$complete)
+
+    expect_true(result$partially_synthetic_output)
+
+    expect_false(result$fully_synthetic_output)
+
+    expect_true(result$original_values_retained)
+
+    expect_true(result$preservation_explicit)
+
+    expect_true(result$excluded_protection_satisfied)
+
+    expect_equal(result$p_synthetic, 1)
+
+    expect_equal(result$p_preserved, 1)
+
+    expect_equal(result$p_returned, 2)
+
+    expect_identical(
+
+        result$variables$actual_action,
+
+        c("synthetic", "preserved", "excluded")
+
+    )
+
+})
+
+
+###### 14.2. Exclusion Protection Metadata ####
+
+test_that("Selective metadata detects unexpected excluded output", {
+
+    data = data.frame(
+
+        income = 1:10,
+
+        id = 1:10
+
+    )
+
+    selection = .anon_resolve_selection(
+
+        data = data,
+
+        exclude = "id"
+
+    )
+
+    result = .anon_public_selection_metadata(
+
+        selection = selection,
+
+        synthetic = "income",
+
+        preserved = character(0),
+
+        returned = c("income", "id"),
+
+        n_requested = 10,
+
+        n_returned = 10,
+
+        status = "generated"
+
+    )
+
+    expect_false(result$complete)
+
+    expect_false(
+
+        result$excluded_protection_satisfied
+
+    )
+
+})
+
+
+###### 14.3. Preserved Variable Preparation ####
+
+test_that("Preserved variables originate from consistently selected rows", {
+
+    data = data.frame(
+
+        country = factor(
+
+            rep(c("A", "B", "C"), 10)
+
+        ),
+
+        year = rep(
+
+            2020:2022,
+
+            10
+
+        )
+
+    )
+
+    set.seed(123)
+
+    result = .anon_prepare_public_preserved_data(
+
+        original = data,
+
+        variables = c("country", "year"),
+
+        n = 20
+
+    )
+
+    expect_identical(
+
+        names(result),
+
+        c("country", "year")
+
+    )
+
+    expect_length(result$country, 20)
+
+    expect_length(result$year, 20)
+
+    expect_true(
+
+        all(
+
+            as.integer(result$country) + 2019L ==
+
+                result$year
+
+        )
+
+    )
+
+    expect_identical(
+
+        levels(result$country),
+
+        levels(data$country)
+
+    )
+
+})
+
+
+###### 14.4. Unavailable Selective Synthetic Output ####
+
+test_that("Unavailable generation does not return preserved-only datasets", {
+
+    original = data.frame(
+
+        id = 1:10,
+
+        country = factor(
+
+            rep(c("A", "B"), 5)
+
+        )
+
+    )
+
+    selection = .anon_resolve_selection(
+
+        data = original,
+
+        preserve = "country"
+
+    )
+
+    result = .anon_integrate_public_selection(
+
+        result = list(
+
+            data = NULL,
+
+            generation = list(
+
+                status = "not_generated",
+
+                diagnostics = list()
+
+            )
+
+        ),
+
+        original = original,
+
+        selection = selection,
+
+        n = 10
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        selection_integration
+
+    expect_null(result$data)
+
+    expect_false(diagnostics$complete)
+
+    expect_false(diagnostics$original_values_retained)
+
+    expect_length(diagnostics$preserved, 0)
+
+    expect_equal(diagnostics$p_returned, 0)
+
+})

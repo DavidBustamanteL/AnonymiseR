@@ -961,8 +961,9 @@
 * Added 173 passing test assertions.
 * Full test suite: 4,635 passed, 0 failures, 0 warnings, 0 skipped.
 
+## Stage 20A — Public Generation Engine and Statistical Method Orchestration
 
-## Stage 20A.1 — Public Generation Architecture Review and Preparation
+### Stage 20A.1 — Public Generation Architecture Review and Preparation
 
 * Reviewed the existing public anonymise() architecture.
 * Reviewed generation argument validation and metadata construction.
@@ -975,7 +976,7 @@
 * Full test suite: 4,687 passed, 0 failures, 0 warnings, 0 skipped.
 
 
-## Stage 20A.2 — Complete Generation Orchestration
+### Stage 20A.2 — Complete Generation Orchestration
 
 * Extended the central public generation execution engine.
 * Implemented comprehensive generated output integrity assessment.
@@ -999,7 +1000,7 @@
 * Full test suite: 4,777 passed, 0 failures, 0 warnings, 0 skipped.
 
 
-## Stage 20A.3 — Automatic Variable-Type Integration
+### Stage 20A.3 — Automatic Variable-Type Integration
 
 * Integrated automatic statistical variable-type detection into public generation.
 * Integrated manual statistical type overrides.
@@ -1030,7 +1031,7 @@
 * Full test suite: 4,934 passed, 0 failures, 0 warnings, 0 skipped.
 
 
-## Stage 20A.4 — Automatic Distribution Selection
+### Stage 20A.4 — Automatic Distribution Selection
 
 * Integrated existing statistical distribution fitting into public generation diagnostics.
 * Integrated automatic reference distribution selection.
@@ -1055,7 +1056,7 @@
 * Full test suite: 4,995 passed, 0 failures, 0 warnings, 0 skipped.
 
 
-## Stage 20A.5 — Bayesian Categorical Generation
+### Stage 20A.5 — Bayesian Categorical Generation
 
 * Integrated existing Bayesian categorical generation into the public anonymise() interface.
 * Added explicit Dirichlet-Categorical and Beta-Bernoulli method specifications.
@@ -1085,7 +1086,7 @@
 * Full test suite: 5,070 passed, 0 failures, 0 warnings, 0 skipped.
 
 
-## Stage 20A.6 — Compositional Data Generation
+### Stage 20A.6 — Compositional Data Generation
 
 * Integrated existing Dirichlet compositional generation into the public generation integrity framework.
 * Implemented comprehensive public composition-group validation.
@@ -1188,7 +1189,6 @@
 
 ### Stage 20A.11 — Comprehensive Integration Testing
 
-* Completed Stage 20A — Public Generation Engine and Statistical Method Orchestration.
 * Implemented comprehensive end-to-end public generation integration tests.
 * Validated combined numerical, categorical, ordinal, temporal and compositional generation.
 * Validated simultaneous explicit distribution overrides and Bayesian categorical generation.
@@ -1204,3 +1204,28 @@
 * Verified generation privacy boundaries and export restrictions.
 * Added 142 passing test assertions.
 * Full test suite: 5,643 passing assertions.
+
+
+## Stage 20B — Selective Anonymisation and Structural Integration
+
+### Stage 20B.1 — Selective Variable Anonymisation
+
+* Integrated selective variable anonymisation into the public generation workflow.
+* Implemented explicit variable exclusion during synthetic generation.
+* Implemented explicitly authorised original variable preservation for independent generation.
+* Integrated synthetic and preserved variables into a common output dataset.
+* Preserved requested output variable names and ordering.
+* Prevented unauthorised implicit preservation during generation.
+* Implemented initial preserved observation sampling without replacement.
+* Introduced consistent row selection across preserved variables.
+* Prevented preserved sample sizes from exceeding available original observations.
+* Implemented identifier preservation protection.
+* Distinguished fully synthetic and partially synthetic datasets.
+* Added variable-level metadata for synthetic, preserved, excluded and omitted variables.
+* Distinguished synthetic generation dimensions from complete returned dataset dimensions.
+* Integrated selective generation reproducibility and RNG state preservation.
+* Prevented preserved-only output when synthetic generation is unavailable.
+* Introduced explicit retained-original-value and disclosure assessment metadata.
+* Preserved planning-mode compatibility and export restrictions.
+* Added 85 passing test assertions.
+* Full test suite: 5,728 passing assertions.

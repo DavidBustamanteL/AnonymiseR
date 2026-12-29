@@ -8749,6 +8749,155 @@ devtools::load_all()
 devtools::test()
 
 
+###### 8.265. Public Variable Exclusion ####
+
+excluded_result = anonymise(
+
+    data = example_data,
+
+    exclude = "id",
+
+    n = 250,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123
+
+)
+
+head(excluded_result$data)
+
+names(excluded_result$data)
+
+
+###### 8.266. Explicit Public Variable Selection ####
+
+selected_result = anonymise(
+
+    data = example_data,
+
+    variables = c(
+
+        "income",
+
+        "height"
+
+    ),
+
+    exclude = setdiff(
+
+        names(example_data),
+
+        c("income", "height")
+
+    ),
+
+    n = 250,
+
+    method = "copula",
+
+    generate = TRUE,
+
+    seed = 123
+
+)
+
+head(selected_result$data)
+
+
+###### 8.267. Explicit Public Variable Preservation ####
+
+preserved_result = anonymise(
+
+    data = example_data,
+
+    preserve = c(
+
+        "country",
+
+        "year"
+
+    ),
+
+    exclude = "id",
+
+    n = 250,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123
+
+)
+
+head(preserved_result$data)
+
+
+###### 8.268. Selective Generation Diagnostics ####
+
+preserved_result$generation$diagnostics$
+    selection_integration
+
+
+###### 8.269. Selective Variable Metadata ####
+
+preserved_result$generation$diagnostics$
+    selection_integration$variables
+
+
+###### 8.270. Fully and Partially Synthetic Output ####
+
+data.frame(
+
+    Dataset = c(
+
+        "Fully Synthetic",
+
+        "Partially Synthetic"
+
+    ),
+
+    Synthetic_Variables = c(
+
+        excluded_result$metadata$p_synthetic,
+
+        preserved_result$metadata$p_synthetic
+
+    ),
+
+    Preserved_Variables = c(
+
+        excluded_result$metadata$p_preserved,
+
+        preserved_result$metadata$p_preserved
+
+    ),
+
+    Original_Values_Retained = c(
+
+        excluded_result$metadata$original_values_retained,
+
+        preserved_result$metadata$original_values_retained
+
+    )
+
+)
+
+
+###### 8.271. Automated Selective Generation Tests ####
+
+devtools::test(
+    filter = "^public-generation$"
+)
+
+devtools::test(
+    filter = "^anonymise$"
+)
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####

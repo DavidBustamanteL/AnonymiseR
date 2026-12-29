@@ -309,6 +309,9 @@
 
     completion = generation$diagnostics$completion
 
+    selection = generation$diagnostics$
+        selection_integration
+
     metadata$n_generated = generation$n_generated
 
     metadata$p_generated = if (is.null(data)) {
@@ -321,33 +324,37 @@
 
     }
 
+    metadata$p_synthetic = selection$p_synthetic
+
+    metadata$p_preserved = selection$p_preserved
+
     metadata$generation_performed = generation$performed
 
     metadata$status = generation$status
 
     metadata$generation_complete =
 
-        isTRUE(completion$complete)
+        isTRUE(completion$complete) &&
 
-    metadata$returned_variables = if (is.null(data)) {
+        isTRUE(selection$complete)
 
-        character(0)
+    metadata$returned_variables = selection$returned
 
-    } else {
+    metadata$synthetic_variables = selection$synthetic
 
-        names(data)
+    metadata$returned_preserved_variables =
 
-    }
+        selection$preserved
 
-    metadata$omitted_output_variables = setdiff(
+    metadata$omitted_output_variables = selection$omitted
 
-        metadata$output_variables,
+    metadata$variable_coverage =
 
-        metadata$returned_variables
+        selection$variable_coverage
 
-    )
+    metadata$synthetic_variable_coverage =
 
-    metadata$variable_coverage = completion$variable_coverage
+        completion$variable_coverage
 
     metadata["requested_method"] = list(
 
@@ -381,11 +388,27 @@
 
     metadata$fully_synthetic_generated =
 
-        identical(generation$status, "generated") &&
+        metadata$generation_complete &&
 
-        isTRUE(completion$complete) &&
+        isTRUE(metadata$fully_synthetic_requested) &&
 
-        isTRUE(metadata$fully_synthetic_requested)
+        isTRUE(selection$fully_synthetic_output)
+
+    metadata$fully_synthetic_output =
+
+        selection$fully_synthetic_output
+
+    metadata$partially_synthetic_generated =
+
+        selection$partially_synthetic_output
+
+    metadata$original_values_retained =
+
+        selection$original_values_retained
+
+    metadata$preservation_disclosure_assessment_required =
+
+        selection$disclosure_assessment_required
 
     metadata$export_eligible = FALSE
 

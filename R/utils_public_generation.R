@@ -9,22 +9,58 @@
     compositions
 ) {
 
+    if (length(selection$implicit_preserve) > 0L) {
+
+        .anon_error(
+
+            message = paste(
+
+                "Implicit variable preservation is not",
+
+                "permitted during generation.",
+
+                "Specify preserved or excluded variables",
+
+                "explicitly."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    if (length(selection$transform) > 0L) {
+
+        .anon_error(
+
+            message = paste(
+
+                "Variable transformation execution",
+
+                "is not yet available."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
     if (
-
-        length(selection$preserve) > 0L ||
-
-        length(selection$exclude) > 0L ||
-
-        length(selection$transform) > 0L
-
+        length(selection$preserve) > 0L &&
+        !identical(method, "independent")
     ) {
 
         .anon_error(
 
-            message = paste0(
+            message = paste(
 
-                "Selective variable handling is not yet ",
-                "available for public generation."
+                "Preserved variable integration currently",
+
+                "requires independent generation."
 
             ),
 
@@ -38,10 +74,11 @@
 
         .anon_error(
 
-            message = paste0(
+            message = paste(
 
-                "At least one variable must be ",
-                "selected for generation."
+                "At least one variable must be selected",
+
+                "for synthetic generation."
 
             ),
 
@@ -64,19 +101,17 @@
     }
 
     if (
-
         identical(method, "copula") &&
-
         length(compositions) > 0L
-
     ) {
 
         .anon_error(
 
-            message = paste0(
+            message = paste(
 
-                "Compositional generation is not available ",
-                "with the copula generation method."
+                "Compositional generation is not available",
+
+                "with the standalone Gaussian copula engine."
 
             ),
 
@@ -5899,7 +5934,19 @@
 
         fun = function() {
 
-            .anon_execute_public_generation_core(
+            .anon_validate_public_preservation(
+
+                data = data,
+
+                selection = selection,
+
+                n = arguments$n,
+
+                types = types
+
+            )
+
+            result = .anon_execute_public_generation_core(
 
                 data = data,
 
@@ -5915,6 +5962,36 @@
 
             )
 
+            result$generation =
+
+                .anon_reconcile_public_generation_metadata(
+
+                    generation = result$generation,
+
+                    data = result$data,
+
+                    requested = selection$anonymise,
+
+                    n = arguments$n,
+
+                    structure = arguments$structure,
+
+                    compositions = compositions
+
+                )
+
+            .anon_integrate_public_selection(
+
+                result = result,
+
+                original = data,
+
+                selection = selection,
+
+                n = arguments$n
+
+            )
+
         }
 
     )
@@ -5926,24 +6003,6 @@
             seed = seed,
 
             rng_kind = rng_kind
-
-        )
-
-    result$generation =
-
-        .anon_reconcile_public_generation_metadata(
-
-            generation = result$generation,
-
-            data = result$data,
-
-            requested = selection$anonymise,
-
-            n = arguments$n,
-
-            structure = arguments$structure,
-
-            compositions = compositions
 
         )
 
@@ -7685,4 +7744,597 @@
     generation$diagnostics$completion = completion
 
     generation
+}
+
+
+#### 16. Public Selective Generation Integration ####
+
+
+###### 16.1. Preserved Variable Execution Validation ####
+
+.anon_validate_public_preservation = function(
+    data,
+    selection,
+    n,
+    types = NULL
+) {
+
+    preserved = selection$preserve
+
+    if (length(preserved) == 0L) {
+
+        return(invisible(TRUE))
+
+    }
+
+    if (length(selection$implicit_preserve) > 0L) {
+
+        .anon_error(
+
+            message = paste(
+
+                "Original values must be explicitly",
+
+                "authorised for preservation."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    if (n > nrow(data)) {
+
+        .anon_error(
+
+            message = paste(
+
+                "The requested sample size exceeds the",
+
+                "available original observations for",
+
+                "preserved variable integration."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    plan = .anon_create_public_type_plan(
+
+        data = data[
+            ,
+            preserved,
+            drop = FALSE
+        ],
+
+        types = types
+
+    )
+
+    information = plan$variables
+
+    protected = information$variable[
+
+        information$type %in% "identifier" |
+
+            information$potential_identifier %in% TRUE
+
+    ]
+
+    if (length(protected) > 0L) {
+
+        .anon_error(
+
+            message = paste(
+
+                "Identifier preservation is not supported:",
+
+                paste(
+                    protected,
+                    collapse = ", "
+                )
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    invisible(TRUE)
+}
+
+
+###### 16.2. Preserved Variable Preparation ####
+
+.anon_prepare_public_preserved_data = function(
+    original,
+    variables,
+    n
+) {
+
+    if (length(variables) == 0L) {
+
+        return(list())
+
+    }
+
+    if (n > nrow(original)) {
+
+        .anon_error(
+
+            message = paste(
+
+                "Insufficient original observations",
+
+                "for variable preservation."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    indices = sample.int(
+
+        n = nrow(original),
+
+        size = n,
+
+        replace = FALSE
+
+    )
+
+    columns = setNames(
+
+        vector("list", length(variables)),
+
+        variables
+
+    )
+
+    for (variable in variables) {
+
+        reference = original[[variable]]
+
+        prepared = .anon_prepare_public_column(
+
+            values = reference[indices],
+
+            reference = reference,
+
+            n = n
+
+        )
+
+        if (!prepared$valid) {
+
+            .anon_error(
+
+                message = paste(
+
+                    "Unable to preserve variable:",
+
+                    variable
+
+                ),
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        columns[[variable]] = prepared$values
+
+    }
+
+    columns
+}
+
+
+###### 16.3. Selective Generation Metadata ####
+
+.anon_public_selection_metadata = function(
+    selection,
+    synthetic,
+    preserved,
+    returned,
+    n_requested,
+    n_returned,
+    status
+) {
+
+    variables = selection$selection
+
+    variables$returned =
+
+        variables$variable %in% returned
+
+    variables$actual_action = rep(
+
+        "not_returned",
+
+        nrow(variables)
+
+    )
+
+    variables$actual_action[
+
+        variables$variable %in%
+            selection$exclude
+
+    ] = "excluded"
+
+    variables$actual_action[
+
+        variables$variable %in%
+            synthetic
+
+    ] = "synthetic"
+
+    variables$actual_action[
+
+        variables$variable %in%
+            preserved
+
+    ] = "preserved"
+
+    excluded_protection_satisfied =
+
+        !any(
+            selection$exclude %in%
+                returned
+        )
+
+    complete =
+
+        identical(status, "generated") &&
+
+        n_returned == n_requested &&
+
+        identical(
+            returned,
+            selection$output
+        ) &&
+
+        excluded_protection_satisfied
+
+    list(
+
+        status = status,
+
+        complete = complete,
+
+        requested_synthetic = selection$anonymise,
+
+        requested_preserved = selection$preserve,
+
+        requested_excluded = selection$exclude,
+
+        requested_transformed = selection$transform,
+
+        implicit_preservation =
+            selection$implicit_preserve,
+
+        requested_output = selection$output,
+
+        synthetic = synthetic,
+
+        preserved = preserved,
+
+        excluded = selection$exclude,
+
+        transformed = character(0),
+
+        returned = returned,
+
+        omitted = setdiff(
+
+            selection$output,
+
+            returned
+
+        ),
+
+        n_requested = as.integer(n_requested),
+
+        n_returned = as.integer(n_returned),
+
+        p_requested = length(selection$output),
+
+        p_returned = length(returned),
+
+        p_synthetic = length(synthetic),
+
+        p_preserved = length(preserved),
+
+        variable_coverage = if (
+            length(selection$output) > 0L
+        ) {
+
+            length(
+                intersect(
+                    selection$output,
+                    returned
+                )
+            ) / length(selection$output)
+
+        } else {
+
+            NA_real_
+
+        },
+
+        fully_synthetic_output =
+
+            length(synthetic) > 0L &&
+
+            length(preserved) == 0L,
+
+        partially_synthetic_output =
+
+            length(synthetic) > 0L &&
+
+            length(preserved) > 0L,
+
+        original_values_retained =
+
+            length(preserved) > 0L,
+
+        preservation_explicit =
+
+            length(preserved) > 0L &&
+
+            length(selection$implicit_preserve) == 0L,
+
+        excluded_protection_satisfied =
+
+            excluded_protection_satisfied,
+
+        preserved_relationships_aligned =
+
+            length(preserved) > 0L,
+
+        cross_component_dependence_modelled = FALSE,
+
+        row_matching_information_retained = FALSE,
+
+        disclosure_assessment_required =
+
+            length(preserved) > 0L,
+
+        fitted_models_retained = FALSE,
+
+        local_only = TRUE,
+
+        variables = variables
+
+    )
+}
+
+
+###### 16.4. Selective Dataset Integration ####
+
+.anon_integrate_public_selection = function(
+    result,
+    original,
+    selection,
+    n
+) {
+
+    synthetic = if (is.data.frame(result$data)) {
+
+        names(result$data)
+
+    } else {
+
+        character(0)
+
+    }
+
+    preserved = character(0)
+
+    output = result$data
+
+    if (
+        is.data.frame(result$data) &&
+        nrow(result$data) > 0L
+    ) {
+
+        columns = as.list(result$data)
+
+        if (length(selection$preserve) > 0L) {
+
+            preserved_data =
+
+                .anon_prepare_public_preserved_data(
+
+                    original = original,
+
+                    variables = selection$preserve,
+
+                    n = nrow(result$data)
+
+                )
+
+            preserved = names(preserved_data)
+
+            columns = c(
+
+                columns,
+
+                preserved_data
+
+            )
+
+        }
+
+        unexpected = setdiff(
+
+            names(columns),
+
+            selection$output
+
+        )
+
+        if (length(unexpected) > 0L) {
+
+            .anon_error(
+
+                message = paste(
+
+                    "Unexpected variables detected during",
+
+                    "selective dataset integration."
+
+                ),
+
+                code = "ANON-G014"
+
+            )
+
+        }
+
+        ordered = selection$output[
+
+            selection$output %in%
+                names(columns)
+
+        ]
+
+        columns = columns[ordered]
+
+        output = structure(
+
+            columns,
+
+            class = "data.frame",
+
+            row.names = c(
+
+                NA_integer_,
+
+                -as.integer(
+                    nrow(result$data)
+                )
+
+            )
+
+        )
+
+        integrity = .anon_assess_generation_integrity(
+
+            data = output,
+
+            requested = selection$output,
+
+            n = n
+
+        )
+
+        if (!isTRUE(integrity$valid)) {
+
+            .anon_error(
+
+                message = paste(
+
+                    "Selective synthetic dataset failed",
+
+                    "final structural validation."
+
+                ),
+
+                code = "ANON-G014"
+
+            )
+
+        }
+
+    }
+
+    returned = if (is.data.frame(output)) {
+
+        names(output)
+
+    } else {
+
+        character(0)
+
+    }
+
+    n_returned = if (is.data.frame(output)) {
+
+        nrow(output)
+
+    } else {
+
+        0L
+
+    }
+
+    diagnostics = .anon_public_selection_metadata(
+
+        selection = selection,
+
+        synthetic = synthetic,
+
+        preserved = preserved,
+
+        returned = returned,
+
+        n_requested = n,
+
+        n_returned = n_returned,
+
+        status = result$generation$status
+
+    )
+
+    result["data"] = list(output)
+
+    result$generation$p_returned =
+
+        diagnostics$p_returned
+
+    result$generation$p_synthetic =
+
+        diagnostics$p_synthetic
+
+    result$generation$p_preserved =
+
+        diagnostics$p_preserved
+
+    result$generation$diagnostics$
+        original_records_retained =
+
+        diagnostics$original_values_retained
+
+    result$generation$diagnostics$completion$scope =
+
+        "synthetic_component"
+
+    result$generation$diagnostics$execution$scope =
+
+        "synthetic_component"
+
+    result$generation$diagnostics$
+        dataset_assembly$scope =
+
+        "synthetic_component"
+
+    result$generation$diagnostics$selection_integration =
+
+        diagnostics
+
+    result
 }

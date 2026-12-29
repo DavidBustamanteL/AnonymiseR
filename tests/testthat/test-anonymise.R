@@ -9485,9 +9485,9 @@ test_that("Unsupported execution combinations are rejected explicitly", {
 })
 
 
-###### 53.11. Selective Anonymisation Planning Boundary ####
+###### 53.11. Selective Anonymisation Planning Compatibility ####
 
-test_that("Selective anonymisation remains available for planning only", {
+test_that("Selective anonymisation planning remains available", {
 
     data = public_generation_test_data()
 
@@ -9532,6 +9532,8 @@ test_that("Selective anonymisation remains available for planning only", {
             data = data,
 
             preserve = "gender",
+
+            method = "conditional",
 
             generate = TRUE,
 
@@ -9620,5 +9622,636 @@ test_that("Complete multivariate generation maintains public privacy boundaries"
     expect_false(result$metadata$export_eligible)
 
     expect_null(generation$models)
+
+})
+
+
+#### 54. Public Selective Variable Anonymisation ####
+
+
+###### 54.1. Public Variable Exclusion ####
+
+test_that("Public generation excludes explicitly selected variables", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        exclude = c("gender", "employed"),
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        selection_integration
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        setdiff(
+
+            names(data),
+
+            c("gender", "employed")
+
+        )
+
+    )
+
+    expect_equal(nrow(result$data), 200)
+
+    expect_true(diagnostics$complete)
+
+    expect_true(diagnostics$excluded_protection_satisfied)
+
+    expect_true(result$metadata$fully_synthetic_generated)
+
+    expect_false(result$metadata$original_values_retained)
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 54.2. Explicit Synthetic Variable Selection ####
+
+test_that("Public generation synthesises only explicitly selected output variables", {
+
+    data = public_generation_test_data()
+
+    selected = c("income", "height")
+
+    result = anonymise(
+
+        data = data,
+
+        variables = selected,
+
+        exclude = setdiff(
+
+            names(data),
+
+            selected
+
+        ),
+
+        n = 200,
+
+        method = "copula",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        selected
+
+    )
+
+    expect_equal(ncol(result$data), 2)
+
+    expect_equal(nrow(result$data), 200)
+
+    expect_identical(
+
+        result$metadata$synthetic_variables,
+
+        selected
+
+    )
+
+    expect_true(result$metadata$fully_synthetic_generated)
+
+    expect_false(result$metadata$original_values_retained)
+
+})
+
+
+###### 54.3. Explicit Variable Preservation ####
+
+test_that("Public independent generation retains explicitly preserved variables", {
+
+    data = public_generation_test_data()
+
+    original = data
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = "gender",
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        selection_integration
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_equal(nrow(result$data), 200)
+
+    expect_identical(
+
+        names(result$data),
+
+        names(data)
+
+    )
+
+    expect_identical(
+
+        diagnostics$preserved,
+
+        "gender"
+
+    )
+
+    expect_true(
+
+        all(
+
+            as.character(result$data$gender) %in%
+
+                as.character(data$gender)
+
+        )
+
+    )
+
+    expect_identical(
+
+        levels(result$data$gender),
+
+        levels(data$gender)
+
+    )
+
+    expect_true(result$metadata$generation_complete)
+
+    expect_true(result$metadata$partially_synthetic_generated)
+
+    expect_false(result$metadata$fully_synthetic_generated)
+
+    expect_true(result$metadata$original_values_retained)
+
+    expect_true(diagnostics$preservation_explicit)
+
+    expect_false(
+
+        diagnostics$cross_component_dependence_modelled
+
+    )
+
+    expect_false(result$metadata$export_eligible)
+
+    expect_identical(data, original)
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 54.4. Combined Selection and Preservation ####
+
+test_that("Public generation combines synthetic preserved and excluded variables", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        variables = c("income", "height"),
+
+        preserve = "gender",
+
+        exclude = c("children", "employed"),
+
+        methods = list(
+
+            income = "normal"
+
+        ),
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        selection_integration
+
+    expect_identical(
+
+        names(result$data),
+
+        c("income", "height", "gender")
+
+    )
+
+    expect_equal(nrow(result$data), 150)
+
+    expect_equal(diagnostics$p_synthetic, 2)
+
+    expect_equal(diagnostics$p_preserved, 1)
+
+    expect_equal(diagnostics$p_returned, 3)
+
+    expect_equal(diagnostics$variable_coverage, 1)
+
+    expect_true(diagnostics$complete)
+
+    expect_true(diagnostics$excluded_protection_satisfied)
+
+    expect_true(diagnostics$partially_synthetic_output)
+
+    expect_identical(
+
+        result$metadata$returned_preserved_variables,
+
+        "gender"
+
+    )
+
+})
+
+
+###### 54.5. Implicit Preservation Protection ####
+
+test_that("Implicit preservation requires explicit execution authorisation", {
+
+    data = public_generation_test_data()
+
+    planned = anonymise(
+
+        data = data,
+
+        variables = "income",
+
+        generate = FALSE,
+
+        warn = FALSE
+
+    )
+
+    expect_true(
+
+        length(planned$selection$implicit_preserve) > 0L
+
+    )
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            variables = "income",
+
+            n = 100,
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 54.6. Preserved Identifier Protection ####
+
+test_that("Public selective generation prevents identifier preservation", {
+
+    data = public_generation_test_data()
+
+    data$id = seq_len(nrow(data))
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            preserve = "id",
+
+            n = 100,
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 54.7. Preserved Sample Size Protection ####
+
+test_that("Preserved variable integration does not silently resample observations", {
+
+    data = public_generation_test_data()
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            preserve = "gender",
+
+            n = nrow(data) + 1L,
+
+            method = "independent",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 54.8. Selective Generation Reproducibility ####
+
+test_that("Selective generation preserves reproducibility and caller RNG state", {
+
+    data = public_generation_test_data()
+
+    set.seed(456)
+
+    original_seed = .Random.seed
+
+    first = anonymise(
+
+        data = data,
+
+        preserve = "gender",
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_seed
+
+    )
+
+    second = anonymise(
+
+        data = data,
+
+        preserve = "gender",
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(first$data, second$data)
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_seed
+
+    )
+
+    expect_false(
+
+        first$generation$diagnostics$
+            selection_integration$
+                row_matching_information_retained
+
+    )
+
+})
+
+
+###### 54.9. Selective Generation Privacy Metadata ####
+
+test_that("Partial synthesis explicitly identifies retained original values", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        preserve = "gender",
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        selection_integration
+
+    expect_true(diagnostics$original_values_retained)
+
+    expect_true(diagnostics$disclosure_assessment_required)
+
+    expect_true(
+
+        result$generation$diagnostics$
+            original_records_retained
+
+    )
+
+    expect_true(
+
+        result$metadata$
+            preservation_disclosure_assessment_required
+
+    )
+
+    expect_false(
+
+        result$metadata$privacy_assessment_complete
+
+    )
+
+    expect_false(result$metadata$export_eligible)
+
+    expect_false(result$metadata$fully_synthetic_generated)
+
+    expect_true(result$metadata$partially_synthetic_generated)
+
+    expect_null(result$generation$models)
+
+})
+
+
+###### 54.10. Unavailable Selective Generation ####
+
+test_that("Selective generation does not release original values without synthetic output", {
+
+    data = data.frame(
+
+        id = seq_len(100),
+
+        country = factor(
+
+            rep(c("A", "B"), 50)
+
+        )
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = "country",
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_null(result$data)
+
+    expect_identical(
+
+        result$generation$status,
+
+        "not_generated"
+
+    )
+
+    expect_false(result$generation$performed)
+
+    expect_false(result$metadata$original_values_retained)
+
+    expect_false(result$metadata$partially_synthetic_generated)
+
+    expect_false(result$metadata$export_eligible)
+
+    expect_length(
+
+        result$metadata$returned_preserved_variables,
+
+        0
+
+    )
 
 })
