@@ -237,12 +237,27 @@ is used. These thresholds do not constitute formal privacy
 guarantees.}
 }
 \value{
-An object of class \code{anonymiser} containing
-the generated dataset when available, validated
-specification, variable selection, statistical type
-classifications, generation diagnostics, statistical
-utility assessment, preliminary privacy assessment,
-structured warnings and processing metadata.
+An object of class anonymiser containing the
+returned dataset, validated specification, variable
+selection, statistical type classifications, generation
+diagnostics, statistical and analytical utility assessments,
+privacy assessments, structured warnings, processing
+metadata and package version.
+
+The result architecture identifies the roles of the
+individual components and distinguishes the returned
+dataset from local diagnostic information.
+
+Result construction includes retention checks intended
+to prevent unnecessary storage of original datasets,
+fitted statistical models, individual distances and
+matching indices.
+
+The complete anonymiser object is intended for local use.
+The returned dataset is only a potential candidate for
+external disclosure. Neither successful generation nor
+completed utility and privacy assessments independently
+constitute authorisation for external data sharing.
 
 An object of class anonymiser containing the
 validated specification, variable selection,

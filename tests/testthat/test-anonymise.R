@@ -19211,3 +19211,190 @@ test_that("Public result validation rejects unauthorised release claims", {
     )
 
 })
+
+
+#### 67. Public Result Architecture ####
+
+###### 67.1. Public Planning Result Architecture ####
+
+test_that("Public planning returns the standard result architecture", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        generate = FALSE,
+
+        warn = FALSE
+
+    )
+
+    architecture = result$metadata$result_architecture
+
+    expect_s3_class(result, "anonymiser")
+
+    expect_length(names(result), 10L)
+
+    expect_identical(
+
+        names(result),
+
+        AnonymiseR:::.anon_public_result_components()
+
+    )
+
+    expect_null(result$data)
+
+    expect_false(architecture$data_available)
+
+    expect_false(architecture$generation_complete)
+
+    expect_false(architecture$data_export_candidate)
+
+    expect_true(architecture$retention$valid)
+
+    expect_true(architecture$retention$source_copy_checked)
+
+    expect_false(architecture$export_authorised)
+
+})
+
+
+###### 67.2. Public Generated Result Architecture ####
+
+test_that("Public generation returns consistent result architecture metadata", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 100,
+
+        seed = 123,
+
+        assess_utility = FALSE,
+
+        assess_privacy = FALSE,
+
+        warn = FALSE
+
+    )
+
+    architecture = result$metadata$result_architecture
+
+    expect_s3_class(result, "anonymiser")
+
+    expect_length(names(result), 10L)
+
+    expect_true(architecture$data_available)
+
+    expect_equal(architecture$n_returned, 100L)
+
+    expect_equal(
+
+        architecture$p_returned,
+
+        ncol(result$data)
+
+    )
+
+    expect_identical(
+
+        architecture$returned_variables,
+
+        names(result$data)
+
+    )
+
+    expect_identical(
+
+        architecture$generation_status,
+
+        result$generation$status
+
+    )
+
+    expect_true(architecture$generation_complete)
+
+    expect_true(architecture$reproducibility_available)
+
+    expect_true(architecture$retention$valid)
+
+    expect_true(architecture$retention$source_copy_checked)
+
+    expect_false(architecture$utility_assessment_complete)
+
+    expect_false(architecture$privacy_assessment_complete)
+
+    expect_false(architecture$complete_object_shareable)
+
+    expect_false(architecture$export_authorised)
+
+})
+
+
+###### 67.3. Public Assessment Architecture ####
+
+test_that("Public result architecture reflects completed assessments without authorising disclosure", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 100,
+
+        seed = 123,
+
+        assess_utility = TRUE,
+
+        assess_privacy = TRUE,
+
+        warn = FALSE
+
+    )
+
+    architecture = result$metadata$result_architecture
+
+    expect_identical(
+
+        architecture$utility_assessment_complete,
+
+        isTRUE(result$metadata$utility_assessment_complete)
+
+    )
+
+    expect_identical(
+
+        architecture$privacy_assessment_complete,
+
+        isTRUE(result$metadata$privacy_assessment_complete)
+
+    )
+
+    expect_identical(
+
+        architecture$release_status,
+
+        result$metadata$release_status
+
+    )
+
+    expect_true(architecture$diagnostics_local_only)
+
+    expect_true(architecture$retention$valid)
+
+    expect_false(architecture$complete_object_shareable)
+
+    expect_false(architecture$export_authorised)
+
+    expect_false(architecture$formal_privacy_guarantee)
+
+})

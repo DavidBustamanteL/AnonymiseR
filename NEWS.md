@@ -1508,3 +1508,20 @@
 * Updated public documentation and development examples.
 * Expanded public privacy orchestration and integration tests.
 * Full test suite: 6,762 passing tests.
+
+
+### Stage 20C.5. Final S3 Result Architecture
+
+* Finalised the standard ten-component `anonymiser` S3 result architecture.
+* Introduced versioned result architecture metadata and a structured component manifest.
+* Integrated result architecture construction into the public `anonymise()` function.
+* Distinguished returned datasets from local configuration and diagnostic information.
+* Implemented recursive diagnostic retention inspection.
+* Added protection against unnecessary retention of original datasets, fitted statistical models, individual distances, matching indices and environments.
+* Preserved legitimate aggregate diagnostics and explicitly requested original-derived output values.
+* Integrated generation, statistical utility, analytical utility, privacy and reproducibility information into the result architecture.
+* Established explicit boundaries between dataset availability, export candidacy and disclosure authorisation.
+* Preserved backward compatibility with the existing public interface and top-level S3 components.
+* Validated result serialisation and restoration.
+* Added dedicated internal and public-interface tests for result architecture and diagnostic retention.
+* Full test suite: 6,867 passing test expectations with no failures, warnings or skipped tests.

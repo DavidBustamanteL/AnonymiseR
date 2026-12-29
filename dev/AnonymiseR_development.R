@@ -12417,7 +12417,79 @@ devtools::test(
 )
 
 
-#### 11. Package Validation ####
+#### 11. Public Result Architecture ####
+
+###### 11.1. Standard Result Components ####
+
+names(public_analytical_result)
+
+AnonymiseR:::.anon_public_result_components()
+
+
+###### 11.2. Result Architecture Metadata ####
+
+public_analytical_result$metadata$result_architecture
+
+
+###### 11.3. Result Component Manifest ####
+
+public_analytical_result$metadata$result_architecture$components
+
+
+###### 11.4. Diagnostic Retention Inspection ####
+
+public_analytical_result$metadata$result_architecture$retention
+
+
+###### 11.5. Local Diagnostic Boundaries ####
+
+public_architecture =
+
+    public_analytical_result$metadata$result_architecture
+
+public_architecture$diagnostics_local_only
+
+public_architecture$data_export_candidate
+
+public_architecture$complete_object_shareable
+
+public_architecture$export_authorised
+
+public_architecture$formal_privacy_guarantee
+
+
+###### 11.6. Result Serialisation ####
+
+public_serialised_result = serialize(
+
+    public_analytical_result,
+
+    connection = NULL
+
+)
+
+public_restored_result = unserialize(
+
+    public_serialised_result
+
+)
+
+identical(
+
+    public_analytical_result,
+
+    public_restored_result
+
+)
+
+
+###### 11.7. Automated Public Result Tests ####
+
+devtools::test(filter = "public-result")
+
+
+
+#### 12. Package Validation ####
 
 devtools::document()
 
