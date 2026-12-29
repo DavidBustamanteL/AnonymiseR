@@ -8488,6 +8488,108 @@ devtools::test(
 )
 
 
+###### 8.251. Public Generation Completion Metadata ####
+
+metadata_result = anonymise(
+
+    data = dependent_data,
+
+    n = 1000,
+
+    method = "conditional",
+
+    generate = TRUE,
+
+    seed = 123
+
+)
+
+metadata_result$metadata
+
+
+###### 8.252. Complete Generation Diagnostics ####
+
+completion_metadata = metadata_result$generation$
+    diagnostics$completion
+
+completion_metadata
+
+
+###### 8.253. Requested and Actual Generation Models ####
+
+completion_metadata$variables
+
+
+###### 8.254. Generated Dataset Dimensions ####
+
+data.frame(
+
+    Dimension = c(
+
+        "Observations",
+
+        "Variables"
+
+    ),
+
+    Requested = c(
+
+        completion_metadata$n_requested,
+
+        completion_metadata$p_requested
+
+    ),
+
+    Returned = c(
+
+        completion_metadata$n_returned,
+
+        completion_metadata$p_returned
+
+    )
+
+)
+
+
+###### 8.255. Generation Dependency Components ####
+
+completion_metadata$dependence_components
+
+
+###### 8.256. Generation and Privacy Status ####
+
+list(
+
+    generation_complete =
+
+        metadata_result$metadata$generation_complete,
+
+    utility_assessment_complete =
+
+        metadata_result$metadata$utility_assessment_complete,
+
+    privacy_assessment_complete =
+
+        metadata_result$metadata$privacy_assessment_complete,
+
+    export_eligible =
+
+        metadata_result$metadata$export_eligible
+
+)
+
+
+###### 8.257. Automated Public Generation Metadata Tests ####
+
+devtools::test(
+    filter = "^public-generation$"
+)
+
+devtools::test(
+    filter = "^anonymise$"
+)
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####

@@ -5824,3 +5824,560 @@ test_that("Dataset assembly handles unavailable generation output", {
     )
 
 })
+
+
+#### 13. Public Generation Metadata Integration ####
+
+
+###### 13.1. Metadata Variable Alignment ####
+
+test_that("Generation metadata follows requested variable ordering", {
+
+    table = data.frame(
+
+        variable = c("height", "income"),
+
+        type = c("continuous", "continuous"),
+
+        stringsAsFactors = FALSE
+
+    )
+
+    result = .anon_public_metadata_values(
+
+        table = table,
+
+        variables = c("income", "height", "missing"),
+
+        field = "type"
+
+    )
+
+    expect_identical(
+
+        result,
+
+        c("continuous", "continuous", NA_character_)
+
+    )
+
+})
+
+
+###### 13.2. Unavailable Metadata Fields ####
+
+test_that("Unavailable model metadata is not inferred", {
+
+    result = .anon_public_metadata_values(
+
+        table = NULL,
+
+        variables = c("income", "height"),
+
+        field = "actual_model"
+
+    )
+
+    expect_identical(
+
+        result,
+
+        rep(NA_character_, 2)
+
+    )
+
+})
+
+
+###### 13.3. Reference and Actual Generation Models ####
+
+test_that("Reference models are not reported as actual generation models", {
+
+    generation = list(
+
+        diagnostics = list(
+
+            distribution_selection = list(
+
+                variables = data.frame(
+
+                    variable = c("income", "height"),
+
+                    requested_model = c("auto", "normal"),
+
+                    selected_model = c("gamma", "normal"),
+
+                    actual_model = c(NA, "normal"),
+
+                    fitted = c(TRUE, TRUE),
+
+                    stringsAsFactors = FALSE
+
+                )
+
+            )
+
+        )
+
+    )
+
+    result = .anon_public_variable_metadata(
+
+        generation = generation,
+
+        requested = c("income", "height"),
+
+        returned = c("income", "height")
+
+    )
+
+    expect_identical(
+
+        result$reference_model,
+
+        c("gamma", "normal")
+
+    )
+
+    expect_identical(
+
+        result$actual_model,
+
+        c(NA_character_, "normal")
+
+    )
+
+    expect_identical(
+
+        result$actual_model_known,
+
+        c(FALSE, TRUE)
+
+    )
+
+})
+
+
+###### 13.4. Omitted Model Metadata ####
+
+test_that("Omitted variables cannot claim returned generation models", {
+
+    generation = list(
+
+        diagnostics = list(
+
+            distribution_selection = list(
+
+                variables = data.frame(
+
+                    variable = c("income", "height"),
+
+                    actual_model = c("normal", "normal"),
+
+                    stringsAsFactors = FALSE
+
+                )
+
+            )
+
+        )
+
+    )
+
+    result = .anon_public_variable_metadata(
+
+        generation = generation,
+
+        requested = c("income", "height"),
+
+        returned = "income"
+
+    )
+
+    expect_identical(
+
+        result$returned,
+
+        c(TRUE, FALSE)
+
+    )
+
+    expect_identical(
+
+        result$actual_model,
+
+        c("normal", NA_character_)
+
+    )
+
+    expect_identical(
+
+        result$status,
+
+        c("returned", "not_returned")
+
+    )
+
+})
+
+
+###### 13.5. Component Execution Status ####
+
+test_that("Component metadata distinguishes generation outcomes", {
+
+    expect_identical(
+
+        .anon_public_component_status(
+
+            requested = character(0),
+
+            returned = character(0),
+
+            generation_status = "generated"
+
+        ),
+
+        "not_requested"
+
+    )
+
+    expect_identical(
+
+        .anon_public_component_status(
+
+            requested = c("income", "height"),
+
+            returned = "income",
+
+            generation_status = "partially_generated"
+
+        ),
+
+        "partially_generated"
+
+    )
+
+    expect_identical(
+
+        .anon_public_component_status(
+
+            requested = "income",
+
+            returned = character(0),
+
+            generation_status = "failed"
+
+        ),
+
+        "failed"
+
+    )
+
+    expect_identical(
+
+        .anon_public_component_status(
+
+            requested = "income",
+
+            returned = "income",
+
+            generation_status = "generated"
+
+        ),
+
+        "generated"
+
+    )
+
+})
+
+
+###### 13.6. Final Return Indicators ####
+
+test_that("Final return indicators preserve attempted generation information", {
+
+    table = data.frame(
+
+        variable = c("income", "height"),
+
+        status = c("generated", "generated")
+
+    )
+
+    result = .anon_public_return_indicators(
+
+        table = table,
+
+        returned = "income"
+
+    )
+
+    expect_identical(
+
+        result$status,
+
+        c("generated", "generated")
+
+    )
+
+    expect_identical(
+
+        result$returned,
+
+        c(TRUE, FALSE)
+
+    )
+
+    expect_identical(
+
+        result$return_status,
+
+        c("returned", "not_returned")
+
+    )
+
+})
+
+
+###### 13.7. Returned Composition Groups ####
+
+test_that("Composition metadata requires all group components to be returned", {
+
+    compositions = list(
+
+        expenditure = c("housing", "food"),
+
+        income = c("wages", "benefits")
+
+    )
+
+    diagnostics = list(
+
+        summary = data.frame(
+
+            group = c("expenditure", "income"),
+
+            generated = c(TRUE, TRUE)
+
+        )
+
+    )
+
+    result = .anon_public_returned_compositions(
+
+        compositions = compositions,
+
+        diagnostics = diagnostics,
+
+        returned = c("housing", "food", "wages")
+
+    )
+
+    expect_identical(
+
+        result,
+
+        "expenditure"
+
+    )
+
+})
+
+
+###### 13.8. Complete Generation Metadata ####
+
+test_that("Completion metadata reflects the returned synthetic dataset", {
+
+    data = data.frame(
+
+        income = c(1000, 2000, 3000),
+
+        height = c(160, 170, 180)
+
+    )
+
+    generation = list(
+
+        status = "generated",
+
+        requested_method = "independent",
+
+        diagnostics = list(
+
+            execution = list(
+
+                attempted_method = "independent",
+
+                executed_method = "independent"
+
+            )
+
+        )
+
+    )
+
+    result = .anon_public_completion_metadata(
+
+        generation = generation,
+
+        data = data,
+
+        requested = names(data),
+
+        n = 3,
+
+        structure = "auto"
+
+    )
+
+    expect_true(result$performed)
+
+    expect_true(result$complete)
+
+    expect_true(result$output_returned)
+
+    expect_equal(result$n_requested, 3)
+
+    expect_equal(result$n_returned, 3)
+
+    expect_equal(result$p_requested, 2)
+
+    expect_equal(result$p_returned, 2)
+
+    expect_equal(result$variable_coverage, 1)
+
+    expect_true(result$sample_size_satisfied)
+
+    expect_true(result$column_order_satisfied)
+
+    expect_identical(
+
+        result$dependence_components,
+
+        "independent_marginals"
+
+    )
+
+    expect_false(
+
+        result$dependence_preservation_guaranteed
+
+    )
+
+})
+
+
+###### 13.9. Partial Generation Metadata ####
+
+test_that("Partial generation metadata records incomplete variable coverage", {
+
+    generation = list(
+
+        status = "partially_generated",
+
+        requested_method = "independent",
+
+        diagnostics = list(
+
+            execution = list(
+
+                attempted_method = "independent",
+
+                executed_method = "independent"
+
+            )
+
+        )
+
+    )
+
+    result = .anon_public_completion_metadata(
+
+        generation = generation,
+
+        data = data.frame(income = 1:10),
+
+        requested = c("income", "height"),
+
+        n = 10,
+
+        structure = "auto"
+
+    )
+
+    expect_true(result$performed)
+
+    expect_false(result$complete)
+
+    expect_equal(result$variable_coverage, 0.5)
+
+    expect_identical(result$omitted, "height")
+
+    expect_equal(result$p_returned, 1)
+
+    expect_true(result$sample_size_satisfied)
+
+})
+
+
+###### 13.10. Failed Generation Metadata ####
+
+test_that("Failed generation does not claim returned observations", {
+
+    generation = list(
+
+        status = "failed",
+
+        requested_method = "copula",
+
+        diagnostics = list(
+
+            execution = list(
+
+                attempted_method = "copula",
+
+                executed_method = NULL
+
+            )
+
+        )
+
+    )
+
+    result = .anon_public_completion_metadata(
+
+        generation = generation,
+
+        data = NULL,
+
+        requested = c("income", "height"),
+
+        n = 100,
+
+        structure = "auto"
+
+    )
+
+    expect_identical(result$status, "failed")
+
+    expect_false(result$performed)
+
+    expect_false(result$complete)
+
+    expect_false(result$output_returned)
+
+    expect_equal(result$n_returned, 0)
+
+    expect_equal(result$p_returned, 0)
+
+    expect_equal(result$variable_coverage, 0)
+
+    expect_null(result$executed_method)
+
+    expect_length(result$dependence_components, 0)
+
+    expect_false(result$original_records_retained)
+
+    expect_false(result$fitted_models_retained)
+
+})

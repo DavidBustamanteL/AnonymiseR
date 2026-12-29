@@ -307,34 +307,85 @@
     data
 ) {
 
-    metadata$n_generated =
-        generation$n_generated
+    completion = generation$diagnostics$completion
 
-    metadata$p_generated =
-        if (is.null(data)) {
+    metadata$n_generated = generation$n_generated
 
-            0L
+    metadata$p_generated = if (is.null(data)) {
 
-        } else {
+        0L
 
-            ncol(data)
-        }
+    } else {
 
-    metadata$generation_performed =
-        generation$performed
+        ncol(data)
 
-    metadata$status =
-        generation$status
+    }
 
-    metadata$fully_synthetic_generated = (
-        identical(
-            generation$status,
-            "generated"
-        ) &&
-        isTRUE(
-            metadata$fully_synthetic_requested
-        )
+    metadata$generation_performed = generation$performed
+
+    metadata$status = generation$status
+
+    metadata$generation_complete =
+
+        isTRUE(completion$complete)
+
+    metadata$returned_variables = if (is.null(data)) {
+
+        character(0)
+
+    } else {
+
+        names(data)
+
+    }
+
+    metadata$omitted_output_variables = setdiff(
+
+        metadata$output_variables,
+
+        metadata$returned_variables
+
     )
+
+    metadata$variable_coverage = completion$variable_coverage
+
+    metadata["requested_method"] = list(
+
+        completion$requested_method
+
+    )
+
+    metadata["attempted_method"] = list(
+
+        completion$attempted_method
+
+    )
+
+    metadata["executed_method"] = list(
+
+        completion$executed_method
+
+    )
+
+    metadata["requested_structure"] = list(
+
+        completion$requested_structure
+
+    )
+
+    metadata["returned_structure"] = list(
+
+        completion$returned_structure
+
+    )
+
+    metadata$fully_synthetic_generated =
+
+        identical(generation$status, "generated") &&
+
+        isTRUE(completion$complete) &&
+
+        isTRUE(metadata$fully_synthetic_requested)
 
     metadata$export_eligible = FALSE
 

@@ -7464,3 +7464,526 @@ test_that("Public dataset assembly returns consistent structural diagnostics", {
     expect_false(diagnostics$output_discarded)
 
 })
+
+
+#### 52. Public Generation Metadata Integration ####
+
+
+###### 52.1. Complete Public Generation Metadata ####
+
+test_that("Public generation returns consistent completion metadata", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    completion = result$generation$diagnostics$completion
+
+    expect_true(result$generation$complete)
+
+    expect_true(result$metadata$generation_complete)
+
+    expect_true(completion$complete)
+
+    expect_true(completion$performed)
+
+    expect_identical(
+
+        completion$returned,
+
+        names(result$data)
+
+    )
+
+    expect_equal(
+
+        completion$n_returned,
+
+        nrow(result$data)
+
+    )
+
+    expect_equal(
+
+        completion$p_returned,
+
+        ncol(result$data)
+
+    )
+
+    expect_equal(completion$variable_coverage, 1)
+
+    expect_length(completion$omitted, 0)
+
+})
+
+
+###### 52.2. Requested and Executed Method Metadata ####
+
+test_that("Automatic generation records requested and executed methods", {
+
+    result = anonymise(
+
+        data = public_dependence_test_data(),
+
+        n = 200,
+
+        method = "auto",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    completion = result$generation$diagnostics$completion
+
+    expect_identical(
+
+        completion$requested_method,
+
+        "auto"
+
+    )
+
+    expect_identical(
+
+        completion$attempted_method,
+
+        "conditional"
+
+    )
+
+    expect_identical(
+
+        completion$executed_method,
+
+        "conditional"
+
+    )
+
+    expect_identical(
+
+        result$metadata$requested_method,
+
+        "auto"
+
+    )
+
+    expect_identical(
+
+        result$metadata$executed_method,
+
+        "conditional"
+
+    )
+
+    expect_identical(
+
+        completion$returned_structure,
+
+        "flat_data_frame"
+
+    )
+
+})
+
+
+###### 52.3. Explicit Distribution Model Metadata ####
+
+test_that("Public metadata records confirmed explicit generation models", {
+
+    data = public_dependence_test_data()[
+        ,
+        c("income", "height"),
+        drop = FALSE
+    ]
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        methods = list(
+
+            income = "normal",
+
+            height = "normal"
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    completion = result$generation$diagnostics$completion
+
+    variables = completion$variables
+
+    expect_identical(
+
+        variables$actual_model,
+
+        c("normal", "normal")
+
+    )
+
+    expect_true(
+
+        all(variables$actual_model_known)
+
+    )
+
+    expect_equal(
+
+        completion$actual_models_known,
+
+        2
+
+    )
+
+    expect_equal(
+
+        completion$actual_models_unknown,
+
+        0
+
+    )
+
+    expect_true(
+
+        result$generation$model_fitting$performed
+
+    )
+
+})
+
+
+###### 52.4. Categorical Component Metadata ####
+
+test_that("Public categorical metadata reflects returned observations", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    categorical = result$generation$categorical
+
+    expect_true(categorical$performed)
+
+    expect_true(categorical$observations_generated)
+
+    expect_identical(
+
+        categorical$status,
+
+        "generated"
+
+    )
+
+    diagnostics = result$generation$diagnostics$
+        categorical_generation$variables
+
+    expect_true(
+
+        all(diagnostics$returned[diagnostics$generated])
+
+    )
+
+})
+
+
+###### 52.5. Compositional Component Metadata ####
+
+test_that("Public composition metadata identifies returned groups", {
+
+    set.seed(123)
+
+    shares = matrix(
+
+        rgamma(900, shape = 5),
+
+        ncol = 3
+
+    )
+
+    shares = shares / rowSums(shares)
+
+    data = data.frame(
+
+        housing = shares[, 1],
+
+        food = shares[, 2],
+
+        transport = shares[, 3]
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        compositions = list(
+
+            expenditure = c(
+
+                "housing",
+
+                "food",
+
+                "transport"
+
+            )
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    completion = result$generation$diagnostics$completion
+
+    expect_identical(
+
+        completion$requested_compositions,
+
+        "expenditure"
+
+    )
+
+    expect_identical(
+
+        completion$returned_compositions,
+
+        "expenditure"
+
+    )
+
+    expect_true(
+
+        result$generation$compositional$performed
+
+    )
+
+    expect_true(
+
+        result$generation$compositional$
+            composition_totals_preserved
+
+    )
+
+    expect_true(
+
+        "compositional" %in%
+
+            completion$dependence_components
+
+    )
+
+})
+
+
+###### 52.6. Partial Public Generation Metadata ####
+
+test_that("Partial public generation reports omitted protected variables", {
+
+    set.seed(123)
+
+    data = data.frame(
+
+        id = seq_len(300),
+
+        income = rnorm(300, 50000, 5000)
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    completion = result$generation$diagnostics$completion
+
+    expect_false(completion$complete)
+
+    expect_true(completion$performed)
+
+    expect_false(result$metadata$generation_complete)
+
+    expect_false(result$metadata$fully_synthetic_generated)
+
+    expect_identical(
+
+        result$metadata$returned_variables,
+
+        "income"
+
+    )
+
+    expect_identical(
+
+        result$metadata$omitted_output_variables,
+
+        "id"
+
+    )
+
+    expect_equal(
+
+        result$metadata$variable_coverage,
+
+        0.5
+
+    )
+
+})
+
+
+###### 52.7. Metadata Privacy Boundaries ####
+
+test_that("Generation completion does not imply privacy or export eligibility", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    completion = result$generation$diagnostics$completion
+
+    expect_true(completion$complete)
+
+    expect_true(result$metadata$generation_complete)
+
+    expect_false(result$metadata$privacy_assessment_complete)
+
+    expect_false(result$metadata$utility_assessment_complete)
+
+    expect_false(result$metadata$export_eligible)
+
+    expect_false(completion$original_records_retained)
+
+    expect_false(completion$fitted_models_retained)
+
+    expect_null(result$generation$models)
+
+    expect_false(
+
+        completion$dependence_preservation_guaranteed
+
+    )
+
+})
+
+
+###### 52.8. Planning Metadata Compatibility ####
+
+test_that("Planning mode does not claim completed generation", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        generate = FALSE,
+
+        warn = FALSE
+
+    )
+
+    expect_null(result$data)
+
+    expect_false(result$generation$performed)
+
+    expect_identical(
+
+        result$metadata$status,
+
+        "planned"
+
+    )
+
+    expect_null(
+
+        result$generation$diagnostics$completion
+
+    )
+
+    expect_false(result$metadata$export_eligible)
+
+    expect_true(
+
+        .anon_validate_planned_result(result)
+
+    )
+
+})

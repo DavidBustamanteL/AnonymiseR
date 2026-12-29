@@ -5929,6 +5929,24 @@
 
         )
 
+    result$generation =
+
+        .anon_reconcile_public_generation_metadata(
+
+            generation = result$generation,
+
+            data = result$data,
+
+            requested = selection$anonymise,
+
+            n = arguments$n,
+
+            structure = arguments$structure,
+
+            compositions = compositions
+
+        )
+
     result
 }
 
@@ -6604,4 +6622,1067 @@
         diagnostics = diagnostics
 
     )
+}
+
+
+#### 15. Public Generation Metadata Integration ####
+
+
+###### 15.1. Metadata Variable Alignment ####
+
+.anon_public_metadata_values = function(
+    table,
+    variables,
+    field,
+    default = NA_character_
+) {
+
+    result = rep(
+        default,
+        length(variables)
+    )
+
+    if (
+        !is.data.frame(table) ||
+        !"variable" %in% names(table) ||
+        !field %in% names(table)
+    ) {
+
+        return(result)
+
+    }
+
+    values = table[[field]]
+
+    if (
+        !is.atomic(values) ||
+        !is.null(dim(values))
+    ) {
+
+        return(result)
+
+    }
+
+    indices = match(
+
+        variables,
+
+        table$variable
+
+    )
+
+    available = !is.na(indices)
+
+    if (is.logical(default)) {
+
+        if (!is.logical(values)) {
+
+            return(result)
+
+        }
+
+        result[available] = values[
+            indices[available]
+        ]
+
+    } else {
+
+        result[available] = as.character(
+
+            values[
+                indices[available]
+            ]
+
+        )
+
+    }
+
+    result
+}
+
+
+###### 15.2. Generated Variable Metadata ####
+
+.anon_public_variable_metadata = function(
+    generation,
+    requested,
+    returned
+) {
+
+    diagnostics = generation$diagnostics
+
+    types = diagnostics$type_integration$variables
+
+    distributions = diagnostics$
+        distribution_selection$variables
+
+    categorical = diagnostics$
+        categorical_generation$variables
+
+    type = .anon_public_metadata_values(
+
+        table = types,
+
+        variables = requested,
+
+        field = "type"
+
+    )
+
+    eligible = .anon_public_metadata_values(
+
+        table = types,
+
+        variables = requested,
+
+        field = "eligible",
+
+        default = NA
+
+    )
+
+    requested_model = .anon_public_metadata_values(
+
+        table = distributions,
+
+        variables = requested,
+
+        field = "requested_model"
+
+    )
+
+    reference_model = .anon_public_metadata_values(
+
+        table = distributions,
+
+        variables = requested,
+
+        field = "selected_model"
+
+    )
+
+    reported_model = .anon_public_metadata_values(
+
+        table = distributions,
+
+        variables = requested,
+
+        field = "actual_model"
+
+    )
+
+    categorical_model = .anon_public_metadata_values(
+
+        table = categorical,
+
+        variables = requested,
+
+        field = "actual_model"
+
+    )
+
+    use_categorical =
+
+        is.na(reported_model) &
+
+        !is.na(categorical_model)
+
+    reported_model[use_categorical] =
+
+        categorical_model[use_categorical]
+
+    model_known =
+
+        !is.na(reported_model) &
+
+        nzchar(reported_model) &
+
+        !reported_model %in% c(
+
+            "auto",
+
+            "automatic",
+
+            "unknown",
+
+            "unavailable",
+
+            "not_available",
+
+            "not_reported",
+
+            "not_generated",
+
+            "none"
+
+        )
+
+    generated = requested %in% returned
+
+    actual_model = reported_model
+
+    actual_model[
+        !generated | !model_known
+    ] = NA_character_
+
+    fitted = .anon_public_metadata_values(
+
+        table = distributions,
+
+        variables = requested,
+
+        field = "fitted",
+
+        default = NA
+
+    )
+
+    posterior = .anon_public_metadata_values(
+
+        table = categorical,
+
+        variables = requested,
+
+        field = "posterior_estimated",
+
+        default = NA
+
+    )
+
+    fallback = .anon_public_metadata_values(
+
+        table = distributions,
+
+        variables = requested,
+
+        field = "fallback"
+
+    )
+
+    distribution_status = .anon_public_metadata_values(
+
+        table = distributions,
+
+        variables = requested,
+
+        field = "status"
+
+    )
+
+    status = rep(
+
+        "not_returned",
+
+        length(requested)
+
+    )
+
+    status[
+        !is.na(eligible) & !eligible
+    ] = "ineligible"
+
+    status[generated] = "returned"
+
+    data.frame(
+
+        variable = requested,
+
+        type = type,
+
+        eligible = eligible,
+
+        returned = generated,
+
+        status = status,
+
+        requested_model = requested_model,
+
+        reference_model = reference_model,
+
+        reported_model = reported_model,
+
+        actual_model = actual_model,
+
+        actual_model_known =
+
+            generated & model_known,
+
+        fitting_reported = fitted,
+
+        posterior_estimated = posterior,
+
+        fallback_report = fallback,
+
+        distribution_status = distribution_status,
+
+        stringsAsFactors = FALSE
+
+    )
+}
+
+
+###### 15.3. Component Return Status ####
+
+.anon_public_component_status = function(
+    requested,
+    returned,
+    generation_status
+) {
+
+    if (length(requested) == 0L) {
+
+        return("not_requested")
+
+    }
+
+    if (identical(generation_status, "failed")) {
+
+        return("failed")
+
+    }
+
+    generated = intersect(
+
+        requested,
+
+        returned
+
+    )
+
+    if (length(generated) == 0L) {
+
+        return("not_generated")
+
+    }
+
+    if (length(generated) < length(requested)) {
+
+        return("partially_generated")
+
+    }
+
+    "generated"
+}
+
+
+###### 15.4. Final Return Indicators ####
+
+.anon_public_return_indicators = function(
+    table,
+    returned,
+    key = "variable"
+) {
+
+    if (
+        !is.data.frame(table) ||
+        !key %in% names(table)
+    ) {
+
+        return(table)
+
+    }
+
+    table$returned = table[[key]] %in% returned
+
+    table$return_status = ifelse(
+
+        table$returned,
+
+        "returned",
+
+        "not_returned"
+
+    )
+
+    table
+}
+
+
+###### 15.5. Returned Composition Groups ####
+
+.anon_public_returned_compositions = function(
+    compositions,
+    diagnostics,
+    returned
+) {
+
+    if (length(compositions) == 0L) {
+
+        return(character(0))
+
+    }
+
+    summary = diagnostics$summary
+
+    if (
+        !is.data.frame(summary) ||
+        !all(
+            c("group", "generated") %in%
+                names(summary)
+        )
+    ) {
+
+        return(character(0))
+
+    }
+
+    groups = names(compositions)
+
+    generated = vapply(
+
+        groups,
+
+        function(group) {
+
+            index = match(
+
+                group,
+
+                summary$group
+
+            )
+
+            if (is.na(index)) {
+
+                return(FALSE)
+
+            }
+
+            isTRUE(summary$generated[index]) &&
+
+                all(
+                    compositions[[group]] %in%
+                        returned
+                )
+
+        },
+
+        logical(1)
+
+    )
+
+    groups[generated]
+}
+
+
+###### 15.6. Generation Completion Metadata ####
+
+.anon_public_completion_metadata = function(
+    generation,
+    data,
+    requested,
+    n,
+    structure,
+    compositions = list()
+) {
+
+    returned = if (is.data.frame(data)) {
+
+        names(data)
+
+    } else {
+
+        character(0)
+
+    }
+
+    n_returned = if (is.data.frame(data)) {
+
+        nrow(data)
+
+    } else {
+
+        0L
+
+    }
+
+    output_returned =
+
+        n_returned > 0L &&
+
+        length(returned) > 0L
+
+    complete =
+
+        identical(generation$status, "generated") &&
+
+        output_returned &&
+
+        n_returned == n &&
+
+        identical(returned, requested)
+
+    execution = generation$diagnostics$execution
+
+    variables = .anon_public_variable_metadata(
+
+        generation = generation,
+
+        requested = requested,
+
+        returned = returned
+
+    )
+
+    composition_groups =
+
+        .anon_public_returned_compositions(
+
+            compositions = compositions,
+
+            diagnostics = generation$diagnostics$
+                composition_generation,
+
+            returned = returned
+
+        )
+
+    dependence_components = character(0)
+
+    if (output_returned) {
+
+        if (
+            identical(
+                execution$executed_method,
+                "independent"
+            ) &&
+            length(
+                setdiff(
+
+                    returned,
+
+                    unlist(
+                        compositions,
+                        use.names = FALSE
+                    )
+
+                )
+            ) > 0L
+        ) {
+
+            dependence_components = c(
+
+                dependence_components,
+
+                "independent_marginals"
+
+            )
+
+        }
+
+        if (isTRUE(generation$multivariate$copula_fitted)) {
+
+            dependence_components = c(
+
+                dependence_components,
+
+                "gaussian_copula"
+
+            )
+
+        }
+
+        if (
+            isTRUE(
+                generation$multivariate$
+                    conditional_nominal_performed
+            )
+        ) {
+
+            dependence_components = c(
+
+                dependence_components,
+
+                "conditional_categorical"
+
+            )
+
+        }
+
+        if (length(composition_groups) > 0L) {
+
+            dependence_components = c(
+
+                dependence_components,
+
+                "compositional"
+
+            )
+
+        }
+
+    }
+
+    omitted = setdiff(
+
+        requested,
+
+        returned
+
+    )
+
+    list(
+
+        status = generation$status,
+
+        performed = output_returned,
+
+        complete = complete,
+
+        output_returned = output_returned,
+
+        requested_method = generation$requested_method,
+
+        attempted_method = execution$attempted_method,
+
+        executed_method = execution$executed_method,
+
+        requested_structure = structure,
+
+        returned_structure = if (output_returned) {
+
+            "flat_data_frame"
+
+        } else {
+
+            NULL
+
+        },
+
+        n_requested = as.integer(n),
+
+        n_returned = as.integer(n_returned),
+
+        p_requested = length(requested),
+
+        p_returned = length(returned),
+
+        requested = requested,
+
+        returned = returned,
+
+        omitted = omitted,
+
+        variable_coverage = if (
+            length(requested) > 0L
+        ) {
+
+            length(
+                intersect(requested, returned)
+            ) / length(requested)
+
+        } else {
+
+            NA_real_
+
+        },
+
+        sample_size_satisfied =
+
+            output_returned &&
+
+            n_returned == n,
+
+        column_order_satisfied =
+
+            output_returned &&
+
+            identical(
+
+                returned,
+
+                requested[
+                    requested %in% returned
+                ]
+
+            ),
+
+        variables = variables,
+
+        dependence_components = dependence_components,
+
+        requested_compositions = names(compositions),
+
+        returned_compositions = composition_groups,
+
+        actual_models_known = sum(
+            variables$actual_model_known
+        ),
+
+        actual_models_unknown = sum(
+
+            variables$returned &
+
+                !variables$actual_model_known
+
+        ),
+
+        conditional_fallback = generation$diagnostics$
+            multivariate_generation$conditional_fallback,
+
+        dependence_preservation_assessed = 
+            
+            isTRUE(generation$dependence$performed) &&
+
+            isTRUE(generation$diagnostics$dependence_generation$performed
+
+        ),
+
+        dependence_preservation_guaranteed = FALSE,
+
+        original_records_retained = FALSE,
+
+        fitted_models_retained = FALSE,
+
+        local_only = TRUE
+
+    )
+}
+
+
+###### 15.7. Final Generation Metadata Reconciliation ####
+
+.anon_reconcile_public_generation_metadata = function(
+    generation,
+    data,
+    requested,
+    n,
+    structure,
+    compositions = list()
+) {
+
+    completion = .anon_public_completion_metadata(
+
+        generation = generation,
+
+        data = data,
+
+        requested = requested,
+
+        n = n,
+
+        structure = structure,
+
+        compositions = compositions
+
+    )
+
+    returned = completion$returned
+
+    variables = completion$variables
+
+    generation$performed = completion$performed
+
+    generation$complete = completion$complete
+
+    generation$n_requested = completion$n_requested
+
+    generation$n_generated = completion$n_returned
+
+    generation$p_requested = completion$p_requested
+
+    generation$p_generated = completion$p_returned
+
+    generation$diagnostics$requested = requested
+
+    generation$diagnostics$generated = returned
+
+    generation$diagnostics$omitted = completion$omitted
+
+    generation$diagnostics$summary =
+
+        .anon_public_return_indicators(
+
+            table = generation$diagnostics$summary,
+
+            returned = returned
+
+        )
+
+    if (
+        !is.null(
+            generation$diagnostics$distribution_selection
+        )
+    ) {
+
+        generation$diagnostics$
+            distribution_selection$variables =
+
+            .anon_public_return_indicators(
+
+                table = generation$diagnostics$
+                    distribution_selection$variables,
+
+                returned = returned
+
+            )
+
+    }
+
+    if (
+        !is.null(
+            generation$diagnostics$categorical_generation
+        )
+    ) {
+
+        generation$diagnostics$
+            categorical_generation$variables =
+
+            .anon_public_return_indicators(
+
+                table = generation$diagnostics$
+                    categorical_generation$variables,
+
+                returned = returned
+
+            )
+
+    }
+
+    if (
+        !is.null(
+            generation$diagnostics$composition_generation
+        )
+    ) {
+
+        generation$diagnostics$
+            composition_generation$summary =
+
+            .anon_public_return_indicators(
+
+                table = generation$diagnostics$
+                    composition_generation$summary,
+
+                returned = completion$returned_compositions,
+
+                key = "group"
+
+            )
+
+    }
+
+    categorical_variables = variables$variable[
+
+        variables$type %in% c(
+
+            "binary",
+
+            "logical",
+
+            "nominal",
+
+            "ordinal"
+
+        )
+
+    ]
+
+    categorical_returned = intersect(
+
+        categorical_variables,
+
+        returned
+
+    )
+
+    generation$categorical$performed =
+
+        length(categorical_returned) > 0L
+
+    generation$categorical$observations_generated =
+
+        generation$categorical$performed
+
+    generation$categorical$posterior_estimated = any(
+
+        variables$returned &
+
+            variables$posterior_estimated,
+
+        na.rm = TRUE
+
+    )
+
+    generation$categorical$status =
+
+        .anon_public_component_status(
+
+            requested = categorical_variables,
+
+            returned = categorical_returned,
+
+            generation_status = generation$status
+
+        )
+
+    generation$compositional$groups_specified =
+
+        length(compositions) > 0L
+
+    generation$compositional$performed =
+
+        length(completion$returned_compositions) > 0L
+
+    generation$compositional$observations_generated =
+
+        generation$compositional$performed
+
+    generation$compositional$composition_totals_preserved =
+
+        length(compositions) > 0L &&
+
+        length(completion$returned_compositions) ==
+            length(compositions)
+
+    generation$compositional$status =
+
+        .anon_public_component_status(
+
+            requested = names(compositions),
+
+            returned = completion$returned_compositions,
+
+            generation_status = generation$status
+
+        )
+
+    generation$model_fitting$actual_models_known =
+
+        completion$actual_models_known
+
+    generation$model_fitting$actual_models_unknown =
+
+        completion$actual_models_unknown
+
+    generation$model_fitting$reference_models_available =
+
+        any(
+            !is.na(variables$reference_model)
+        )
+
+    fitting_reported = any(
+
+        variables$fitting_reported,
+
+        na.rm = TRUE
+
+    )
+
+    generation$model_fitting$performed =
+
+        isTRUE(generation$model_fitting$performed) ||
+
+        fitting_reported
+
+    generation$model_fitting$distributions_fitted =
+
+        isTRUE(
+            generation$model_fitting$distributions_fitted
+        ) ||
+
+        fitting_reported
+
+    generation$model_fitting$models_selected =
+
+        isTRUE(generation$model_fitting$models_selected) ||
+
+        generation$model_fitting$
+            reference_models_available ||
+
+        completion$actual_models_known > 0L
+
+    if (generation$model_fitting$performed) {
+
+        generation$model_fitting$status = "performed"
+
+    }
+
+    independent_variables = setdiff(
+
+        returned,
+
+        unlist(
+
+            compositions,
+
+            use.names = FALSE
+
+        )
+
+    )
+
+    independent_generated =
+
+        identical(
+            completion$executed_method,
+            "independent"
+        ) &&
+
+        length(independent_variables) > 0L
+
+    generation$univariate$performed =
+
+        independent_generated
+
+    generation$univariate$observations_generated =
+
+        independent_generated
+
+    if (
+        identical(
+            generation$requested_method,
+            "independent"
+        )
+    ) {
+
+        generation$univariate$status = if (
+            independent_generated
+        ) {
+
+            generation$status
+
+        } else if (
+            identical(generation$status, "failed")
+        ) {
+
+            "failed"
+
+        } else {
+
+            "not_generated"
+
+        }
+
+    }
+
+    generation$multivariate$dependency_components =
+
+        completion$dependence_components
+
+    generation$multivariate$
+        dependence_preservation_assessed =
+
+        completion$dependence_preservation_assessed
+
+    if (!completion$output_returned) {
+
+        generation$multivariate$performed = FALSE
+
+        generation$multivariate$
+            observations_generated = FALSE
+
+        generation$univariate$
+            observations_generated = FALSE
+
+    }
+
+    generation["models"] = list(NULL)
+
+    generation$diagnostics$original_records_retained = FALSE
+
+    generation$diagnostics$fitted_models_retained = FALSE
+
+    generation$diagnostics$completion = completion
+
+    generation
 }

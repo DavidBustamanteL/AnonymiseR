@@ -1164,3 +1164,23 @@
 * Preserved identifier protection and local execution safeguards.
 * Added 113 passing test assertions.
 * Full test suite: 5,405 passing assertions.
+
+
+### Stage 20A.10 — Generation Metadata
+
+* Implemented final public generation metadata reconciliation.
+* Integrated requested, attempted and executed generation method diagnostics.
+* Distinguished reference distribution models from confirmed generation models.
+* Added variable-level generation completion metadata.
+* Recorded requested and returned dataset dimensions and variable coverage.
+* Distinguished attempted generation from successfully returned observations.
+* Integrated final categorical and compositional generation status.
+* Added returned composition group diagnostics.
+* Recorded available multivariate dependency modelling components.
+* Reconciled generation metadata with the final synthetic dataset.
+* Implemented robust handling of unavailable dependence metadata.
+* Preserved planning-mode compatibility.
+* Maintained separation between generation completion, utility assessment, privacy assessment and export eligibility.
+* Prevented retention of fitted model objects in public generation metadata.
+* Added 96 passing test assertions.
+* Full test suite: 5,501 passing assertions.
