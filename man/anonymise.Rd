@@ -34,7 +34,13 @@ anonymise(
   utility_weights = NULL,
   utility_allow_partial = TRUE,
   utility_models = NULL,
-  utility_analytical_config = list()
+  utility_analytical_config = list(),
+  assess_privacy = TRUE,
+  quasi_identifiers = NULL,
+  sensitive = NULL,
+  privacy_record_config = list(),
+  privacy_identity_config = list(),
+  privacy_config = list()
 )
 }
 \arguments{
@@ -194,6 +200,41 @@ configuring analytical utility assessment. Supported
 arguments are \code{conf_level}, \code{min_complete}
 and \code{assess_prediction}. Econometric utility
 is assessed only when model specifications are supplied.}
+
+\item{assess_privacy}{Logical indicating whether integrated
+disclosure-risk assessment should be performed automatically
+following synthetic generation. Defaults to \code{TRUE}.
+Disabling integrated assessment does not disable preliminary
+privacy warnings or authorise external disclosure.}
+
+\item{quasi_identifiers}{Optional character vector identifying
+variables that may contribute to indirect identification.
+Quasi-identifiers are used for identity disclosure,
+equivalence-class and original-reference linkage assessment.}
+
+\item{sensitive}{Optional character vector identifying sensitive
+attributes. Sensitive attributes are used for attribute
+disclosure diagnostics, including l-diversity, t-closeness
+and attribute concentration.}
+
+\item{privacy_record_config}{Optional named list configuring
+record-level disclosure assessment. Supported arguments
+include \code{min_coverage}, \code{dcr_threshold},
+\code{nndr_threshold}, \code{rare_max_count},
+\code{max_pairs} and \code{quantiles}.}
+
+\item{privacy_identity_config}{Optional named list configuring
+identity and attribute disclosure assessment. Supported
+arguments include \code{k}, \code{l}, \code{t},
+\code{dominance_threshold} and
+\code{min_sensitive_coverage}.}
+
+\item{privacy_config}{Optional named list specifying integrated
+privacy assessment thresholds, including allowable disclosure
+rates and minimum assessment coverage requirements.
+If omitted, the default integrated privacy configuration
+is used. These thresholds do not constitute formal privacy
+guarantees.}
 }
 \value{
 An object of class \code{anonymiser} containing
@@ -287,8 +328,28 @@ are not retained in the public result.
 Inference using synthetic data does not replace statistical
 inference using the original dataset.
 
-Automatic disclosure-risk assessment is not yet integrated
-into the public execution pipeline.
+Integrated disclosure-risk assessment is performed automatically
+after synthetic generation unless explicitly disabled.
+
+Record-level assessment includes exact and rare record matching,
+duplicate detection, distance to closest record and
+nearest-neighbour distance ratios.
+
+Identity and attribute disclosure assessment includes
+k-anonymity, l-diversity, t-closeness, original-reference
+linkage, attribute concentration and preserved-variable
+disclosure diagnostics.
+
+Independent identifier overlap is evaluated through the
+integrated privacy assessment engine.
+
+Privacy assessment completeness depends on assessment coverage,
+available output variables and explicit privacy role
+specifications. Missing or unavailable assessments are not
+interpreted as favourable privacy outcomes.
+
+Integrated privacy diagnostics are retained for local review
+and do not automatically authorise external data sharing.
 
 Statistical utility, preliminary privacy warnings and
 successful synthetic generation do not constitute a formal

@@ -197,9 +197,14 @@ test_that("The public function has the expected arguments", {
             "utility_weights",
             "utility_allow_partial",
             "utility_models",
-            "utility_analytical_config"
+            "utility_analytical_config",
+            "assess_privacy",
+            "quasi_identifiers",
+            "sensitive",
+            "privacy_record_config",
+            "privacy_identity_config",
+            "privacy_config"
         )
-
     )
 
 })
@@ -17604,6 +17609,945 @@ test_that("Econometric utility preserves original data and RNG state", {
         data,
 
         original
+
+    )
+
+})
+
+
+#### 65. Automatic Integrated Privacy Assessment ####
+
+###### 65.1. Automatic Privacy Integration ####
+
+test_that("Public generation automatically assesses disclosure risk", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_true(
+
+        result$privacy$requested
+
+    )
+
+    expect_true(
+
+        result$privacy$performed
+
+    )
+
+    expect_true(
+
+        is.list(result$privacy$integrated)
+
+    )
+
+    expect_true(
+
+        is.list(result$privacy$integrated$record)
+
+    )
+
+    expect_identical(
+
+        result$privacy$status,
+
+        "partially_assessed"
+
+    )
+
+    expect_true(
+
+        result$generation$disclosure$performed
+
+    )
+
+    expect_true(
+
+        result$metadata$privacy_assessment_performed
+
+    )
+
+    expect_false(
+
+        result$metadata$privacy_assessment_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 65.2. Record-Level Disclosure Integration ####
+
+test_that("Public privacy integrates existing record disclosure diagnostics", {
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    record = result$privacy$integrated$record
+
+    expect_false(
+
+        is.null(record$exact_matches)
+
+    )
+
+    expect_false(
+
+        is.null(record$duplicates)
+
+    )
+
+    expect_false(
+
+        is.null(record$dcr)
+
+    )
+
+    expect_false(
+
+        is.null(record$nndr)
+
+    )
+
+    expect_false(
+
+        is.null(record$coverage)
+
+    )
+
+    expect_true(
+
+        result$generation$disclosure$record_level_assessed
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 65.3. Identity and Attribute Disclosure ####
+
+test_that("Public privacy integrates specified disclosure roles", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        quasi_identifiers = "gender",
+
+        sensitive = c("income", "employed"),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    identity = result$privacy$integrated$identity
+
+    expect_true(
+
+        result$privacy$performed
+
+    )
+
+    expect_true(
+
+        result$privacy$diagnostics$scope$roles_complete
+
+    )
+
+    expect_identical(
+
+        result$privacy$diagnostics$scope$quasi_identifiers,
+
+        "gender"
+
+    )
+
+    expect_identical(
+
+        result$privacy$diagnostics$scope$sensitive,
+
+        c("income", "employed")
+
+    )
+
+    expect_false(
+
+        is.null(identity$identity$synthetic)
+
+    )
+
+    expect_false(
+
+        is.null(identity$identity$reference_linkage)
+
+    )
+
+    expect_false(
+
+        is.null(
+
+            identity$attributes$employed$synthetic$
+
+                distinct_l_diversity
+
+        )
+
+    )
+
+    expect_false(
+
+        is.null(
+
+            identity$attributes$income$synthetic$t_closeness
+
+        )
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 65.4. Configurable Privacy Thresholds ####
+
+test_that("Public privacy thresholds are recorded consistently", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        quasi_identifiers = "gender",
+
+        sensitive = "income",
+
+        privacy_record_config = list(
+
+            dcr_threshold = 0.10
+
+        ),
+
+        privacy_identity_config = list(
+
+            k = 10,
+
+            l = 3,
+
+            t = 0.15
+
+        ),
+
+        privacy_config = list(
+
+            min_assessment_coverage = 0.80
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_equal(
+
+        result$specification$privacy_record_config$dcr_threshold,
+
+        0.10
+
+    )
+
+    expect_equal(
+
+        result$specification$privacy_identity_config$k,
+
+        10
+
+    )
+
+    expect_equal(
+
+        result$specification$privacy_identity_config$l,
+
+        3
+
+    )
+
+    expect_equal(
+
+        result$specification$privacy_config$
+
+            min_assessment_coverage,
+
+        0.80
+
+    )
+
+    expect_true(
+
+        result$privacy$performed
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 65.5. Preserved Variable Disclosure ####
+
+test_that("Public privacy derives preserved-variable disclosure roles", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        preserve = "gender",
+
+        method = "independent",
+
+        quasi_identifiers = "gender",
+
+        sensitive = "income",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$privacy$diagnostics$scope$preserved,
+
+        "gender"
+
+    )
+
+    expect_false(
+
+        is.null(
+
+            result$privacy$integrated$identity$preserved
+
+        )
+
+    )
+
+    expect_true(
+
+        result$privacy$performed
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 65.6. Partial Generation and Privacy Coverage ####
+
+test_that("Partial generation cannot imply complete privacy assessment", {
+
+    data = public_generation_test_data()
+
+    data$id = seq_len(nrow(data))
+
+    result = anonymise(
+
+        data = data,
+
+        n = 100,
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        method = "independent",
+
+        quasi_identifiers = "gender",
+
+        sensitive = "income",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "partially_generated"
+
+    )
+
+    expect_true(
+
+        "id" %in%
+
+            result$privacy$diagnostics$omitted_variables
+
+    )
+
+    expect_lt(
+
+        result$metadata$privacy_variable_coverage,
+
+        1
+
+    )
+
+    expect_false(
+
+        result$metadata$privacy_output_scope_complete
+
+    )
+
+    expect_false(
+
+        result$privacy$assessment_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 65.7. Independent Identifier Assessment ####
+
+test_that("Public privacy integrates independent identifier diagnostics", {
+
+    data = public_generation_test_data()
+
+    data$id = paste0(
+
+        "ID-",
+
+        seq_len(nrow(data))
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        n = 100,
+
+        transform = list(
+
+            id = list(
+
+                method = "synthetic_id"
+
+            )
+
+        ),
+
+        method = "independent",
+
+        quasi_identifiers = "gender",
+
+        sensitive = "income",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_true(
+
+        "id" %in% names(result$data)
+
+    )
+
+    expect_false(
+
+        any(result$data$id %in% data$id)
+
+    )
+
+    expect_false(
+
+        is.null(result$privacy$integrated$identifiers)
+
+    )
+
+    expect_true(
+
+        "id" %in%
+
+            result$privacy$diagnostics$scope$transformed
+
+    )
+
+    expect_false(
+
+        "id" %in%
+
+            result$privacy$diagnostics$scope$preserved
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 65.8. Explicitly Disabled Privacy Assessment ####
+
+test_that("Integrated privacy assessment may be disabled explicitly", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        assess_privacy = FALSE,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_identical(
+
+        result$privacy$status,
+
+        "disabled"
+
+    )
+
+    expect_identical(
+
+        result$privacy$assessment,
+
+        "preliminary"
+
+    )
+
+    expect_false(
+
+        result$privacy$performed
+
+    )
+
+    expect_false(
+
+        result$privacy$assessment_complete
+
+    )
+
+    expect_null(
+
+        result$privacy$integrated
+
+    )
+
+    expect_false(
+
+        result$metadata$privacy_assessment_performed
+
+    )
+
+    expect_identical(
+
+        result$warnings,
+
+        result$privacy$warnings
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 65.9. Unavailable Privacy Assessment ####
+
+test_that("Unavailable generation prevents integrated privacy assessment", {
+
+    result = anonymise(
+
+        data = data.frame(id = 1:100),
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        generate = TRUE,
+
+        method = "independent",
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_null(
+
+        result$data
+
+    )
+
+    expect_identical(
+
+        result$privacy$status,
+
+        "unavailable"
+
+    )
+
+    expect_false(
+
+        result$privacy$performed
+
+    )
+
+    expect_false(
+
+        result$privacy$assessment_complete
+
+    )
+
+    expect_null(
+
+        result$privacy$integrated
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 65.10. Preliminary Warning Preservation ####
+
+test_that("Integrated privacy preserves preliminary privacy warnings", {
+
+    data = public_generation_test_data()
+
+    planned = anonymise(
+
+        data = data,
+
+        preserve = "gender",
+
+        generate = FALSE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    generated = anonymise(
+
+        data = data,
+
+        n = 100,
+
+        preserve = "gender",
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        generated$warnings,
+
+        planned$warnings
+
+    )
+
+    expect_identical(
+
+        generated$privacy$warnings,
+
+        planned$privacy$warnings
+
+    )
+
+    expect_identical(
+
+        generated$privacy$table,
+
+        planned$privacy$table
+
+    )
+
+    expect_false(
+
+        generated$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 65.11. Privacy Assessment Reproducibility ####
+
+test_that("Automatic privacy assessment preserves generation and RNG state", {
+
+    data = public_generation_test_data()
+
+    original = data
+
+    set.seed(987)
+
+    original_rng = .Random.seed
+
+    assessed = anonymise(
+
+        data = data,
+
+        n = 100,
+
+        method = "independent",
+
+        quasi_identifiers = "gender",
+
+        sensitive = "income",
+
+        assess_privacy = TRUE,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_rng
+
+    )
+
+    unassessed = anonymise(
+
+        data = data,
+
+        n = 100,
+
+        method = "independent",
+
+        assess_privacy = FALSE,
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        assessed$data,
+
+        unassessed$data
+
+    )
+
+    expect_equal(
+
+        assessed$utility$overall$score,
+
+        unassessed$utility$overall$score
+
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_rng
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
+
+    )
+
+    expect_true(
+
+        assessed$privacy$performed
+
+    )
+
+    expect_false(
+
+        unassessed$privacy$performed
+
+    )
+
+    expect_false(
+
+        assessed$metadata$export_eligible
+
+    )
+
+    expect_false(
+
+        unassessed$metadata$export_eligible
 
     )
 

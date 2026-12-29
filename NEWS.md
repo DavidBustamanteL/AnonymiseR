@@ -1457,3 +1457,30 @@
 * Updated public documentation and development examples.
 * Expanded public utility orchestration and integration tests.
 * Full test suite: 6,544 passing tests.
+
+
+### Stage 20C.3. Automatic Privacy Assessment
+
+* Integrated the existing Stage 19A–19C disclosure-risk engines into the public anonymise() workflow.
+* Introduced the dedicated utils_public_privacy.R orchestration module.
+* Integrated preliminary privacy warnings with automatic integrated privacy assessment.
+* Added public quasi-identifier and sensitive attribute specifications.
+* Implemented automatic privacy assessment scope resolution.
+* Integrated exact record matching, rare record matching and duplicate detection.
+* Integrated distance to closest record (DCR) and nearest-neighbour distance ratio (NNDR) diagnostics.
+* Integrated k-anonymity, l-diversity and t-closeness assessment.
+* Integrated original-reference linkage and attribute concentration diagnostics.
+* Integrated preserved-variable disclosure and independent identifier overlap assessment.
+* Derived preserved-variable roles from the actual output dataset.
+* Added configurable record-level, identity and integrated privacy thresholds.
+* Implemented privacy variable coverage and role completeness diagnostics.
+* Distinguished complete, partial, unavailable, disabled and failed privacy assessments.
+* Prevented incomplete output coverage from being reported as complete privacy assessment.
+* Supported explicit disabling of integrated privacy assessment while preserving preliminary warnings.
+* Integrated privacy assessment results into public generation and processing metadata.
+* Extended public result integrity validation to cover privacy assessment consistency.
+* Maintained local diagnostic handling and prevented automatic export authorisation.
+* Verified reproducibility, RNG isolation and original dataset preservation.
+* Updated public documentation and development examples.
+* Added dedicated public privacy orchestration and integration tests.
+* Full test suite: 6,669 passing tests.

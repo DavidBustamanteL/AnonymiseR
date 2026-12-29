@@ -12126,6 +12126,195 @@ integrated_privacy_plan =
 integrated_privacy_plan$generation$disclosure
 
 
+###### 10.52. Automatic Public Integrated Privacy Assessment ####
+
+public_privacy_result = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    quasi_identifiers = c(
+
+        "age",
+
+        "gender",
+
+        "education",
+
+        "country"
+
+    ),
+
+    sensitive = c(
+
+        "income",
+
+        "employed",
+
+        "children"
+
+    ),
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+public_privacy_result$privacy$status
+
+public_privacy_result$privacy$integrated$summary
+
+
+###### 10.53. Public Record-Level Disclosure Assessment ####
+
+public_record = public_privacy_result$privacy$integrated$record
+
+public_record$exact_matches
+
+public_record$duplicates
+
+public_record$dcr
+
+public_record$nndr
+
+public_record$coverage
+
+
+###### 10.54. Public Identity Disclosure Assessment ####
+
+public_identity = public_privacy_result$privacy$integrated$identity
+
+public_identity$identity$original
+
+public_identity$identity$synthetic
+
+public_identity$identity$reference_linkage
+
+
+###### 10.55. Public Attribute Disclosure Assessment ####
+
+public_identity$attributes$income
+
+public_identity$attributes$employed
+
+public_identity$attributes$children
+
+
+###### 10.56. Public Identifier Overlap Assessment ####
+
+public_privacy_result$privacy$integrated$identifiers
+
+
+###### 10.57. Configurable Public Privacy Thresholds ####
+
+custom_privacy_result = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    quasi_identifiers = c(
+
+        "gender",
+
+        "country"
+
+    ),
+
+    sensitive = c(
+
+        "income",
+
+        "employed"
+
+    ),
+
+    privacy_record_config = list(
+
+        min_coverage = 0.80,
+
+        dcr_threshold = 0.05,
+
+        nndr_threshold = 0.10
+
+    ),
+
+    privacy_identity_config = list(
+
+        k = 10,
+
+        l = 3,
+
+        t = 0.15
+
+    ),
+
+    privacy_config = list(
+
+        min_assessment_coverage = 0.80
+
+    ),
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+custom_privacy_result$privacy$integrated$summary
+
+custom_privacy_result$privacy$diagnostics
+
+
+###### 10.58. Explicitly Disabled Integrated Privacy ####
+
+disabled_privacy_result = anonymise(
+
+    data = example_data,
+
+    n = 500,
+
+    assess_privacy = FALSE,
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+disabled_privacy_result$privacy$status
+
+disabled_privacy_result$privacy$assessment_complete
+
+disabled_privacy_result$metadata$export_eligible
+
+
+###### 10.59. Public Privacy Assessment Boundaries ####
+
+public_privacy_result$privacy$assessment_complete
+
+public_privacy_result$privacy$release_authorised
+
+public_privacy_result$metadata$export_eligible
+
+
+###### 10.60. Automated Public Privacy Assessment Tests ####
+
+devtools::test(
+
+    filter = "^public-privacy$"
+
+)
+
+
 #### 11. Package Validation ####
 
 devtools::document()
