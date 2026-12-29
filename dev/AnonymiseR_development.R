@@ -9417,6 +9417,193 @@ result_transformations$generation$diagnostics$
     transformation$privacy_warning
 
 
+###### 8.293. Identifier and Text Protection Data ####
+
+protection_data = data.frame(
+
+    id = paste0(
+        "SYN-",
+        seq_len(300)
+    ),
+
+    income = rep(
+        seq(20000.5, 80000.5, length.out = 60),
+        5
+    ),
+
+    height = rep(
+        seq(150.1, 190.1, length.out = 60),
+        5
+    ),
+
+    gender = factor(
+        rep(c("A", "B"), 150)
+    ),
+
+    notes = paste(
+        "Private observation",
+        seq_len(300)
+    )
+
+)
+
+
+###### 8.294. Synthetic Identifier Protection ####
+
+result_synthetic_id = anonymise(
+
+    data = protection_data,
+
+    variables = c(
+        "income",
+        "height",
+        "gender",
+        "notes"
+    ),
+
+    transform = list(
+
+        id = "synthetic_id"
+
+    ),
+
+    types = list(
+
+        id = "identifier"
+
+    ),
+
+    n = 150,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+head(result_synthetic_id$data)
+
+anyDuplicated(result_synthetic_id$data$id)
+
+intersect(
+
+    protection_data$id,
+
+    result_synthetic_id$data$id
+
+)
+
+result_synthetic_id$generation$diagnostics$identifier_text_protection
+
+
+###### 8.295. Combined Identifier and Text Protection ####
+
+result_protection = anonymise(
+
+    data = protection_data,
+
+    variables = c(
+        "income",
+        "height",
+        "gender"
+    ),
+
+    transform = list(
+
+        id = "synthetic_id",
+
+        notes = "text_placeholder"
+
+    ),
+
+    types = list(
+
+        id = "identifier",
+
+        notes = "text"
+
+    ),
+
+    n = 500,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+head(result_protection$data)
+
+nrow(result_protection$data)
+
+anyDuplicated(result_protection$data$id)
+
+unique(result_protection$data$notes)
+
+intersect(
+
+    protection_data$id,
+
+    result_protection$data$id
+
+)
+
+intersect(
+
+    protection_data$notes,
+
+    result_protection$data$notes
+
+)
+
+result_protection$generation$diagnostics$identifier_text_protection
+
+
+###### 8.296. Identifier and Text Protection Metadata ####
+
+result_protection$metadata[
+
+    c(
+
+        "p_synthetic",
+
+        "p_preserved",
+
+        "p_transformed",
+
+        "p_replaced",
+
+        "p_original_derived",
+
+        "synthetic_identifier_variables",
+
+        "text_placeholder_variables",
+
+        "original_information_retained",
+
+        "replacement_collision_checked",
+
+        "original_replacement_values_reproduced",
+
+        "replacement_disclosure_assessment_required",
+
+        "replacement_privacy_verified",
+
+        "export_eligible"
+
+    )
+
+]
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####

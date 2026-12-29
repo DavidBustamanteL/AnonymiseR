@@ -12223,3 +12223,579 @@ test_that("Unavailable generation does not release transformed original data", {
     )
 
 })
+
+
+#### 58. Public Identifier and Text Protection Integration ####
+
+
+###### 58.1. Synthetic Identifier Integration ####
+
+test_that("Public generation integrates synthetic identifiers", {
+
+    data = public_generation_test_data()
+
+    data$id = seq_len(nrow(data))
+
+    result = anonymise(
+
+        data = data,
+
+        variables = setdiff(
+            names(data),
+            "id"
+        ),
+
+        transform = list(
+
+            id = "synthetic_id"
+
+        ),
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        names(data)
+
+    )
+
+    expect_type(
+
+        result$data$id,
+
+        "character"
+
+    )
+
+    expect_equal(
+
+        anyDuplicated(result$data$id),
+
+        0
+
+    )
+
+    expect_false(
+
+        any(result$data$id %in% as.character(data$id))
+
+    )
+
+    expect_equal(
+
+        result$metadata$p_replaced,
+
+        1
+
+    )
+
+    expect_identical(
+
+        result$metadata$synthetic_identifier_variables,
+
+        "id"
+
+    )
+
+    expect_false(
+
+        result$metadata$original_derived_values_retained
+
+    )
+
+    expect_false(
+
+        result$metadata$original_information_retained
+
+    )
+
+    expect_true(
+
+        result$metadata$replacement_collision_checked
+
+    )
+
+    expect_false(
+
+        result$metadata$original_replacement_values_reproduced
+
+    )
+
+    expect_false(
+
+        result$metadata$replacement_privacy_verified
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 58.2. Sensitive Text Replacement ####
+
+test_that("Public generation replaces sensitive original text", {
+
+    data = public_generation_test_data()
+
+    data$notes = paste(
+
+        "Private observation",
+
+        seq_len(nrow(data))
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        variables = setdiff(
+            names(data),
+            "notes"
+        ),
+
+        transform = list(
+
+            notes = "text_placeholder"
+
+        ),
+
+        types = list(
+
+            notes = "text"
+
+        ),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$data$notes,
+
+        rep("[TEXT REDACTED]", 100)
+
+    )
+
+    expect_false(
+
+        any(result$data$notes %in% data$notes)
+
+    )
+
+    expect_identical(
+
+        result$metadata$text_placeholder_variables,
+
+        "notes"
+
+    )
+
+    expect_true(
+
+        result$metadata$synthetic_with_replacements
+
+    )
+
+    expect_false(
+
+        result$metadata$original_derived_values_retained
+
+    )
+
+    expect_false(
+
+        result$metadata$fully_synthetic_generated
+
+    )
+
+    expect_true(
+
+        result$metadata$replacement_disclosure_assessment_required
+
+    )
+
+})
+
+
+###### 58.3. Expanded Replacement Sample Sizes ####
+
+test_that("Replacement variables permit expanded synthetic sample sizes", {
+
+    data = public_generation_test_data()
+
+    data$id = paste0(
+
+        "SYN-",
+
+        seq_len(nrow(data))
+
+    )
+
+    data$notes = rep(
+
+        "Private information",
+
+        nrow(data)
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        variables = setdiff(
+            names(data),
+            c("id", "notes")
+        ),
+
+        transform = list(
+
+            id = "synthetic_id",
+
+            notes = "text_placeholder"
+
+        ),
+
+        n = 500,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_equal(
+
+        nrow(result$data),
+
+        500
+
+    )
+
+    expect_equal(
+
+        anyDuplicated(result$data$id),
+
+        0
+
+    )
+
+    expect_false(
+
+        any(result$data$id %in% data$id)
+
+    )
+
+    expect_false(
+
+        any(result$data$notes %in% data$notes)
+
+    )
+
+    expect_equal(
+
+        result$metadata$p_replaced,
+
+        2
+
+    )
+
+    expect_equal(
+
+        result$metadata$p_original_derived,
+
+        0
+
+    )
+
+    expect_equal(
+
+        result$generation$diagnostics$
+            transformation$n_source_rows,
+
+        0
+
+    )
+
+    expect_false(
+
+        result$generation$diagnostics$
+            identifier_text_protection$uses_original_rows
+
+    )
+
+})
+
+
+###### 58.4. Mixed Transformation and Replacement Integration ####
+
+test_that("Replacement and original-derived transformations remain distinct", {
+
+    data = public_generation_test_data()
+
+    data$id = seq_len(nrow(data))
+
+    data$year = ifelse(
+
+        data$gender == "A",
+
+        2021L,
+
+        2026L
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        variables = c(
+            "income",
+            "height",
+            "children",
+            "employed"
+        ),
+
+        preserve = "gender",
+
+        transform = list(
+
+            id = "synthetic_id",
+
+            year = list(
+
+                method = "generalise",
+
+                width = 5
+
+            )
+
+        ),
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_equal(
+
+        result$metadata$p_transformed,
+
+        2
+
+    )
+
+    expect_equal(
+
+        result$metadata$p_replaced,
+
+        1
+
+    )
+
+    expect_equal(
+
+        result$metadata$p_original_derived,
+
+        1
+
+    )
+
+    expect_identical(
+
+        result$metadata$returned_replaced_variables,
+
+        "id"
+
+    )
+
+    expect_identical(
+
+        result$metadata$original_derived_transformed_variables,
+
+        "year"
+
+    )
+
+    expect_true(
+
+        result$metadata$original_information_retained
+
+    )
+
+    expect_identical(
+
+        result$data$year,
+
+        ifelse(
+
+            result$data$gender == "A",
+
+            2020L,
+
+            2025L
+
+        )
+
+    )
+
+    expect_true(
+
+        result$metadata$transformed_relationships_aligned
+
+    )
+
+    expect_equal(
+
+        anyDuplicated(result$data$id),
+
+        0
+
+    )
+
+})
+
+
+###### 58.5. Unavailable Generation Replacement Protection ####
+
+test_that("Unavailable generation does not claim completed replacements", {
+
+    data = data.frame(
+
+        id = seq_len(100),
+
+        notes = rep(
+
+            "Private information",
+
+            100
+
+        )
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        variables = "id",
+
+        transform = list(
+
+            notes = "text_placeholder"
+
+        ),
+
+        types = list(
+
+            id = "identifier",
+
+            notes = "text"
+
+        ),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_null(
+
+        result$data
+
+    )
+
+    expect_false(
+
+        result$generation$diagnostics$
+            identifier_text_protection$performed
+
+    )
+
+    expect_false(
+
+        result$generation$diagnostics$
+            identifier_text_protection$complete
+
+    )
+
+    expect_equal(
+
+        result$metadata$p_replaced,
+
+        0
+
+    )
+
+    expect_false(
+
+        result$metadata$replacement_collision_checked
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})

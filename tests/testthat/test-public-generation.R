@@ -8114,3 +8114,515 @@ test_that("Unavailable transformations do not claim completed execution", {
     )
 
 })
+
+
+#### 18. Public Identifier and Text Protection ####
+
+
+###### 18.1. Replacement Method Validation ####
+
+test_that("Public replacement methods are recognised", {
+
+    expect_true(
+
+        .anon_public_replacement_method("synthetic_id")
+
+    )
+
+    expect_true(
+
+        .anon_public_replacement_method("text_placeholder")
+
+    )
+
+    expect_false(
+
+        .anon_public_replacement_method("generalise")
+
+    )
+
+    expect_false(
+
+        .anon_public_replacement_method("redact")
+
+    )
+
+    expect_false(
+
+        .anon_public_replacement_method(NULL)
+
+    )
+
+    expect_false(
+
+        .anon_public_replacement_method(NA_character_)
+
+    )
+
+    expect_error(
+
+        .anon_public_transformation_spec(
+
+            list(
+
+                method = "synthetic_id",
+
+                arguments = list(prefix = "private")
+
+            )
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        .anon_public_transformation_spec(
+
+            list(
+
+                method = "text_placeholder",
+
+                arguments = list(replacement = "private")
+
+            )
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 18.2. Synthetic Identifier Uniqueness ####
+
+test_that("Synthetic identifiers are unique and complete", {
+
+    identifiers =
+
+        .anon_generate_public_synthetic_identifiers(
+
+            reference = 1:50,
+
+            n = 100
+
+        )
+
+    expect_type(
+
+        identifiers,
+
+        "character"
+
+    )
+
+    expect_length(
+
+        identifiers,
+
+        100
+
+    )
+
+    expect_equal(
+
+        anyDuplicated(identifiers),
+
+        0
+
+    )
+
+    expect_false(
+
+        anyNA(identifiers)
+
+    )
+
+    expect_false(
+
+        any(identifiers %in% as.character(1:50))
+
+    )
+
+})
+
+
+###### 18.3. Original Identifier Collision Protection ####
+
+test_that("Synthetic identifiers cannot reproduce original identifiers", {
+
+    original = c(
+
+        "SYN-1",
+
+        "SYN-2",
+
+        "SYN-3",
+
+        NA_character_
+
+    )
+
+    identifiers =
+
+        .anon_generate_public_synthetic_identifiers(
+
+            reference = original,
+
+            n = 100
+
+        )
+
+    expect_length(
+
+        identifiers,
+
+        100
+
+    )
+
+    expect_false(
+
+        any(identifiers %in% original)
+
+    )
+
+    expect_equal(
+
+        anyDuplicated(identifiers),
+
+        0
+
+    )
+
+})
+
+
+###### 18.4. Original Factor Level Protection ####
+
+test_that("Identifier generation avoids original factor levels", {
+
+    original = factor(
+
+        c("SYN-1", "SYN-2"),
+
+        levels = c(
+            "SYN-1",
+            "SYN-2",
+            "SYN-3"
+        )
+
+    )
+
+    identifiers =
+
+        .anon_generate_public_synthetic_identifiers(
+
+            reference = original,
+
+            n = 20
+
+        )
+
+    expect_false(
+
+        any(identifiers %in% levels(original))
+
+    )
+
+    expect_length(
+
+        identifiers,
+
+        20
+
+    )
+
+})
+
+
+###### 18.5. Text Placeholder Protection ####
+
+test_that("Text replacement does not reproduce original text", {
+
+    original = c(
+
+        "Confidential information",
+
+        "Private observation",
+
+        NA_character_
+
+    )
+
+    values = .anon_generate_public_text_placeholders(
+
+        reference = original,
+
+        n = 100
+
+    )
+
+    expect_identical(
+
+        values,
+
+        rep("[TEXT REDACTED]", 100)
+
+    )
+
+    expect_false(
+
+        any(values %in% original)
+
+    )
+
+    expect_false(
+
+        anyNA(values)
+
+    )
+
+})
+
+
+###### 18.6. Text Placeholder Collision Protection ####
+
+test_that("Text placeholders avoid collisions with original labels", {
+
+    original = c(
+
+        "[TEXT REDACTED]",
+
+        "[TEXT REDACTED]-1",
+
+        "Private information"
+
+    )
+
+    values = .anon_generate_public_text_placeholders(
+
+        reference = original,
+
+        n = 100
+
+    )
+
+    expect_length(
+
+        values,
+
+        100
+
+    )
+
+    expect_length(
+
+        unique(values),
+
+        1
+
+    )
+
+    expect_false(
+
+        any(values %in% original)
+
+    )
+
+})
+
+
+###### 18.7. Replacement Sample Size Independence ####
+
+test_that("Replacement generation does not depend on original sample size", {
+
+    specification = .anon_public_transformation_spec(
+
+        list(
+
+            method = "synthetic_id",
+
+            arguments = list()
+
+        )
+
+    )
+
+    values = .anon_execute_public_replacement(
+
+        reference = c(1L, 2L, 3L),
+
+        specification = specification,
+
+        n = 200
+
+    )
+
+    expect_length(
+
+        values,
+
+        200
+
+    )
+
+    expect_equal(
+
+        anyDuplicated(values),
+
+        0
+
+    )
+
+    expect_false(
+
+        anyNA(values)
+
+    )
+
+})
+
+
+###### 18.8. Invalid Replacement Requests ####
+
+test_that("Invalid replacement requests are rejected", {
+
+    specification = .anon_public_transformation_spec(
+
+        list(
+
+            method = "synthetic_id",
+
+            arguments = list()
+
+        )
+
+    )
+
+    expect_error(
+
+        .anon_execute_public_replacement(
+
+            reference = 1:10,
+
+            specification = specification,
+
+            n = 0
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        .anon_execute_public_replacement(
+
+            reference = 1:10,
+
+            specification = specification,
+
+            n = 10.5
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        .anon_execute_public_replacement(
+
+            reference = as.Date("2026-01-01"),
+
+            specification = specification,
+
+            n = 10
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 18.9. Replacement Metadata Initialization ####
+
+test_that("Replacement metadata does not claim unperformed protection", {
+
+    diagnostics = .anon_public_transformation_metadata(
+
+        variables = c("id", "notes"),
+
+        n_original = 100,
+
+        n_requested = 200,
+
+        status = "unavailable",
+
+        specifications = list(
+
+            id = list(method = "synthetic_id"),
+
+            notes = list(method = "text_placeholder")
+
+        )
+
+    )
+
+    expect_identical(
+
+        diagnostics$replacement_requested,
+
+        c("id", "notes")
+
+    )
+
+    expect_false(
+
+        diagnostics$replacement_performed
+
+    )
+
+    expect_false(
+
+        diagnostics$replacement_complete
+
+    )
+
+    expect_false(
+
+        diagnostics$replacement_collision_checked
+
+    )
+
+    expect_false(
+
+        diagnostics$replacement_privacy_verified
+
+    )
+
+    expect_true(
+
+        is.na(diagnostics$original_replacement_values_reproduced)
+
+    )
+
+    expect_equal(
+
+        diagnostics$p_replaced,
+
+        0
+
+    )
+
+})

@@ -7992,7 +7992,8 @@
     n_requested,
     n_returned,
     status,
-    transformed = character(0)
+    transformed = character(0),
+    replaced = character(0)
 ) {
 
     variables = selection$selection
@@ -8033,6 +8034,20 @@
 
     ] = "transformed"
 
+    variables$actual_action[
+
+        variables$variable %in% replaced
+
+    ] = "replaced"
+
+    derived = setdiff(
+
+        transformed,
+
+        replaced
+
+    )
+
     excluded_protection_satisfied =
 
         !any(selection$exclude %in% returned)
@@ -8043,7 +8058,7 @@
 
     original_derived_values_retained =
 
-        length(transformed) > 0L
+        length(derived) > 0L
 
     original_information_retained =
 
@@ -8087,6 +8102,10 @@
 
         transformed = transformed,
 
+        replaced = replaced,
+
+        original_derived_transformed = derived,
+
         returned = returned,
 
         omitted = setdiff(
@@ -8108,6 +8127,10 @@
 
         p_transformed = length(transformed),
 
+        p_replaced = length(replaced),
+
+        p_original_derived = length(derived),
+
         variable_coverage = if (
             length(selection$output) > 0L
         ) {
@@ -8128,13 +8151,25 @@
 
             length(synthetic) > 0L &&
 
-            !original_information_retained,
+            !original_information_retained &&
+
+            length(replaced) == 0L,
 
         partially_synthetic_output =
 
             length(synthetic) > 0L &&
 
-            original_information_retained,
+            (
+                original_information_retained ||
+
+                length(replaced) > 0L
+            ),
+
+        synthetic_with_replacements =
+
+            length(synthetic) > 0L &&
+
+            length(replaced) > 0L,
 
         original_values_retained =
 
@@ -8168,7 +8203,9 @@
 
         disclosure_assessment_required =
 
-            original_information_retained,
+            original_information_retained ||
+
+            length(replaced) > 0L,
 
         preservation_disclosure_assessment_required =
 
@@ -8176,9 +8213,15 @@
 
         transformation_disclosure_assessment_required =
 
-            original_derived_values_retained,
+            length(transformed) > 0L,
+
+        replacement_disclosure_assessment_required =
+
+            length(replaced) > 0L,
 
         transformation_privacy_verified = FALSE,
+
+        replacement_privacy_verified = FALSE,
 
         fitted_models_retained = FALSE,
 
@@ -8256,7 +8299,9 @@
 
                 "not_requested"
 
-            }
+            },
+
+            specifications = selection$transforms
 
         )
 
@@ -8333,6 +8378,10 @@
                 any(lengths(transformed_data) != nrow(result$data)) ||
                 (
                     length(preserved) > 0L &&
+                    length(
+                        transformation_diagnostics$
+                            original_derived_transformed
+                    ) > 0L &&
                     !isTRUE(
                         transformation_diagnostics$
                             shared_preserved_alignment
@@ -8467,7 +8516,9 @@
 
         status = result$generation$status,
 
-        transformed = transformed
+        transformed = transformed,
+
+        replaced = transformation_diagnostics$replaced
 
     )
 
@@ -8586,6 +8637,14 @@
 
         diagnostics$p_transformed
 
+    result$generation$p_replaced =
+
+        diagnostics$p_replaced
+
+    result$generation$p_original_derived =
+
+        diagnostics$p_original_derived
+
     result$generation$diagnostics$original_records_retained =
 
         diagnostics$original_values_retained
@@ -8626,9 +8685,57 @@
 
         transformation_diagnostics
 
+    result$generation$diagnostics$identifier_text_protection =
+
+        list(
+
+            performed =
+
+                transformation_diagnostics$replacement_performed,
+
+            complete =
+
+                transformation_diagnostics$replacement_complete,
+
+            requested =
+
+                transformation_diagnostics$replacement_requested,
+
+            replaced =
+
+                transformation_diagnostics$replaced,
+
+            synthetic_identifiers =
+
+                transformation_diagnostics$synthetic_identifiers,
+
+            text_placeholders =
+
+                transformation_diagnostics$text_placeholders,
+
+            collision_checked =
+
+                transformation_diagnostics$replacement_collision_checked,
+
+            original_values_reproduced =
+
+                transformation_diagnostics$
+                    original_replacement_values_reproduced,
+
+            identifiers_unique =
+
+                transformation_diagnostics$synthetic_identifiers_unique,
+
+            uses_original_rows = FALSE,
+
+            privacy_verified = FALSE,
+
+            local_only = TRUE
+
+        )
+
     result
 }
-
 
 #### 17. Public Preserved Variable Alignment ####
 
@@ -10953,7 +11060,9 @@
         "generalise",
         "round",
         "clip",
-        "redact"
+        "redact",
+        "synthetic_id",
+        "text_placeholder"
     )
 
     if (
@@ -11006,7 +11115,11 @@
 
         clip = c("lower", "upper"),
 
-        redact = "replacement"
+        redact = "replacement",
+
+        synthetic_id = character(0),
+
+        text_placeholder = character(0)
 
     )
 
@@ -11242,6 +11355,10 @@
 
         redact = categorical_values,
 
+        synthetic_id = numeric_values || categorical_values,
+
+        text_placeholder = categorical_values,
+
         FALSE
 
     )
@@ -11349,24 +11466,45 @@
 
     }
 
-    # Apply the existing original-information safeguards
-    # to variables that will be transformed.
+    replacement = vapply(
 
-    protected_selection = selection
+        specifications,
 
-    protected_selection$preserve = variables
+        function(specification) {
 
-    .anon_validate_public_preservation(
+            .anon_public_replacement_method(
 
-        data = data,
+                specification$method
 
-        selection = protected_selection,
+            )
 
-        n = n,
+        },
 
-        types = types
+        logical(1)
 
     )
+
+    derived = variables[!replacement]
+
+    if (length(derived) > 0L) {
+
+        protected_selection = selection
+
+        protected_selection$preserve = derived
+
+        .anon_validate_public_preservation(
+
+            data = data,
+
+            selection = protected_selection,
+
+            n = n,
+
+            types = types
+
+        )
+
+    }
 
     specifications
 }
@@ -11388,6 +11526,24 @@
         specification = specification
 
     )
+
+    if (.anon_public_replacement_method(specification$method)) {
+
+        return(
+
+            .anon_execute_public_replacement(
+
+                reference = reference,
+
+                specification = specification,
+
+                n = n
+
+            )
+
+        )
+
+    }
 
     method = specification$method
 
@@ -11606,8 +11762,42 @@
     variables,
     n_original,
     n_requested,
-    status = "not_requested"
+    status = "not_requested",
+    specifications = list()
 ) {
+
+    methods = vapply(
+
+        variables,
+
+        function(variable) {
+
+            specification = specifications[[variable]]
+
+            if (is.null(specification)) {
+
+                return(NA_character_)
+
+            }
+
+            specification$method
+
+        },
+
+        character(1),
+
+        USE.NAMES = FALSE
+
+    )
+
+    replacement_requested = variables[
+
+        methods %in% c(
+            "synthetic_id",
+            "text_placeholder"
+        )
+
+    ]
 
     list(
 
@@ -11632,6 +11822,34 @@
         p_requested = length(variables),
 
         p_transformed = 0L,
+
+        replacement_requested = replacement_requested,
+
+        replaced = character(0),
+
+        p_replaced = 0L,
+
+        original_derived_transformed = character(0),
+
+        synthetic_identifiers = character(0),
+
+        text_placeholders = character(0),
+
+        replacement_performed = FALSE,
+
+        replacement_complete =
+
+            length(replacement_requested) == 0L,
+
+        replacement_collision_checked = FALSE,
+
+        original_replacement_values_reproduced = NA,
+
+        synthetic_identifiers_unique = NA,
+
+        replacement_uses_original_rows = FALSE,
+
+        replacement_privacy_verified = FALSE,
 
         sampling_method = NULL,
 
@@ -11659,10 +11877,7 @@
 
             variable = variables,
 
-            method = rep(
-                NA_character_,
-                length(variables)
-            ),
+            method = methods,
 
             status = rep(
                 "not_generated",
@@ -11676,6 +11891,21 @@
 
             missingness_preserved = rep(
                 FALSE,
+                length(variables)
+            ),
+
+            replacement = rep(
+                FALSE,
+                length(variables)
+            ),
+
+            collision_checked = rep(
+                FALSE,
+                length(variables)
+            ),
+
+            originals_reproduced = rep(
+                NA,
                 length(variables)
             ),
 
@@ -11705,7 +11935,9 @@
 
         n_original = nrow(original),
 
-        n_requested = n
+        n_requested = n,
+
+        specifications = specifications
 
     )
 
@@ -11735,15 +11967,34 @@
 
     }
 
-    indices = .anon_public_preservation_sample(
+    replacement = diagnostics$replacement_requested
 
-        n_original = nrow(original),
+    derived = setdiff(
 
-        n = n,
+        variables,
 
-        seed = seed
+        replacement
 
     )
+
+    indices = NULL
+
+    if (
+        length(derived) > 0L ||
+        length(selection$preserve) > 0L
+    ) {
+
+        indices = .anon_public_preservation_sample(
+
+            n_original = nrow(original),
+
+            n = n,
+
+            seed = seed
+
+        )
+
+    }
 
     if (length(selection$preserve) > 0L) {
 
@@ -11781,23 +12032,45 @@
 
         reference = original[[variable]]
 
-        values = reference[indices]
-
         specification = specifications[[variable]]
 
-        transformed[[variable]] =
+        is_replacement = .anon_public_replacement_method(
 
-            .anon_execute_public_transformation(
+            specification$method
 
-                values = values,
+        )
 
-                reference = reference,
+        if (is_replacement) {
 
-                specification = specification,
+            transformed[[variable]] =
 
-                n = n
+                .anon_execute_public_replacement(
 
-            )
+                    reference = reference,
+
+                    specification = specification,
+
+                    n = n
+
+                )
+
+        } else {
+
+            transformed[[variable]] =
+
+                .anon_execute_public_transformation(
+
+                    values = reference[indices],
+
+                    reference = reference,
+
+                    specification = specification,
+
+                    n = n
+
+                )
+
+        }
 
         position = match(
 
@@ -11813,15 +12086,45 @@
 
         diagnostics$variables$status[position] =
 
-            "transformed"
+            if (is_replacement) {
+
+                "replaced"
+
+            } else {
+
+                "transformed"
+
+            }
 
         diagnostics$variables$class_preserved[position] =
 
-            TRUE
+            identical(
+
+                class(transformed[[variable]]),
+
+                class(reference)
+
+            )
 
         diagnostics$variables$missingness_preserved[position] =
 
-            TRUE
+            !is_replacement
+
+        diagnostics$variables$replacement[position] =
+
+            is_replacement
+
+        diagnostics$variables$collision_checked[position] =
+
+            is_replacement
+
+        if (is_replacement) {
+
+            diagnostics$variables$originals_reproduced[position] =
+
+                FALSE
+
+        }
 
     }
 
@@ -11843,21 +12146,111 @@
 
         identical(names(transformed), variables)
 
-    diagnostics$n_source_rows = as.integer(n)
-
     diagnostics$p_transformed = length(transformed)
 
-    diagnostics$sampling_method =
+    diagnostics$replaced = intersect(
 
-        "simple_random_without_replacement"
+        replacement,
 
-    diagnostics$shared_preserved_alignment =
+        names(transformed)
 
-        !is.null(preservation) &&
+    )
 
-        isTRUE(
-            preservation$diagnostics$alignment_verified
+    diagnostics$p_replaced = length(
+
+        diagnostics$replaced
+
+    )
+
+    diagnostics$original_derived_transformed = intersect(
+
+        derived,
+
+        names(transformed)
+
+    )
+
+    diagnostics$synthetic_identifiers =
+
+        diagnostics$variables$variable[
+
+            diagnostics$variables$method == "synthetic_id"
+
+        ]
+
+    diagnostics$text_placeholders =
+
+        diagnostics$variables$variable[
+
+            diagnostics$variables$method == "text_placeholder"
+
+        ]
+
+    diagnostics$replacement_performed =
+
+        length(diagnostics$replaced) > 0L
+
+    diagnostics$replacement_complete =
+
+        identical(
+
+            diagnostics$replaced,
+
+            replacement
+
         )
+
+    diagnostics$replacement_collision_checked =
+
+        diagnostics$replacement_performed
+
+    if (diagnostics$replacement_performed) {
+
+        diagnostics$original_replacement_values_reproduced =
+
+            FALSE
+
+    }
+
+    if (length(diagnostics$synthetic_identifiers) > 0L) {
+
+        diagnostics$synthetic_identifiers_unique = all(
+
+            vapply(
+
+                transformed[diagnostics$synthetic_identifiers],
+
+                function(values) {
+
+                    anyDuplicated(values) == 0L
+
+                },
+
+                logical(1)
+
+            )
+
+        )
+
+    }
+
+    if (length(derived) > 0L) {
+
+        diagnostics$n_source_rows = as.integer(n)
+
+        diagnostics$sampling_method =
+
+            "simple_random_without_replacement"
+
+        diagnostics$shared_preserved_alignment =
+
+            !is.null(preservation) &&
+
+            isTRUE(
+                preservation$diagnostics$alignment_verified
+            )
+
+    }
 
     diagnostics$classes_preserved = all(
 
@@ -11871,19 +12264,43 @@
 
     )
 
-    diagnostics$original_derived_values_retained = TRUE
+    diagnostics$original_derived_values_retained =
 
-    diagnostics$disclosure_assessment_required = TRUE
+        length(diagnostics$original_derived_transformed) > 0L
 
-    diagnostics$privacy_warning = paste(
+    diagnostics$disclosure_assessment_required =
 
-        "Transformed original information is retained.",
+        diagnostics$performed
 
-        "Transformation does not establish anonymisation",
+    diagnostics$privacy_warning = if (
 
-        "or authorise external disclosure."
+        diagnostics$original_derived_values_retained
 
-    )
+    ) {
+
+        paste(
+
+            "Transformed original information is retained.",
+
+            "Transformation does not establish anonymisation",
+
+            "or authorise external disclosure."
+
+        )
+
+    } else {
+
+        paste(
+
+            "Original identifiers or text have been replaced.",
+
+            "Replacement does not constitute a completed",
+
+            "disclosure assessment."
+
+        )
+
+    }
 
     list(
 
@@ -11898,4 +12315,290 @@
         )
 
     )
+}
+
+
+#### 20. Public Identifier and Text Protection ####
+
+
+###### 20.1. Replacement Method Identification ####
+
+.anon_public_replacement_method = function(
+    method
+) {
+
+    is.character(method) &&
+
+        length(method) == 1L &&
+
+        !is.na(method) &&
+
+        method %in% c(
+            "synthetic_id",
+            "text_placeholder"
+        )
+}
+
+
+###### 20.2. Original Value Collision Reference ####
+
+.anon_public_replacement_reference = function(
+    reference
+) {
+
+    values = as.character(reference)
+
+    if (is.factor(reference)) {
+
+        values = c(
+
+            values,
+
+            levels(reference)
+
+        )
+
+    }
+
+    unique(
+
+        values[!is.na(values)]
+
+    )
+}
+
+
+###### 20.3. Synthetic Identifier Generation ####
+
+.anon_generate_public_synthetic_identifiers = function(
+    reference,
+    n
+) {
+
+    original = .anon_public_replacement_reference(
+
+        reference
+
+    )
+
+    candidate_count =
+
+        as.double(n) +
+
+        length(original)
+
+    if (candidate_count > .Machine$integer.max) {
+
+        .anon_error(
+
+            message = "Synthetic identifier generation exceeds supported dimensions.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    candidates = paste0(
+
+        "SYN-",
+
+        seq_len(candidate_count)
+
+    )
+
+    available = candidates[
+
+        !candidates %in% original
+
+    ]
+
+    identifiers = available[seq_len(n)]
+
+    if (
+        length(identifiers) != n ||
+        anyNA(identifiers) ||
+        anyDuplicated(identifiers) > 0L ||
+        any(identifiers %in% original)
+    ) {
+
+        .anon_error(
+
+            message = "Unable to generate collision-free synthetic identifiers.",
+
+            code = "ANON-G014"
+
+        )
+
+    }
+
+    identifiers
+}
+
+
+###### 20.4. Text Placeholder Generation ####
+
+.anon_generate_public_text_placeholders = function(
+    reference,
+    n
+) {
+
+    original = .anon_public_replacement_reference(
+
+        reference
+
+    )
+
+    placeholder = "[TEXT REDACTED]"
+
+    if (placeholder %in% original) {
+
+        candidates = paste0(
+
+            placeholder,
+
+            "-",
+
+            seq_len(length(original) + 1)
+
+        )
+
+        available = candidates[
+
+            !candidates %in% original
+
+        ]
+
+        placeholder = available[1L]
+
+    }
+
+    if (
+        length(placeholder) != 1L ||
+        is.na(placeholder) ||
+        placeholder %in% original
+    ) {
+
+        .anon_error(
+
+            message = "Unable to generate a collision-free text placeholder.",
+
+            code = "ANON-G014"
+
+        )
+
+    }
+
+    rep(
+
+        placeholder,
+
+        n
+
+    )
+}
+
+
+###### 20.5. Public Replacement Execution ####
+
+.anon_execute_public_replacement = function(
+    reference,
+    specification,
+    n
+) {
+
+    if (
+        !is.numeric(n) ||
+        length(n) != 1L ||
+        !is.finite(n) ||
+        n <= 0 ||
+        n != trunc(n) ||
+        n > .Machine$integer.max
+    ) {
+
+        .anon_error(
+
+            message = "Invalid replacement sample size.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    method = specification$method
+
+    if (!.anon_public_replacement_method(method)) {
+
+        .anon_error(
+
+            message = "Invalid public replacement method.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    .anon_validate_public_transformation_type(
+
+        values = reference,
+
+        specification = specification
+
+    )
+
+    values = switch(
+
+        method,
+
+        synthetic_id =
+
+            .anon_generate_public_synthetic_identifiers(
+
+                reference = reference,
+
+                n = n
+
+            ),
+
+        text_placeholder =
+
+            .anon_generate_public_text_placeholders(
+
+                reference = reference,
+
+                n = n
+
+            )
+
+    )
+
+    original = .anon_public_replacement_reference(
+
+        reference
+
+    )
+
+    if (
+        !is.character(values) ||
+        length(values) != n ||
+        anyNA(values) ||
+        any(values %in% original) ||
+        !is.null(dim(values))
+    ) {
+
+        .anon_error(
+
+            message = "Invalid replacement output.",
+
+            code = "ANON-G014"
+
+        )
+
+    }
+
+    names(values) = NULL
+
+    values
 }

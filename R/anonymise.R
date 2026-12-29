@@ -328,6 +328,12 @@
 
     metadata$p_preserved = selection$p_preserved
 
+    metadata$p_transformed = selection$p_transformed
+
+    metadata$p_replaced = selection$p_replaced
+
+    metadata$p_original_derived = selection$p_original_derived
+
     metadata$generation_performed = generation$performed
 
     metadata$status = generation$status
@@ -345,6 +351,18 @@
     metadata$returned_preserved_variables =
 
         selection$preserved
+
+    metadata$returned_transformed_variables =
+
+        selection$transformed
+
+    metadata$returned_replaced_variables =
+
+        selection$replaced
+
+    metadata$original_derived_transformed_variables =
+
+        selection$original_derived_transformed
 
     metadata$omitted_output_variables = selection$omitted
 
@@ -402,36 +420,68 @@
 
         selection$partially_synthetic_output
 
+    metadata$synthetic_with_replacements =
+
+        selection$synthetic_with_replacements
+
     metadata$original_values_retained =
 
         selection$original_values_retained
+
+    metadata$original_derived_values_retained =
+
+        selection$original_derived_values_retained
+
+    metadata$original_information_retained =
+
+        selection$original_information_retained
 
     metadata$preservation_disclosure_assessment_required =
 
         selection$preservation_disclosure_assessment_required
 
+    metadata$transformation_disclosure_assessment_required =
+
+        selection$transformation_disclosure_assessment_required
+
+    metadata$replacement_disclosure_assessment_required =
+
+        selection$replacement_disclosure_assessment_required
+
+    metadata$transformation_privacy_verified = FALSE
+
+    metadata$replacement_privacy_verified = FALSE
+
     metadata$preserved_relationships_aligned =
 
         isTRUE(
+
             selection$preserved_relationships_aligned
+
         )
 
     metadata$preserved_values_verified =
 
         isTRUE(
+
             selection$preserved_values_verified
+
         )
 
     metadata$preserved_missingness_verified =
 
         isTRUE(
+
             selection$preserved_missingness_verified
+
         )
 
     metadata$preservation_linkage_possible =
 
         isTRUE(
+
             selection$preserved_row_linkage_possible
+
         )
 
     metadata$preservation_sampling_method =
@@ -446,7 +496,9 @@
     metadata$cross_component_dependence_modelled =
 
         isTRUE(
+
             selection$cross_component_dependence_modelled
+
         )
 
     metadata$cross_component_dependence_status =
@@ -457,40 +509,54 @@
 
         generation$diagnostics$
             preserved_conditioning$conditioned
-    
-        metadata$p_transformed =
-
-        selection$p_transformed
-
-    metadata$returned_transformed_variables =
-
-        selection$transformed
-
-    metadata$original_derived_values_retained =
-
-        selection$original_derived_values_retained
-
-    metadata$original_information_retained =
-
-        selection$original_information_retained
-
-    metadata$transformation_disclosure_assessment_required =
-
-        selection$transformation_disclosure_assessment_required
-
-    metadata$transformation_privacy_verified = FALSE
 
     metadata$transformed_relationships_aligned =
 
-        isTRUE(selection$transformed_relationships_aligned)
+        isTRUE(
+
+            selection$transformed_relationships_aligned
+
+        )
 
     metadata$transformation_classes_preserved =
 
-        isTRUE(selection$transformation_classes_preserved)
+        isTRUE(
+
+            selection$transformation_classes_preserved
+
+        )
 
     metadata$transformation_missingness_preserved =
 
-        isTRUE(selection$transformation_missingness_preserved)
+        isTRUE(
+
+            selection$transformation_missingness_preserved
+
+        )
+
+    metadata$synthetic_identifier_variables =
+
+        generation$diagnostics$
+            identifier_text_protection$synthetic_identifiers
+
+    metadata$text_placeholder_variables =
+
+        generation$diagnostics$
+            identifier_text_protection$text_placeholders
+
+    metadata$replacement_collision_checked =
+
+        isTRUE(
+
+            generation$diagnostics$
+                identifier_text_protection$collision_checked
+
+        )
+
+    metadata$original_replacement_values_reproduced =
+
+        generation$diagnostics$
+            identifier_text_protection$original_values_reproduced
 
     metadata$export_eligible = FALSE
 
@@ -893,22 +959,31 @@
 #' @param exclude Character vector containing variables
 #'   to exclude from the output.
 #'
-#' @param transform Named list specifying variable transformations.
-#'   Supported transformation methods include:
+#' @param transform Named list containing variable-specific
+#'   transformation specifications. Supported methods include:
 #'   \itemize{
-#'     \item \code{"generalise"}: Groups numerical or temporal values
-#'       into intervals using \code{width} and an optional \code{origin}.
+#'     \item \code{"generalise"}: Groups numerical or temporal
+#'       values into intervals using \code{width} and an
+#'       optional \code{origin}.
 #'     \item \code{"round"}: Reduces numerical precision using
 #'       \code{digits}.
 #'     \item \code{"clip"}: Restricts numerical values using
 #'       \code{lower} and/or \code{upper} bounds.
-#'     \item \code{"redact"}: Replaces categorical or textual values
-#'       using an optional \code{replacement}.
+#'     \item \code{"redact"}: Replaces categorical or textual
+#'       values using an optional \code{replacement}.
+#'     \item \code{"synthetic_id"}: Generates unique character
+#'       identifiers without reproducing original identifiers.
+#'     \item \code{"text_placeholder"}: Replaces textual or
+#'       categorical values with a standard placeholder that
+#'       does not reproduce original values.
 #'   }
-#'   Transformed variables retain information derived from the original
-#'   dataset and are not classified as synthetic variables.
-#'   Transformations alone do not establish anonymisation or guarantee
-#'   disclosure protection.
+#'   Generalisation, rounding, clipping and redaction operate
+#'   on original-derived information. Synthetic identifiers
+#'   and text placeholders are generated without sampling
+#'   original observations and do not preserve original
+#'   missingness patterns. Transformations and replacements
+#'   are not classified as statistically synthetic variables
+#'   and do not independently establish disclosure protection.
 #'
 #' @param types Named list containing manual statistical
 #'   type overrides.

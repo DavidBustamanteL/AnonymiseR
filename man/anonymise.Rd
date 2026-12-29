@@ -43,22 +43,31 @@ whose original values are intended to be preserved.}
 \item{exclude}{Character vector containing variables
 to exclude from the output.}
 
-\item{transform}{Named list specifying variable transformations.
-Supported transformation methods include:
+\item{transform}{Named list containing variable-specific
+transformation specifications. Supported methods include:
 \itemize{
-\item \code{"generalise"}: Groups numerical or temporal values
-into intervals using \code{width} and an optional \code{origin}.
+\item \code{"generalise"}: Groups numerical or temporal
+values into intervals using \code{width} and an
+optional \code{origin}.
 \item \code{"round"}: Reduces numerical precision using
 \code{digits}.
 \item \code{"clip"}: Restricts numerical values using
 \code{lower} and/or \code{upper} bounds.
-\item \code{"redact"}: Replaces categorical or textual values
-using an optional \code{replacement}.
+\item \code{"redact"}: Replaces categorical or textual
+values using an optional \code{replacement}.
+\item \code{"synthetic_id"}: Generates unique character
+identifiers without reproducing original identifiers.
+\item \code{"text_placeholder"}: Replaces textual or
+categorical values with a standard placeholder that
+does not reproduce original values.
 }
-Transformed variables retain information derived from the original
-dataset and are not classified as synthetic variables.
-Transformations alone do not establish anonymisation or guarantee
-disclosure protection.}
+Generalisation, rounding, clipping and redaction operate
+on original-derived information. Synthetic identifiers
+and text placeholders are generated without sampling
+original observations and do not preserve original
+missingness patterns. Transformations and replacements
+are not classified as statistically synthetic variables
+and do not independently establish disclosure protection.}
 
 \item{types}{Named list containing manual statistical
 type overrides.}

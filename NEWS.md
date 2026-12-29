@@ -1294,4 +1294,26 @@
 * Prevented unavailable synthetic generation from releasing transformed original information.
 * Updated public function documentation and development examples.
 * Extended internal transformation and public integration tests.
-* Validated the complete package with 5,972 passing tests and no failures, warnings or skipped tests.
+* Full test suite: 5,972 passing tests and no failures, warnings or skipped tests.
+
+
+### 20B.5. Identifier and Text Protection
+
+* Implemented public synthetic identifier generation.
+* Implemented sensitive text replacement using standard placeholders.
+* Added explicit `synthetic_id` and `text_placeholder` transformation methods.
+* Guaranteed identifier uniqueness within each generated identifier column.
+* Prevented exact collisions with original identifier values and factor levels.
+* Prevented exact reproduction of original text values through replacement placeholders.
+* Enabled replacement generation without sampling original observations.
+* Supported expanded synthetic sample sizes for replacement variables.
+* Integrated replacement methods with preserved and original-derived transformed variables.
+* Distinguished replacement variables from statistically synthetic and original-derived variables.
+* Extended public generation and selection metadata to record replacement outcomes.
+* Added identifier and text-specific protection diagnostics.
+* Recorded identifier uniqueness, collision checks and original value reproduction outcomes.
+* Prevented replacement execution from being classified as verified disclosure protection.
+* Prevented unavailable generation from reporting completed identifier and text replacement.
+* Updated public function documentation and development examples.
+* Extended internal identifier protection and public integration tests.
+* Full test suite: 6,052 passing tests and no failures, warnings or skipped tests.
