@@ -1432,3 +1432,28 @@
 * Updated public function documentation and development examples.
 * Added dedicated public utility orchestration and integration tests.
 * Full test suite: 6,447 passing tests.
+
+
+### Stage 20C.2. Econometric Utility Integration
+
+* Integrated the existing EconR analytical utility backend into the public anonymise() workflow.
+* Introduced user-specified econometric model specifications and analytical utility configuration.
+* Integrated linear regression, logit and probit model comparisons.
+* Integrated original and synthetic coefficient comparisons.
+* Integrated standard error, confidence interval and coefficient direction diagnostics.
+* Integrated estimation sample size and predictive utility comparisons.
+* Implemented independent econometric model execution and failure handling.
+* Distinguished complete, partial, unavailable and failed analytical utility assessments.
+* Added model-level coefficient coverage and overall model coverage diagnostics.
+* Supported synthetic and explicitly preserved variables in econometric models.
+* Maintained optional dependency behaviour when EconR is unavailable.
+* Prevented retention of fitted original and synthetic econometric model objects.
+* Protected against retention of sensitive formula environments.
+* Maintained separation between statistical utility and econometric utility.
+* Integrated analytical utility results into public generation and processing metadata.
+* Extended public result integrity validation to cover analytical utility consistency.
+* Documented limitations of statistical inference using synthetic data.
+* Verified reproducibility, RNG isolation and original dataset preservation.
+* Updated public documentation and development examples.
+* Expanded public utility orchestration and integration tests.
+* Full test suite: 6,544 passing tests.

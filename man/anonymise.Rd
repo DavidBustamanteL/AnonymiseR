@@ -32,7 +32,9 @@ anonymise(
   assess_utility = TRUE,
   utility_variables = NULL,
   utility_weights = NULL,
-  utility_allow_partial = TRUE
+  utility_allow_partial = TRUE,
+  utility_models = NULL,
+  utility_analytical_config = list()
 )
 }
 \arguments{
@@ -177,6 +179,21 @@ some requested components or variables are unavailable.
 Defaults to \code{TRUE}. Partial scores are explicitly
 identified and must not be interpreted as complete
 utility assessments.}
+
+\item{utility_models}{Optional named list containing
+econometric model specifications for analytical utility
+assessment. Each specification contains a \code{formula}
+and a \code{model} argument. Supported models are
+\code{"lm"}, \code{"logit"} and \code{"probit"}.
+Model variables must be selected synthetic or preserved
+variables. Formulas must identify model variables explicitly.
+Analytical utility requires the optional EconR package.}
+
+\item{utility_analytical_config}{Optional named list
+configuring analytical utility assessment. Supported
+arguments are \code{conf_level}, \code{min_complete}
+and \code{assess_prediction}. Econometric utility
+is assessed only when model specifications are supplied.}
 }
 \value{
 An object of class \code{anonymiser} containing
@@ -248,8 +265,30 @@ and unavailable components are explicitly reported.
 Incomplete, unavailable and failed generation outcomes
 are explicitly identified.
 
-Automatic econometric utility and disclosure-risk assessment
-are not yet integrated into the public execution pipeline.
+Optional econometric utility assessment compares linear,
+logit and probit models estimated on the original and
+synthetic datasets using the EconR package.
+
+Analytical comparisons include estimated coefficients,
+coefficient directions, standard errors, confidence intervals,
+estimation sample sizes and predictive utility diagnostics.
+
+Econometric model failures are handled independently.
+Unavailable models do not prevent successful synthetic
+generation or assessment of other supported models.
+
+Statistical and econometric utility assessments are reported
+separately. Explicitly supplied econometric models may be
+assessed even when automatic statistical utility is disabled.
+
+Fitted original and synthetic econometric model objects
+are not retained in the public result.
+
+Inference using synthetic data does not replace statistical
+inference using the original dataset.
+
+Automatic disclosure-risk assessment is not yet integrated
+into the public execution pipeline.
 
 Statistical utility, preliminary privacy warnings and
 successful synthetic generation do not constitute a formal
@@ -292,13 +331,13 @@ anonymity guarantee or approval for external disclosure.
 Returned diagnostic objects should remain local.
 }
 \examples{
-data <- data.frame(
+data = data.frame(
     age = c(25, 30, 45),
     income = c(20000, 30000, 45000),
     country = c("Germany", "France", "Spain")
 )
 
-result <- anonymise(
+result = anonymise(
     data = data,
     n = 100,
     preserve = "country",

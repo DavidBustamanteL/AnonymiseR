@@ -11265,6 +11265,111 @@ devtools::test(
 )
 
 
+###### 9.62. Public Econometric Model Specifications ####
+
+public_analytical_models = list(
+
+    income_lm = list(
+
+        formula = income ~ age + education + children,
+
+        model = "lm"
+
+    ),
+
+    employment_logit = list(
+
+        formula = employed ~ age + education + children,
+
+        model = "logit"
+
+    ),
+
+    employment_probit = list(
+
+        formula = employed ~ age + education + children,
+
+        model = "probit"
+
+    )
+
+)
+
+
+###### 9.63. Automatic Public Econometric Utility ####
+
+public_analytical_result = anonymise(
+
+    data = example_data,
+
+    n = 1000,
+
+    utility_models = public_analytical_models,
+
+    utility_analytical_config = list(
+
+        conf_level = 0.95,
+
+        min_complete = 30,
+
+        assess_prediction = TRUE
+
+    ),
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+public_analytical_result$utility$analytical$summary
+
+
+###### 9.64. Public Econometric Coefficient Comparisons ####
+
+public_analytical_result$utility$analytical$models$income_lm$coefficients
+
+public_analytical_result$utility$analytical$models$employment_logit$coefficients
+
+public_analytical_result$utility$analytical$models$employment_probit$coefficients
+
+
+###### 9.65. Public Econometric Predictive Utility ####
+
+public_analytical_result$utility$analytical$models$income_lm$prediction
+
+public_analytical_result$utility$analytical$models$employment_logit$prediction
+
+public_analytical_result$utility$analytical$models$employment_probit$prediction
+
+
+###### 9.66. Statistical and Econometric Utility Comparison ####
+
+public_analytical_result$utility$overall
+
+public_analytical_result$utility$analytical$summary
+
+public_analytical_result$utility$analytical$limitations
+
+
+###### 9.67. Econometric Utility Privacy Boundaries ####
+
+public_analytical_result$utility$analytical$privacy
+
+public_analytical_result$metadata$export_eligible
+
+
+###### 9.68. Automated Public Analytical Utility Tests ####
+
+devtools::test(
+
+    filter = "^public-utility$"
+
+)
+
+
 #### 10. Privacy Assessment ####
 
 ###### 10.1. Disclosure-Risk Configuration ####

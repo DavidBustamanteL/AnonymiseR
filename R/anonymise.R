@@ -1074,6 +1074,12 @@
 
             object
 
+        ) &&
+
+        .anon_validate_public_analytical_result(
+
+            object
+
         )
     
     final_structure =
@@ -1274,6 +1280,21 @@
 #'   Defaults to \code{TRUE}. Partial scores are explicitly
 #'   identified and must not be interpreted as complete
 #'   utility assessments.
+#' 
+#' @param utility_models Optional named list containing
+#'   econometric model specifications for analytical utility
+#'   assessment. Each specification contains a \code{formula}
+#'   and a \code{model} argument. Supported models are
+#'   \code{"lm"}, \code{"logit"} and \code{"probit"}.
+#'   Model variables must be selected synthetic or preserved
+#'   variables. Formulas must identify model variables explicitly.
+#'   Analytical utility requires the optional EconR package.
+#'
+#' @param utility_analytical_config Optional named list
+#'   configuring analytical utility assessment. Supported
+#'   arguments are \code{conf_level}, \code{min_complete}
+#'   and \code{assess_prediction}. Econometric utility
+#'   is assessed only when model specifications are supplied.
 #'
 #' @details
 #' AnonymiseR validates the requested anonymisation specification,
@@ -1325,8 +1346,30 @@
 #' Incomplete, unavailable and failed generation outcomes
 #' are explicitly identified.
 #'
-#' Automatic econometric utility and disclosure-risk assessment
-#' are not yet integrated into the public execution pipeline.
+#' Optional econometric utility assessment compares linear,
+#' logit and probit models estimated on the original and
+#' synthetic datasets using the EconR package.
+#'
+#' Analytical comparisons include estimated coefficients,
+#' coefficient directions, standard errors, confidence intervals,
+#' estimation sample sizes and predictive utility diagnostics.
+#'
+#' Econometric model failures are handled independently.
+#' Unavailable models do not prevent successful synthetic
+#' generation or assessment of other supported models.
+#'
+#' Statistical and econometric utility assessments are reported
+#' separately. Explicitly supplied econometric models may be
+#' assessed even when automatic statistical utility is disabled.
+#'
+#' Fitted original and synthetic econometric model objects
+#' are not retained in the public result.
+#'
+#' Inference using synthetic data does not replace statistical
+#' inference using the original dataset.
+#'
+#' Automatic disclosure-risk assessment is not yet integrated
+#' into the public execution pipeline.
 #'
 #' Statistical utility, preliminary privacy warnings and
 #' successful synthetic generation do not constitute a formal
@@ -1383,13 +1426,13 @@
 #'   assessment, structured warnings and processing metadata.
 #'
 #' @examples
-#' data <- data.frame(
+#' data = data.frame(
 #'     age = c(25, 30, 45),
 #'     income = c(20000, 30000, 45000),
 #'     country = c("Germany", "France", "Spain")
 #' )
 #'
-#' result <- anonymise(
+#' result = anonymise(
 #'     data = data,
 #'     n = 100,
 #'     preserve = "country",
@@ -1432,7 +1475,9 @@ anonymise = function(
     assess_utility = TRUE,
     utility_variables = NULL,
     utility_weights = NULL,
-    utility_allow_partial = TRUE
+    utility_allow_partial = TRUE,
+    utility_models = NULL,
+    utility_analytical_config = list()
 ) {
 
     ###### 7.1. Input Validation ####
@@ -1514,6 +1559,16 @@ anonymise = function(
             allow_partial = utility_allow_partial
 
         )
+    
+    analytical_configuration =
+
+        .anon_validate_public_analytical_utility(
+
+            models = utility_models,
+
+            config = utility_analytical_config
+
+        )
 
 
     ###### 7.2. Variable Selection ####
@@ -1568,6 +1623,16 @@ anonymise = function(
         .anon_validate_public_utility_scope(
 
             configuration = utility_configuration,
+
+            selection = selection
+
+        )
+    
+    analytical_configuration =
+
+        .anon_validate_public_analytical_scope(
+
+            configuration = analytical_configuration,
 
             selection = selection
 
@@ -1642,6 +1707,18 @@ anonymise = function(
 
     specification$utility_allow_partial = utility_allow_partial
 
+    specification$utility_models =
+
+        .anon_public_analytical_specifications(
+
+            analytical_configuration$models
+
+        )
+
+    specification$utility_analytical_config =
+
+        analytical_configuration$config
+
 
     ###### 7.6. Generation Execution ####
 
@@ -1676,7 +1753,7 @@ anonymise = function(
     }
 
 
-    ###### 7.7. Statistical Utility Assessment ####
+    ###### 7.7. Statistical and Analytical Utility Assessment ####
 
     utility = .anon_create_utility()
 
@@ -1705,6 +1782,32 @@ anonymise = function(
                 generation = generation,
 
                 utility = utility
+
+            )
+
+        utility["analytical"] = list(
+
+            .anon_execute_public_analytical_utility(
+
+                original = data,
+
+                synthetic = synthetic,
+
+                configuration = analytical_configuration,
+
+                seed = arguments$seed
+
+            )
+
+        )
+
+        generation =
+
+            .anon_integrate_public_analytical_generation(
+
+                generation = generation,
+
+                analytical = utility$analytical
 
             )
 
@@ -1739,6 +1842,16 @@ anonymise = function(
                 metadata = metadata,
 
                 utility = utility
+
+            )
+
+        metadata =
+
+            .anon_update_public_analytical_metadata(
+
+                metadata = metadata,
+
+                analytical = utility$analytical
 
             )
 

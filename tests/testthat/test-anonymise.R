@@ -195,7 +195,9 @@ test_that("The public function has the expected arguments", {
             "assess_utility",
             "utility_variables",
             "utility_weights",
-            "utility_allow_partial"
+            "utility_allow_partial",
+            "utility_models",
+            "utility_analytical_config"
         )
 
     )
@@ -9703,7 +9705,6 @@ test_that("Complete multivariate generation maintains public privacy boundaries"
 
 #### 54. Public Selective Variable Anonymisation ####
 
-
 ###### 54.1. Public Variable Exclusion ####
 
 test_that("Public generation excludes explicitly selected variables", {
@@ -10334,7 +10335,6 @@ test_that("Selective generation does not release original values without synthet
 
 #### 55. Public Preserved Variable Alignment ####
 
-
 ###### 55.1. Preserved Alignment Test Data ####
 
 public_preservation_alignment_test_data = function() {
@@ -10900,7 +10900,6 @@ test_that("Preservation alignment is unavailable when synthetic generation fails
 
 
 #### 56. Public Conditional Generation with Preserved Variables ####
-
 
 ###### 56.1. Numerical Preserved Variable Conditioning ####
 
@@ -11577,7 +11576,6 @@ test_that("Conditional generation preserves original-value disclosure boundaries
 
 
 #### 57. Public Variable Transformation Integration ####
-
 
 ###### 57.1. Generalised Variable Integration ####
 
@@ -12285,7 +12283,6 @@ test_that("Unavailable generation does not release transformed original data", {
 
 #### 58. Public Identifier and Text Protection Integration ####
 
-
 ###### 58.1. Synthetic Identifier Integration ####
 
 test_that("Public generation integrates synthetic identifiers", {
@@ -12861,7 +12858,6 @@ test_that("Unavailable generation does not claim completed replacements", {
 
 #### 59. Public Missingness Generation Integration ####
 
-
 ###### 59.1. Independent Missingness Generation ####
 
 test_that("Public generation integrates independent missingness", {
@@ -13370,7 +13366,6 @@ test_that("Missingness predictors cannot reference excluded variables", {
 
 
 #### 60. Public Structural Constraint Integration ####
-
 
 ###### 60.1. Variable-Specific Constraints ####
 
@@ -13974,7 +13969,6 @@ test_that("Public constraint generation is reproducible", {
 
 
 #### 61. Final Public Dataset Structure Validation ####
-
 
 ###### 61.1. Complete Generated Dataset Validation ####
 
@@ -16743,6 +16737,873 @@ test_that("Automatic utility does not alter synthetic generation or RNG state", 
     expect_false(
 
         unassessed$utility$performed
+
+    )
+
+})
+
+
+#### 64. Automatic Econometric Utility Assessment ####
+
+###### 64.1. Optional Econometric Utility ####
+
+test_that("Econometric utility is not requested by default", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_null(
+
+        result$utility$analytical
+
+    )
+
+    expect_false(
+
+        result$metadata$analytical_utility_requested
+
+    )
+
+    expect_false(
+
+        result$metadata$analytical_utility_performed
+
+    )
+
+    expect_identical(
+
+        result$metadata$analytical_utility_status,
+
+        "not_requested"
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 64.2. Linear Regression Utility ####
+
+test_that("Public utility supports linear regression comparisons", {
+
+    skip_if_not_installed("EconR")
+
+    data = public_generation_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        utility_models = list(
+
+            income_model = list(
+
+                formula = income ~ children + gender,
+
+                model = "lm"
+
+            )
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    analytical = result$utility$analytical
+
+    model = analytical$models$income_model
+
+    expect_true(
+
+        analytical$performed
+
+    )
+
+    expect_identical(
+
+        analytical$status,
+
+        "assessed"
+
+    )
+
+    expect_identical(
+
+        model$model,
+
+        "lm"
+
+    )
+
+    expect_identical(
+
+        model$status,
+
+        "compared"
+
+    )
+
+    expect_s3_class(
+
+        model$coefficients,
+
+        "data.frame"
+
+    )
+
+    expect_true(
+
+        all(
+
+            c(
+
+                "original_estimate",
+
+                "synthetic_estimate",
+
+                "original_std_error",
+
+                "synthetic_std_error",
+
+                "original_conf_low",
+
+                "original_conf_high",
+
+                "synthetic_conf_low",
+
+                "synthetic_conf_high"
+
+            ) %in% names(model$coefficients)
+
+        )
+
+    )
+
+    expect_equal(
+
+        model$coefficient_coverage,
+
+        1
+
+    )
+
+    expect_false(
+
+        model$original_model_retained
+
+    )
+
+    expect_false(
+
+        model$synthetic_model_retained
+
+    )
+
+    expect_true(
+
+        result$metadata$analytical_utility_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 64.3. Binary Econometric Utility ####
+
+test_that("Public utility supports logit and probit comparisons", {
+
+    skip_if_not_installed("EconR")
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 200,
+
+        method = "independent",
+
+        utility_models = list(
+
+            logistic_model = list(
+
+                formula = employed ~ children + gender,
+
+                model = "logit"
+
+            ),
+
+            probit_model = list(
+
+                formula = employed ~ children + gender,
+
+                model = "probit"
+
+            )
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    analytical = result$utility$analytical
+
+    expect_equal(
+
+        analytical$summary$n_requested,
+
+        2
+
+    )
+
+    expect_equal(
+
+        analytical$summary$n_compared,
+
+        2
+
+    )
+
+    expect_identical(
+
+        analytical$models$logistic_model$status,
+
+        "compared"
+
+    )
+
+    expect_identical(
+
+        analytical$models$probit_model$status,
+
+        "compared"
+
+    )
+
+    expect_true(
+
+        analytical$assessment_complete
+
+    )
+
+    expect_equal(
+
+        analytical$summary$model_coverage,
+
+        1
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 64.4. Predictive Analytical Utility ####
+
+test_that("Public analytical utility integrates predictive diagnostics", {
+
+    skip_if_not_installed("EconR")
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 200,
+
+        method = "independent",
+
+        utility_models = list(
+
+            income_model = list(
+
+                formula = income ~ children,
+
+                model = "lm"
+
+            )
+
+        ),
+
+        utility_analytical_config = list(
+
+            conf_level = 0.95,
+
+            min_complete = 30,
+
+            assess_prediction = TRUE
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    model = result$utility$analytical$models$income_model
+
+    expect_identical(
+
+        model$status,
+
+        "compared"
+
+    )
+
+    expect_false(
+
+        is.null(model$prediction)
+
+    )
+
+    expect_false(
+
+        is.null(model$sample)
+
+    )
+
+    expect_true(
+
+        result$utility$analytical$performed
+
+    )
+
+    expect_false(
+
+        result$privacy$assessment_complete
+
+    )
+
+})
+
+
+###### 64.5. Independent Econometric Model Failures ####
+
+test_that("An unsuccessful econometric model does not invalidate other models", {
+
+    skip_if_not_installed("EconR")
+
+    data = public_generation_test_data()
+
+    data$missing_predictor = rep(
+
+        NA_real_,
+
+        nrow(data)
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        assess_utility = FALSE,
+
+        utility_models = list(
+
+            available_model = list(
+
+                formula = income ~ children,
+
+                model = "lm"
+
+            ),
+
+            unavailable_model = list(
+
+                formula = income ~ missing_predictor,
+
+                model = "lm"
+
+            )
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    analytical = result$utility$analytical
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_identical(
+
+        analytical$status,
+
+        "partially_assessed"
+
+    )
+
+    expect_identical(
+
+        analytical$models$available_model$status,
+
+        "compared"
+
+    )
+
+    expect_true(
+
+        analytical$models$unavailable_model$status %in%
+
+            c("failed", "unavailable")
+
+    )
+
+    expect_equal(
+
+        analytical$summary$n_requested,
+
+        2
+
+    )
+
+    expect_equal(
+
+        analytical$summary$n_compared,
+
+        1
+
+    )
+
+    expect_equal(
+
+        analytical$summary$model_coverage,
+
+        0.5
+
+    )
+
+    expect_false(
+
+        analytical$assessment_complete
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 64.6. Separate Statistical and Econometric Utility ####
+
+test_that("Econometric utility does not modify statistical utility scores", {
+
+    skip_if_not_installed("EconR")
+
+    data = public_generation_test_data()
+
+    statistical = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    analytical = anonymise(
+
+        data = data,
+
+        n = 200,
+
+        method = "independent",
+
+        utility_models = list(
+
+            income_model = list(
+
+                formula = income ~ children,
+
+                model = "lm"
+
+            )
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        statistical$data,
+
+        analytical$data
+
+    )
+
+    expect_equal(
+
+        statistical$utility$overall$score,
+
+        analytical$utility$overall$score
+
+    )
+
+    expect_equal(
+
+        statistical$utility$overall$components,
+
+        analytical$utility$overall$components
+
+    )
+
+    expect_null(
+
+        statistical$utility$analytical
+
+    )
+
+    expect_true(
+
+        analytical$utility$analytical$performed
+
+    )
+
+})
+
+
+###### 64.7. Analytical Utility Without Statistical Assessment ####
+
+test_that("Explicit econometric utility may be assessed independently", {
+
+    skip_if_not_installed("EconR")
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 200,
+
+        method = "independent",
+
+        assess_utility = FALSE,
+
+        utility_models = list(
+
+            income_model = list(
+
+                formula = income ~ children,
+
+                model = "lm"
+
+            )
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$utility$status,
+
+        "disabled"
+
+    )
+
+    expect_false(
+
+        result$utility$performed
+
+    )
+
+    expect_null(
+
+        result$utility$overall
+
+    )
+
+    expect_true(
+
+        result$utility$analytical$performed
+
+    )
+
+    expect_true(
+
+        result$metadata$analytical_utility_performed
+
+    )
+
+    expect_true(
+
+        .anon_validate_generated_result(result)
+
+    )
+
+})
+
+
+###### 64.8. Analytical Utility Privacy Boundaries ####
+
+test_that("Public analytical utility does not retain fitted model objects", {
+
+    skip_if_not_installed("EconR")
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 200,
+
+        method = "independent",
+
+        utility_models = list(
+
+            income_model = list(
+
+                formula = income ~ children,
+
+                model = "lm"
+
+            )
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    analytical = result$utility$analytical
+
+    expect_false(
+
+        analytical$privacy$original_models_retained
+
+    )
+
+    expect_false(
+
+        analytical$privacy$synthetic_models_retained
+
+    )
+
+    expect_false(
+
+        analytical$privacy$original_records_retained
+
+    )
+
+    expect_true(
+
+        analytical$privacy$local_only
+
+    )
+
+    expect_type(
+
+        result$specification$utility_models$
+
+            income_model$formula,
+
+        "character"
+
+    )
+
+    expect_null(
+
+        result$generation$models
+
+    )
+
+    expect_false(
+
+        result$metadata$privacy_assessment_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 64.9. Analytical Utility Reproducibility ####
+
+test_that("Econometric utility preserves original data and RNG state", {
+
+    skip_if_not_installed("EconR")
+
+    data = public_generation_test_data()
+
+    original = data
+
+    set.seed(987)
+
+    original_rng = .Random.seed
+
+    execute = function() {
+
+        anonymise(
+
+            data = data,
+
+            n = 200,
+
+            method = "independent",
+
+            utility_models = list(
+
+                income_model = list(
+
+                    formula = income ~ children,
+
+                    model = "lm"
+
+                )
+
+            ),
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+    }
+
+    first = execute()
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_rng
+
+    )
+
+    second = execute()
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_rng
+
+    )
+
+    expect_identical(
+
+        first$data,
+
+        second$data
+
+    )
+
+    expect_equal(
+
+        first$utility$analytical$models$income_model$
+
+            coefficients,
+
+        second$utility$analytical$models$income_model$
+
+            coefficients
+
+    )
+
+    expect_identical(
+
+        data,
+
+        original
 
     )
 
