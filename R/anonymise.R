@@ -410,11 +410,43 @@
 
         selection$disclosure_assessment_required
 
+    metadata$preserved_relationships_aligned =
+
+        isTRUE(
+            selection$preserved_relationships_aligned
+        )
+
+    metadata$preserved_values_verified =
+
+        isTRUE(
+            selection$preserved_values_verified
+        )
+
+    metadata$preserved_missingness_verified =
+
+        isTRUE(
+            selection$preserved_missingness_verified
+        )
+
+    metadata$preservation_linkage_possible =
+
+        isTRUE(
+            selection$preserved_row_linkage_possible
+        )
+
+    metadata$preservation_sampling_method =
+
+        selection$preservation_sampling_method
+
+    metadata$preservation_sampling_fraction =
+
+        generation$diagnostics$
+            preserved_alignment$sampling_fraction
+
     metadata$export_eligible = FALSE
 
     metadata
 }
-
 
 #### 5. S3 Result Construction ####
 

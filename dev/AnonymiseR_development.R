@@ -8898,6 +8898,162 @@ devtools::test(
 )
 
 
+###### 8.272. Public Preserved Variable Alignment ####
+
+aligned_result = anonymise(
+
+    data = example_data,
+
+    preserve = c(
+
+        "country",
+
+        "year"
+
+    ),
+
+    exclude = "id",
+
+    n = 250,
+
+    method = "independent",
+
+    generate = TRUE,
+
+    seed = 123
+
+)
+
+head(aligned_result$data)
+
+
+###### 8.273. Preserved Alignment Diagnostics ####
+
+alignment_diagnostics = aligned_result$generation$
+    diagnostics$preserved_alignment
+
+alignment_diagnostics
+
+
+###### 8.274. Preserved Column Verification ####
+
+alignment_diagnostics$columns
+
+
+###### 8.275. Preserved Observation Sampling ####
+
+data.frame(
+
+    Original_Observations =
+
+        alignment_diagnostics$n_original,
+
+    Requested_Observations =
+
+        alignment_diagnostics$n_requested,
+
+    Sampled_Observations =
+
+        alignment_diagnostics$n_sampled,
+
+    Unique_Source_Observations =
+
+        alignment_diagnostics$n_unique_source_rows,
+
+    Sampling_Fraction =
+
+        alignment_diagnostics$sampling_fraction,
+
+    Replacement =
+
+        alignment_diagnostics$replacement
+
+)
+
+
+###### 8.276. Original and Preserved Variable Distributions ####
+
+original_distribution = prop.table(
+
+    table(
+
+        example_data$country,
+
+        example_data$year,
+
+        useNA = "ifany"
+
+    )
+
+)
+
+preserved_distribution = prop.table(
+
+    table(
+
+        aligned_result$data$country,
+
+        aligned_result$data$year,
+
+        useNA = "ifany"
+
+    )
+
+)
+
+original_distribution
+
+preserved_distribution
+
+
+###### 8.277. Preservation Disclosure Boundaries ####
+
+list(
+
+    Values_Verified =
+
+        aligned_result$metadata$
+            preserved_values_verified,
+
+    Relationships_Aligned =
+
+        aligned_result$metadata$
+            preserved_relationships_aligned,
+
+    Missingness_Verified =
+
+        aligned_result$metadata$
+            preserved_missingness_verified,
+
+    Linkage_Possible =
+
+        aligned_result$metadata$
+            preservation_linkage_possible,
+
+    Source_Indices_Retained =
+
+        alignment_diagnostics$
+            source_row_indices_retained,
+
+    Export_Eligible =
+
+        aligned_result$metadata$
+            export_eligible
+
+)
+
+
+###### 8.278. Automated Preserved Variable Alignment Tests ####
+
+devtools::test(
+    filter = "^public-generation$"
+)
+
+devtools::test(
+    filter = "^anonymise$"
+)
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####

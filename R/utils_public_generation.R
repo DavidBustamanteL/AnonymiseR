@@ -5988,7 +5988,9 @@
 
                 selection = selection,
 
-                n = arguments$n
+                n = arguments$n,
+
+                seed = seed
 
             )
 
@@ -7857,88 +7859,25 @@
 .anon_prepare_public_preserved_data = function(
     original,
     variables,
-    n
+    n,
+    seed = NULL
 ) {
 
-    if (length(variables) == 0L) {
+    result =
 
-        return(list())
+        .anon_prepare_public_preservation_alignment(
 
-    }
+            original = original,
 
-    if (n > nrow(original)) {
+            variables = variables,
 
-        .anon_error(
+            n = n,
 
-            message = paste(
-
-                "Insufficient original observations",
-
-                "for variable preservation."
-
-            ),
-
-            code = "ANON-G013"
+            seed = seed
 
         )
 
-    }
-
-    indices = sample.int(
-
-        n = nrow(original),
-
-        size = n,
-
-        replace = FALSE
-
-    )
-
-    columns = setNames(
-
-        vector("list", length(variables)),
-
-        variables
-
-    )
-
-    for (variable in variables) {
-
-        reference = original[[variable]]
-
-        prepared = .anon_prepare_public_column(
-
-            values = reference[indices],
-
-            reference = reference,
-
-            n = n
-
-        )
-
-        if (!prepared$valid) {
-
-            .anon_error(
-
-                message = paste(
-
-                    "Unable to preserve variable:",
-
-                    variable
-
-                ),
-
-                code = "ANON-G013"
-
-            )
-
-        }
-
-        columns[[variable]] = prepared$values
-
-    }
-
-    columns
+    result$data
 }
 
 
@@ -8129,7 +8068,8 @@
     result,
     original,
     selection,
-    n
+    n,
+    seed = NULL
 ) {
 
     synthetic = if (is.data.frame(result$data)) {
@@ -8146,6 +8086,32 @@
 
     output = result$data
 
+    alignment =
+
+        .anon_public_preservation_alignment_metadata(
+
+            variables = selection$preserve,
+
+            n_original = nrow(original),
+
+            n_requested = n,
+
+            status = if (
+
+                length(selection$preserve) > 0L
+
+            ) {
+
+                "unavailable"
+
+            } else {
+
+                "not_requested"
+
+            }
+
+        )
+
     if (
         is.data.frame(result$data) &&
         nrow(result$data) > 0L
@@ -8155,17 +8121,23 @@
 
         if (length(selection$preserve) > 0L) {
 
-            preserved_data =
+            preservation =
 
-                .anon_prepare_public_preserved_data(
+                .anon_prepare_public_preservation_alignment(
 
                     original = original,
 
                     variables = selection$preserve,
 
-                    n = nrow(result$data)
+                    n = nrow(result$data),
+
+                    seed = seed
 
                 )
+
+            preserved_data = preservation$data
+
+            alignment = preservation$diagnostics
 
             preserved = names(preserved_data)
 
@@ -8300,6 +8272,26 @@
 
     )
 
+    diagnostics$preserved_relationships_aligned =
+
+        alignment$alignment_verified
+
+    diagnostics$preserved_values_verified =
+
+        alignment$values_verified
+
+    diagnostics$preserved_missingness_verified =
+
+        alignment$missingness_verified
+
+    diagnostics$preserved_row_linkage_possible =
+
+        alignment$linkage_possible
+
+    diagnostics$preservation_sampling_method =
+
+        alignment$sampling_method
+
     result["data"] = list(output)
 
     result$generation$p_returned =
@@ -8336,5 +8328,773 @@
 
         diagnostics
 
+    result$generation$diagnostics$preserved_alignment =
+
+        alignment
+
     result
+}
+
+
+#### 17. Public Preserved Variable Alignment ####
+
+
+###### 17.1. Original Row Index Validation ####
+
+.anon_public_alignment_indices_valid = function(
+    indices,
+    n_original,
+    n
+) {
+
+    if (
+        !is.numeric(indices) ||
+        length(indices) != n ||
+        anyNA(indices) ||
+        any(!is.finite(indices))
+    ) {
+
+        return(FALSE)
+
+    }
+
+    if (
+        any(indices != trunc(indices)) ||
+        any(indices < 1L) ||
+        any(indices > n_original) ||
+        anyDuplicated(indices) > 0L
+    ) {
+
+        return(FALSE)
+
+    }
+
+    TRUE
+}
+
+
+###### 17.2. Preserved Observation Sampling ####
+
+.anon_public_preservation_sample = function(
+    n_original,
+    n,
+    seed = NULL
+) {
+
+    if (
+        !is.numeric(n_original) ||
+        length(n_original) != 1L ||
+        !is.finite(n_original) ||
+        n_original < 1L ||
+        n_original != trunc(n_original)
+    ) {
+
+        .anon_error(
+
+            message = "Invalid original sample size.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    if (
+        !is.numeric(n) ||
+        length(n) != 1L ||
+        !is.finite(n) ||
+        n < 1L ||
+        n != trunc(n) ||
+        n > n_original
+    ) {
+
+        .anon_error(
+
+            message = paste(
+
+                "Invalid requested sample size for",
+
+                "preserved observation sampling."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    sampling_seed = .anon_public_distribution_seed(
+
+        seed = seed,
+
+        index = -2L
+
+    )
+
+    indices = .anon_univariate_with_seed(
+
+        seed = sampling_seed,
+
+        fun = function() {
+
+            sample.int(
+
+                n = n_original,
+
+                size = n,
+
+                replace = FALSE
+
+            )
+
+        }
+
+    )
+
+    if (
+        !.anon_public_alignment_indices_valid(
+
+            indices = indices,
+
+            n_original = n_original,
+
+            n = n
+
+        )
+    ) {
+
+        .anon_error(
+
+            message = "Invalid preserved observation sample.",
+
+            code = "ANON-G014"
+
+        )
+
+    }
+
+    indices
+}
+
+
+###### 17.3. Preserved Column Value Verification ####
+
+.anon_public_preserved_column_equal = function(
+    original,
+    preserved
+) {
+
+    if (
+        is.null(preserved) ||
+        length(original) != length(preserved)
+    ) {
+
+        return(FALSE)
+
+    }
+
+    if (
+        !identical(
+
+            unname(is.na(original)),
+
+            unname(is.na(preserved))
+
+        )
+    ) {
+
+        return(FALSE)
+
+    }
+
+    if (is.factor(original)) {
+
+        return(
+
+            is.factor(preserved) &&
+
+                identical(
+
+                    levels(original),
+
+                    levels(preserved)
+
+                ) &&
+
+                identical(
+
+                    is.ordered(original),
+
+                    is.ordered(preserved)
+
+                ) &&
+
+                identical(
+
+                    as.integer(original),
+
+                    as.integer(preserved)
+
+                )
+
+        )
+
+    }
+
+    if (inherits(original, "Date")) {
+
+        return(
+
+            inherits(preserved, "Date") &&
+
+                identical(
+
+                    as.numeric(original),
+
+                    as.numeric(preserved)
+
+                )
+
+        )
+
+    }
+
+    if (inherits(original, "POSIXt")) {
+
+        if (!inherits(preserved, "POSIXt")) {
+
+            return(FALSE)
+
+        }
+
+        timezone = attr(original, "tzone")
+
+        timezone_preserved = if (
+            length(timezone) > 0L
+        ) {
+
+            identical(
+
+                timezone[1L],
+
+                attr(preserved, "tzone")
+
+            )
+
+        } else {
+
+            TRUE
+
+        }
+
+        return(
+
+            timezone_preserved &&
+
+                identical(
+
+                    as.numeric(
+                        as.POSIXct(original)
+                    ),
+
+                    as.numeric(
+                        as.POSIXct(preserved)
+                    )
+
+                )
+
+        )
+
+    }
+
+    if (inherits(original, "difftime")) {
+
+        if (!inherits(preserved, "difftime")) {
+
+            return(FALSE)
+
+        }
+
+        units = attr(original, "units")
+
+        return(
+
+            identical(
+
+                units,
+
+                attr(preserved, "units")
+
+            ) &&
+
+                identical(
+
+                    as.numeric(
+
+                        original,
+
+                        units = units
+
+                    ),
+
+                    as.numeric(
+
+                        preserved,
+
+                        units = units
+
+                    )
+
+                )
+
+        )
+
+    }
+
+    if (is.logical(original)) {
+
+        return(
+
+            is.logical(preserved) &&
+
+                identical(
+
+                    as.logical(original),
+
+                    as.logical(preserved)
+
+                )
+
+        )
+
+    }
+
+    if (is.character(original)) {
+
+        return(
+
+            is.character(preserved) &&
+
+                identical(
+
+                    as.character(original),
+
+                    as.character(preserved)
+
+                )
+
+        )
+
+    }
+
+    if (is.numeric(original)) {
+
+        return(
+
+            is.numeric(preserved) &&
+
+                identical(
+
+                    as.double(original),
+
+                    as.double(preserved)
+
+                )
+
+        )
+
+    }
+
+    FALSE
+}
+
+
+###### 17.4. Preserved Alignment Metadata ####
+
+.anon_public_preservation_alignment_metadata = function(
+    variables,
+    n_original,
+    n_requested,
+    status = "not_requested"
+) {
+
+    list(
+
+        status = status,
+
+        performed = FALSE,
+
+        available = TRUE,
+
+        requested = variables,
+
+        preserved = character(0),
+
+        n_original = as.integer(n_original),
+
+        n_requested = as.integer(n_requested),
+
+        n_sampled = 0L,
+
+        n_unique_source_rows = 0L,
+
+        sampling_fraction = 0,
+
+        sampling_method = "not_performed",
+
+        seed_mode = "not_applied",
+
+        replacement = FALSE,
+
+        full_source_sample = FALSE,
+
+        alignment_verified = FALSE,
+
+        values_verified = FALSE,
+
+        missingness_verified = FALSE,
+
+        columns = NULL,
+
+        original_values_retained = FALSE,
+
+        source_row_indices_retained = FALSE,
+
+        row_matching_information_retained = FALSE,
+
+        linkage_possible = FALSE,
+
+        disclosure_assessment_required = FALSE,
+
+        local_only = TRUE
+
+    )
+}
+
+
+###### 17.5. Preserved Variable Alignment ####
+
+.anon_prepare_public_preservation_alignment = function(
+    original,
+    variables,
+    n,
+    seed = NULL,
+    indices = NULL
+) {
+
+    diagnostics =
+
+        .anon_public_preservation_alignment_metadata(
+
+            variables = variables,
+
+            n_original = nrow(original),
+
+            n_requested = n
+
+        )
+
+    if (length(variables) == 0L) {
+
+        return(
+
+            list(
+
+                data = list(),
+
+                diagnostics = diagnostics
+
+            )
+
+        )
+
+    }
+
+    if (
+        anyDuplicated(variables) > 0L ||
+        !all(variables %in% names(original))
+    ) {
+
+        .anon_error(
+
+            message = "Invalid preserved variable selection.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    supplied_indices = !is.null(indices)
+
+    if (!supplied_indices) {
+
+        indices = .anon_public_preservation_sample(
+
+            n_original = nrow(original),
+
+            n = n,
+
+            seed = seed
+
+        )
+
+    }
+
+    if (
+        !.anon_public_alignment_indices_valid(
+
+            indices = indices,
+
+            n_original = nrow(original),
+
+            n = n
+
+        )
+    ) {
+
+        .anon_error(
+
+            message = "Invalid preserved row alignment.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    columns = setNames(
+
+        vector("list", length(variables)),
+
+        variables
+
+    )
+
+    information = data.frame(
+
+        variable = variables,
+
+        original_class = rep(
+
+            NA_character_,
+
+            length(variables)
+
+        ),
+
+        preserved_class = rep(
+
+            NA_character_,
+
+            length(variables)
+
+        ),
+
+        class_identical = rep(
+
+            FALSE,
+
+            length(variables)
+
+        ),
+
+        values_verified = rep(
+
+            FALSE,
+
+            length(variables)
+
+        ),
+
+        missingness_verified = rep(
+
+            FALSE,
+
+            length(variables)
+
+        ),
+
+        stringsAsFactors = FALSE
+
+    )
+
+    for (i in seq_along(variables)) {
+
+        variable = variables[i]
+
+        reference = original[[variable]]
+
+        sampled = reference[indices]
+
+        prepared = .anon_prepare_public_column(
+
+            values = sampled,
+
+            reference = reference,
+
+            n = n
+
+        )
+
+        if (!prepared$valid) {
+
+            .anon_error(
+
+                message = paste(
+
+                    "Unable to preserve variable:",
+
+                    variable
+
+                ),
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+        verified = .anon_public_preserved_column_equal(
+
+            original = sampled,
+
+            preserved = prepared$values
+
+        )
+
+        if (!verified) {
+
+            .anon_error(
+
+                message = paste(
+
+                    "Preserved values differ from their",
+
+                    "original observations:",
+
+                    variable
+
+                ),
+
+                code = "ANON-G014"
+
+            )
+
+        }
+
+        columns[[variable]] = prepared$values
+
+        information$original_class[i] = paste(
+
+            class(sampled),
+
+            collapse = "/"
+
+        )
+
+        information$preserved_class[i] = paste(
+
+            class(prepared$values),
+
+            collapse = "/"
+
+        )
+
+        information$class_identical[i] = identical(
+
+            class(sampled),
+
+            class(prepared$values)
+
+        )
+
+        information$values_verified[i] = verified
+
+        information$missingness_verified[i] = identical(
+
+            unname(is.na(sampled)),
+
+            unname(is.na(prepared$values))
+
+        )
+
+    }
+
+    diagnostics$status = "aligned"
+
+    diagnostics$performed = TRUE
+
+    diagnostics$preserved = variables
+
+    diagnostics$n_sampled = as.integer(
+        length(indices)
+    )
+
+    diagnostics$n_unique_source_rows = as.integer(
+
+        length(unique(indices))
+
+    )
+
+    diagnostics$sampling_fraction =
+
+        length(indices) / nrow(original)
+
+    diagnostics$sampling_method = if (
+        supplied_indices
+    ) {
+
+        "provided_internal_indices"
+
+    } else {
+
+        "simple_random_without_replacement"
+
+    }
+
+    diagnostics$seed_mode = if (supplied_indices) {
+
+        "provided_indices"
+
+    } else if (is.null(seed)) {
+
+        "ambient"
+
+    } else {
+
+        "derived"
+
+    }
+
+    diagnostics$full_source_sample =
+
+        length(indices) == nrow(original)
+
+    diagnostics$alignment_verified = TRUE
+
+    diagnostics$values_verified =
+
+        all(information$values_verified)
+
+    diagnostics$missingness_verified =
+
+        all(information$missingness_verified)
+
+    diagnostics$columns = information
+
+    diagnostics$original_values_retained = TRUE
+
+    diagnostics$linkage_possible = TRUE
+
+    diagnostics$disclosure_assessment_required = TRUE
+
+    list(
+
+        data = columns,
+
+        diagnostics = diagnostics
+
+    )
 }

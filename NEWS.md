@@ -1229,3 +1229,24 @@
 * Preserved planning-mode compatibility and export restrictions.
 * Added 85 passing test assertions.
 * Full test suite: 5,728 passing assertions.
+
+
+### Stage 20B.2 — Preserved Variable Alignment
+
+* Implemented dedicated random seed allocation for preserved observation sampling.
+* Added original row index validation.
+* Implemented reproducible sampling without replacement.
+* Prevented duplicated and invalid original row selections.
+* Established consistent row alignment across preserved variables.
+* Implemented exact verification of preserved numerical and categorical values.
+* Preserved categorical levels, ordinal ordering, temporal values and duration units.
+* Verified preservation of original missingness patterns.
+* Validated full-size and partial-size preserved observation sampling.
+* Established preservation sampling independence from synthetic distribution method selection.
+* Integrated preserved variable alignment diagnostics.
+* Added sampling fractions and unique source observation counts.
+* Prevented retention of original row indices and unnecessary row-matching information.
+* Integrated preservation linkage risk and disclosure assessment metadata.
+* Preserved caller random number generator state.
+* Added 92 passing test assertions.
+* Full test suite: 5,820 passing assertions.

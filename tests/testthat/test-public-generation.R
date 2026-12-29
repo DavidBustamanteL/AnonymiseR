@@ -6641,3 +6641,593 @@ test_that("Unavailable generation does not return preserved-only datasets", {
     expect_equal(diagnostics$p_returned, 0)
 
 })
+
+
+#### 15. Public Preserved Variable Alignment ####
+
+
+###### 15.1. Original Row Index Validation ####
+
+test_that("Preserved alignment validates original row indices", {
+
+    expect_true(
+
+        .anon_public_alignment_indices_valid(
+
+            indices = c(3L, 1L, 5L),
+
+            n_original = 10,
+
+            n = 3
+
+        )
+
+    )
+
+    expect_false(
+
+        .anon_public_alignment_indices_valid(
+
+            indices = c(1L, 1L, 2L),
+
+            n_original = 10,
+
+            n = 3
+
+        )
+
+    )
+
+    expect_false(
+
+        .anon_public_alignment_indices_valid(
+
+            indices = c(1L, 2L, 11L),
+
+            n_original = 10,
+
+            n = 3
+
+        )
+
+    )
+
+    expect_false(
+
+        .anon_public_alignment_indices_valid(
+
+            indices = c(0L, 1L, 2L),
+
+            n_original = 10,
+
+            n = 3
+
+        )
+
+    )
+
+    expect_false(
+
+        .anon_public_alignment_indices_valid(
+
+            indices = c(1L, NA_integer_, 3L),
+
+            n_original = 10,
+
+            n = 3
+
+        )
+
+    )
+
+    expect_false(
+
+        .anon_public_alignment_indices_valid(
+
+            indices = c(1.5, 2, 3),
+
+            n_original = 10,
+
+            n = 3
+
+        )
+
+    )
+
+})
+
+
+###### 15.2. Preserved Observation Sampling ####
+
+test_that("Preserved sampling selects unique original observations", {
+
+    indices = .anon_public_preservation_sample(
+
+        n_original = 300,
+
+        n = 100,
+
+        seed = 123
+
+    )
+
+    expect_length(indices, 100)
+
+    expect_length(unique(indices), 100)
+
+    expect_true(all(indices >= 1L))
+
+    expect_true(all(indices <= 300L))
+
+    expect_error(
+
+        .anon_public_preservation_sample(
+
+            n_original = 100,
+
+            n = 101,
+
+            seed = 123
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 15.3. Complete Original Observation Sampling ####
+
+test_that("Full sample preservation selects every original row exactly once", {
+
+    indices = .anon_public_preservation_sample(
+
+        n_original = 100,
+
+        n = 100,
+
+        seed = 123
+
+    )
+
+    expect_identical(
+
+        sort(indices),
+
+        seq_len(100)
+
+    )
+
+    expect_length(unique(indices), 100)
+
+})
+
+
+###### 15.4. Preserved Sampling Reproducibility ####
+
+test_that("Preserved sampling uses a reproducible dedicated random stream", {
+
+    set.seed(456)
+
+    original_seed = .Random.seed
+
+    first = .anon_public_preservation_sample(
+
+        n_original = 300,
+
+        n = 100,
+
+        seed = 123
+
+    )
+
+    second = .anon_public_preservation_sample(
+
+        n_original = 300,
+
+        n = 100,
+
+        seed = 123
+
+    )
+
+    third = .anon_public_preservation_sample(
+
+        n_original = 300,
+
+        n = 100,
+
+        seed = 456
+
+    )
+
+    expect_identical(first, second)
+
+    expect_false(identical(first, third))
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_seed
+
+    )
+
+})
+
+
+###### 15.5. Preserved Numerical Value Verification ####
+
+test_that("Preserved value verification detects numerical changes", {
+
+    expect_true(
+
+        .anon_public_preserved_column_equal(
+
+            original = c(1.5, 2.5, NA_real_),
+
+            preserved = c(1.5, 2.5, NA_real_)
+
+        )
+
+    )
+
+    expect_false(
+
+        .anon_public_preserved_column_equal(
+
+            original = c(1.5, 2.5, NA_real_),
+
+            preserved = c(1.5, 2.6, NA_real_)
+
+        )
+
+    )
+
+    expect_false(
+
+        .anon_public_preserved_column_equal(
+
+            original = c(1.5, 2.5, NA_real_),
+
+            preserved = c(NA_real_, 2.5, 1.5)
+
+        )
+
+    )
+
+})
+
+
+###### 15.6. Preserved Categorical Value Verification ####
+
+test_that("Preserved categorical verification checks levels and values", {
+
+    original = ordered(
+
+        c("Low", "High", NA),
+
+        levels = c("Low", "Medium", "High")
+
+    )
+
+    changed = ordered(
+
+        c("Low", "High", NA),
+
+        levels = c("High", "Medium", "Low")
+
+    )
+
+    expect_true(
+
+        .anon_public_preserved_column_equal(
+
+            original = original,
+
+            preserved = original
+
+        )
+
+    )
+
+    expect_false(
+
+        .anon_public_preserved_column_equal(
+
+            original = original,
+
+            preserved = changed
+
+        )
+
+    )
+
+})
+
+
+###### 15.7. Consistent Preserved Row Alignment ####
+
+test_that("Preserved variables use a shared original row selection", {
+
+    data = data.frame(
+
+        country = factor(
+
+            rep(c("A", "B", "C"), 10)
+
+        ),
+
+        year = rep(
+
+            2020:2022,
+
+            10
+
+        )
+
+    )
+
+    indices = c(5L, 10L, 20L, 25L)
+
+    result =
+
+        .anon_prepare_public_preservation_alignment(
+
+            original = data,
+
+            variables = names(data),
+
+            n = 4,
+
+            indices = indices
+
+        )
+
+    expect_identical(
+
+        result$data$country,
+
+        data$country[indices]
+
+    )
+
+    expect_identical(
+
+        result$data$year,
+
+        data$year[indices]
+
+    )
+
+    expect_true(
+
+        result$diagnostics$alignment_verified
+
+    )
+
+    expect_true(
+
+        result$diagnostics$values_verified
+
+    )
+
+    expect_equal(
+
+        result$diagnostics$n_unique_source_rows,
+
+        4
+
+    )
+
+    expect_false(
+
+        result$diagnostics$source_row_indices_retained
+
+    )
+
+    expect_null(result$indices)
+
+})
+
+
+###### 15.8. Invalid Preserved Row Alignment ####
+
+test_that("Preserved alignment rejects repeated original row indices", {
+
+    data = data.frame(
+
+        income = c(1000, 2000, 3000)
+
+    )
+
+    expect_error(
+
+        .anon_prepare_public_preservation_alignment(
+
+            original = data,
+
+            variables = "income",
+
+            n = 3,
+
+            indices = c(1L, 1L, 2L)
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 15.9. Preserved Missingness Verification ####
+
+test_that("Preserved variable alignment retains original missing values", {
+
+    data = data.frame(
+
+        country = factor(
+
+            c("A", NA, "B", "A")
+
+        ),
+
+        year = c(
+
+            2020L,
+
+            NA_integer_,
+
+            2021L,
+
+            2022L
+
+        )
+
+    )
+
+    indices = c(2L, 4L, 1L)
+
+    result =
+
+        .anon_prepare_public_preservation_alignment(
+
+            original = data,
+
+            variables = names(data),
+
+            n = 3,
+
+            indices = indices
+
+        )
+
+    expect_identical(
+
+        result$data$country,
+
+        data$country[indices]
+
+    )
+
+    expect_identical(
+
+        result$data$year,
+
+        data$year[indices]
+
+    )
+
+    expect_true(
+
+        result$diagnostics$missingness_verified
+
+    )
+
+    expect_true(
+
+        all(
+
+            result$diagnostics$
+                columns$missingness_verified
+
+        )
+
+    )
+
+})
+
+
+###### 15.10. Preserved Temporal Values ####
+
+test_that("Preserved variable alignment retains temporal values and units", {
+
+    data = data.frame(
+
+        interview_date = as.Date(
+
+            "2020-01-01"
+
+        ) + 0:4,
+
+        interview_time = as.POSIXct(
+
+            "2020-01-01 10:00:00",
+
+            tz = "Europe/Berlin"
+
+        ) + (0:4) * 3600,
+
+        duration = as.difftime(
+
+            1:5,
+
+            units = "mins"
+
+        )
+
+    )
+
+    indices = c(5L, 2L, 1L)
+
+    result =
+
+        .anon_prepare_public_preservation_alignment(
+
+            original = data,
+
+            variables = names(data),
+
+            n = 3,
+
+            indices = indices
+
+        )
+
+    expect_equal(
+
+        result$data$interview_date,
+
+        data$interview_date[indices]
+
+    )
+
+    expect_equal(
+
+        result$data$interview_time,
+
+        data$interview_time[indices]
+
+    )
+
+    expect_equal(
+
+        result$data$duration,
+
+        data$duration[indices]
+
+    )
+
+    expect_identical(
+
+        attr(result$data$interview_time, "tzone"),
+
+        "Europe/Berlin"
+
+    )
+
+    expect_identical(
+
+        attr(result$data$duration, "units"),
+
+        "mins"
+
+    )
+
+    expect_true(result$diagnostics$values_verified)
+
+})

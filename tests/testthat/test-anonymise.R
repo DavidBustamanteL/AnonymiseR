@@ -10255,3 +10255,570 @@ test_that("Selective generation does not release original values without synthet
     )
 
 })
+
+
+#### 55. Public Preserved Variable Alignment ####
+
+
+###### 55.1. Preserved Alignment Test Data ####
+
+public_preservation_alignment_test_data = function() {
+
+    data = public_generation_test_data()
+
+    data$gender = factor(
+
+        as.character(data$gender),
+
+        levels = c("A", "B", "C")
+
+    )
+
+    data$year = ifelse(
+
+        data$gender == "A",
+
+        2020L,
+
+        2021L
+
+    )
+
+    missing = seq(
+
+        1,
+
+        nrow(data),
+
+        by = 20
+
+    )
+
+    data$gender[missing] = NA
+
+    data$year[missing] = NA_integer_
+
+    data$year[
+
+        seq(
+
+            6,
+
+            nrow(data),
+
+            by = 20
+
+        )
+
+    ] = NA_integer_
+
+    rownames(data) = paste0(
+
+        "original_record_",
+
+        seq_len(nrow(data))
+
+    )
+
+    data
+}
+
+
+###### 55.2. Complete Preserved Observation Alignment ####
+
+test_that("Full sample preservation retains the original joint variable distribution", {
+
+    data = public_preservation_alignment_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = c("gender", "year"),
+
+        n = nrow(data),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    original_table = table(
+
+        gender = data$gender,
+
+        year = data$year,
+
+        useNA = "always"
+
+    )
+
+    preserved_table = table(
+
+        gender = result$data$gender,
+
+        year = result$data$year,
+
+        useNA = "always"
+
+    )
+
+    alignment = result$generation$diagnostics$
+        preserved_alignment
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_equal(
+
+        preserved_table,
+
+        original_table
+
+    )
+
+    expect_true(alignment$alignment_verified)
+
+    expect_true(alignment$values_verified)
+
+    expect_true(alignment$missingness_verified)
+
+    expect_true(alignment$full_source_sample)
+
+    expect_false(alignment$replacement)
+
+    expect_equal(
+
+        alignment$n_unique_source_rows,
+
+        nrow(data)
+
+    )
+
+    expect_equal(alignment$sampling_fraction, 1)
+
+    expect_identical(
+
+        levels(result$data$gender),
+
+        levels(data$gender)
+
+    )
+
+})
+
+
+###### 55.3. Partial Preserved Observation Alignment ####
+
+test_that("Partial preservation retains valid original variable combinations", {
+
+    data = public_preservation_alignment_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = c("gender", "year"),
+
+        n = 120,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    original_table = table(
+
+        gender = data$gender,
+
+        year = factor(
+
+            data$year,
+
+            levels = c(2020, 2021)
+
+        ),
+
+        useNA = "always"
+
+    )
+
+    preserved_table = table(
+
+        gender = result$data$gender,
+
+        year = factor(
+
+            result$data$year,
+
+            levels = c(2020, 2021)
+
+        ),
+
+        useNA = "always"
+
+    )
+
+    alignment = result$generation$diagnostics$
+        preserved_alignment
+
+    expect_equal(nrow(result$data), 120)
+
+    expect_true(
+
+        all(preserved_table <= original_table)
+
+    )
+
+    expect_true(alignment$alignment_verified)
+
+    expect_equal(alignment$n_sampled, 120)
+
+    expect_equal(alignment$n_unique_source_rows, 120)
+
+    expect_equal(
+
+        alignment$sampling_fraction,
+
+        120 / nrow(data)
+
+    )
+
+    expect_false(alignment$full_source_sample)
+
+    expect_false(alignment$replacement)
+
+})
+
+
+###### 55.4. Preservation Seed Independence ####
+
+test_that("Changing synthetic models does not change preserved row selection", {
+
+    data = public_preservation_alignment_test_data()
+
+    set.seed(456)
+
+    original_seed = .Random.seed
+
+    automatic = anonymise(
+
+        data = data,
+
+        preserve = c("gender", "year"),
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    explicit = anonymise(
+
+        data = data,
+
+        preserve = c("gender", "year"),
+
+        methods = list(
+
+            income = "normal"
+
+        ),
+
+        n = 150,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        automatic$data[
+            ,
+            c("gender", "year")
+        ],
+
+        explicit$data[
+            ,
+            c("gender", "year")
+        ]
+
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_seed
+
+    )
+
+    expect_identical(
+
+        automatic$generation$diagnostics$
+            preserved_alignment$seed_mode,
+
+        "derived"
+
+    )
+
+    expect_identical(
+
+        explicit$generation$diagnostics$
+            preserved_alignment$seed_mode,
+
+        "derived"
+
+    )
+
+})
+
+
+###### 55.5. Preserved Alignment Privacy Metadata ####
+
+test_that("Preservation alignment records linkage risks without retaining row indices", {
+
+    data = public_preservation_alignment_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = c("gender", "year"),
+
+        n = 120,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    alignment = result$generation$diagnostics$
+        preserved_alignment
+
+    expect_identical(
+
+        alignment$status,
+
+        "aligned"
+
+    )
+
+    expect_identical(
+
+        alignment$sampling_method,
+
+        "simple_random_without_replacement"
+
+    )
+
+    expect_true(alignment$original_values_retained)
+
+    expect_true(alignment$linkage_possible)
+
+    expect_true(alignment$disclosure_assessment_required)
+
+    expect_false(alignment$source_row_indices_retained)
+
+    expect_false(alignment$row_matching_information_retained)
+
+    expect_null(alignment$indices)
+
+    expect_null(alignment$source_indices)
+
+    expect_identical(
+
+        rownames(result$data),
+
+        as.character(1:120)
+
+    )
+
+    expect_true(
+
+        result$metadata$preserved_relationships_aligned
+
+    )
+
+    expect_true(
+
+        result$metadata$preserved_values_verified
+
+    )
+
+    expect_true(
+
+        result$metadata$preserved_missingness_verified
+
+    )
+
+    expect_true(
+
+        result$metadata$preservation_linkage_possible
+
+    )
+
+    expect_false(result$metadata$export_eligible)
+
+})
+
+
+###### 55.6. Generation Without Preserved Variables ####
+
+test_that("Fully synthetic generation does not claim preserved alignment", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    alignment = result$generation$diagnostics$
+        preserved_alignment
+
+    expect_identical(
+
+        alignment$status,
+
+        "not_requested"
+
+    )
+
+    expect_false(alignment$performed)
+
+    expect_false(alignment$alignment_verified)
+
+    expect_false(alignment$original_values_retained)
+
+    expect_false(alignment$linkage_possible)
+
+    expect_equal(alignment$n_sampled, 0)
+
+    expect_false(
+
+        result$metadata$preserved_relationships_aligned
+
+    )
+
+    expect_true(
+
+        result$metadata$fully_synthetic_generated
+
+    )
+
+})
+
+
+###### 55.7. Unavailable Preserved Alignment ####
+
+test_that("Preservation alignment is unavailable when synthetic generation fails", {
+
+    data = data.frame(
+
+        id = seq_len(100),
+
+        country = factor(
+
+            rep(c("A", "B"), 50)
+
+        )
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = "country",
+
+        types = list(
+
+            id = "identifier"
+
+        ),
+
+        n = 100,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    alignment = result$generation$diagnostics$
+        preserved_alignment
+
+    expect_null(result$data)
+
+    expect_identical(
+
+        alignment$status,
+
+        "unavailable"
+
+    )
+
+    expect_false(alignment$performed)
+
+    expect_false(alignment$alignment_verified)
+
+    expect_false(alignment$original_values_retained)
+
+    expect_false(alignment$linkage_possible)
+
+    expect_equal(alignment$n_sampled, 0)
+
+    expect_false(
+
+        result$metadata$
+            preservation_disclosure_assessment_required
+
+    )
+
+})
