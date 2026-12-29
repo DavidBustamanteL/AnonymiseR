@@ -5940,6 +5940,32 @@
 
             )
 
+            missing_method = arguments$missing_method
+
+            if (is.null(missing_method)) {
+
+                missing_method = "independent"
+
+            }
+
+            missing_configuration =
+
+                .anon_validate_public_missingness(
+
+                    method = missing_method,
+
+                    predictors = arguments$missing_predictors
+
+                )
+
+            .anon_validate_public_missingness_selection(
+
+                configuration = missing_configuration,
+
+                selection = selection
+
+            )
+
             result = .anon_execute_public_generation_core(
 
                 data = data,
@@ -6058,6 +6084,20 @@
                 )
 
             }
+
+            result = .anon_integrate_public_missingness(
+
+                result = result,
+
+                original = data,
+
+                selection = selection,
+
+                configuration = missing_configuration,
+
+                compositions = compositions
+
+            )
 
             result$generation =
 
@@ -12601,4 +12641,1101 @@
     names(values) = NULL
 
     values
+}
+
+
+#### 21. Public Missingness Generation ####
+
+
+###### 21.1. Public Missingness Configuration ####
+
+.anon_validate_public_missingness = function(
+    method,
+    predictors = NULL
+) {
+
+    supported = c(
+
+        "independent",
+
+        "joint",
+
+        "conditional",
+
+        "none"
+
+    )
+
+    if (
+        !is.character(method) ||
+        length(method) != 1L ||
+        is.na(method) ||
+        !method %in% supported
+    ) {
+
+        .anon_error(
+
+            message = "Unsupported public missingness generation method.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    if (is.null(predictors)) {
+
+        predictors = list()
+
+    }
+
+    if (
+        !is.list(predictors) ||
+        (
+            length(predictors) > 0L &&
+            (
+                is.null(names(predictors)) ||
+                anyNA(names(predictors)) ||
+                any(!nzchar(names(predictors))) ||
+                anyDuplicated(names(predictors)) > 0L
+            )
+        )
+    ) {
+
+        .anon_error(
+
+            message = "Missingness predictors must be supplied as a named list.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    if (
+        length(predictors) > 0L &&
+        !identical(method, "conditional")
+    ) {
+
+        .anon_error(
+
+            message = "Missingness predictors require conditional missingness generation.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    for (variable in names(predictors)) {
+
+        values = predictors[[variable]]
+
+        if (
+            !is.character(values) ||
+            length(values) == 0L ||
+            anyNA(values) ||
+            any(!nzchar(values)) ||
+            anyDuplicated(values) > 0L ||
+            variable %in% values
+        ) {
+
+            .anon_error(
+
+                message = "Invalid conditional missingness predictor specification.",
+
+                code = "ANON-G013"
+
+            )
+
+        }
+
+    }
+
+    list(
+
+        method = method,
+
+        predictors = predictors
+
+    )
+}
+
+
+###### 21.2. Missingness Selection Validation ####
+
+.anon_validate_public_missingness_selection = function(
+    configuration,
+    selection
+) {
+
+    predictors = configuration$predictors
+
+    if (length(predictors) == 0L) {
+
+        return(invisible(TRUE))
+
+    }
+
+    selected = selection$anonymise
+
+    targets = names(predictors)
+
+    predictor_variables = unique(
+
+        unlist(
+
+            predictors,
+
+            use.names = FALSE
+
+        )
+
+    )
+
+    if (
+        !all(targets %in% selected) ||
+        !all(predictor_variables %in% selected)
+    ) {
+
+        .anon_error(
+
+            message = paste(
+
+                "Conditional missingness targets and predictors",
+
+                "must belong to the synthetic component."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    invisible(TRUE)
+}
+
+
+###### 21.3. Public Missingness Metadata ####
+
+.anon_public_missingness_metadata = function(
+    requested,
+    method,
+    status = "not_requested"
+) {
+
+    list(
+
+        status = status,
+
+        requested = requested,
+
+        evaluated = character(0),
+
+        omitted = requested,
+
+        method_requested = method,
+
+        method_used = NA_character_,
+
+        performed = FALSE,
+
+        complete = FALSE,
+
+        fallback = FALSE,
+
+        fallback_reason = NULL,
+
+        model_fitted = FALSE,
+
+        missingness_generated = FALSE,
+
+        mechanism_identified = FALSE,
+
+        predictors = list(),
+
+        composition_groups = character(0),
+
+        composition_alignment_verified = FALSE,
+
+        preservation_protection_satisfied = TRUE,
+
+        original_patterns_copied = FALSE,
+
+        original_records_retained = FALSE,
+
+        fitted_models_retained = FALSE,
+
+        source_indices_retained = FALSE,
+
+        error_class = NULL,
+
+        local_only = TRUE,
+
+        variables = data.frame(
+
+            variable = character(0),
+
+            original_missing = integer(0),
+
+            original_missing_rate = numeric(0),
+
+            before_missing = integer(0),
+
+            before_missing_rate = numeric(0),
+
+            after_missing = integer(0),
+
+            after_missing_rate = numeric(0),
+
+            missingness_added = integer(0),
+
+            entirely_missing_preserved = logical(0),
+
+            stringsAsFactors = FALSE
+
+        )
+
+    )
+}
+
+
+###### 21.4. Public Missingness Variable Diagnostics ####
+
+.anon_public_missingness_variables = function(
+    original,
+    before,
+    after
+) {
+
+    variables = names(before)
+
+    original_missing = vapply(
+
+        original[variables],
+
+        function(values) {
+
+            sum(is.na(values))
+
+        },
+
+        integer(1),
+
+        USE.NAMES = FALSE
+
+    )
+
+    before_missing = vapply(
+
+        before[variables],
+
+        function(values) {
+
+            sum(is.na(values))
+
+        },
+
+        integer(1),
+
+        USE.NAMES = FALSE
+
+    )
+
+    after_missing = vapply(
+
+        after[variables],
+
+        function(values) {
+
+            sum(is.na(values))
+
+        },
+
+        integer(1),
+
+        USE.NAMES = FALSE
+
+    )
+
+    data.frame(
+
+        variable = variables,
+
+        original_missing = original_missing,
+
+        original_missing_rate =
+
+            original_missing / nrow(original),
+
+        before_missing = before_missing,
+
+        before_missing_rate =
+
+            before_missing / nrow(before),
+
+        after_missing = after_missing,
+
+        after_missing_rate =
+
+            after_missing / nrow(after),
+
+        missingness_added =
+
+            after_missing - before_missing,
+
+        entirely_missing_preserved =
+
+            original_missing == nrow(original) &
+
+            after_missing == nrow(after),
+
+        stringsAsFactors = FALSE
+
+    )
+}
+
+
+###### 21.5. Missingness Composition Groups ####
+
+.anon_public_missingness_groups = function(
+    compositions,
+    variables
+) {
+
+    if (length(compositions) == 0L) {
+
+        return(list())
+
+    }
+
+    available = vapply(
+
+        compositions,
+
+        function(group) {
+
+            all(group %in% variables)
+
+        },
+
+        logical(1)
+
+    )
+
+    compositions[available]
+}
+
+
+###### 21.6. Missingness Output Validation ####
+
+.anon_validate_public_missingness_output = function(
+    before,
+    after,
+    groups = list()
+) {
+
+    if (
+        !is.data.frame(before) ||
+        !is.data.frame(after) ||
+        !identical(names(before), names(after)) ||
+        nrow(before) != nrow(after)
+    ) {
+
+        return(FALSE)
+
+    }
+
+    for (variable in names(before)) {
+
+        previous = before[[variable]]
+
+        current = after[[variable]]
+
+        if (
+            !identical(class(previous), class(current)) ||
+            !identical(typeof(previous), typeof(current))
+        ) {
+
+            return(FALSE)
+
+        }
+
+        if (is.factor(previous)) {
+
+            if (
+                !identical(
+
+                    levels(previous),
+
+                    levels(current)
+
+                )
+            ) {
+
+                return(FALSE)
+
+            }
+
+        }
+
+        if (
+            any(
+
+                is.na(previous) &
+
+                !is.na(current)
+
+            )
+        ) {
+
+            return(FALSE)
+
+        }
+
+        observed = !is.na(current)
+
+        if (
+            !identical(
+
+                unname(previous[observed]),
+
+                unname(current[observed])
+
+            )
+        ) {
+
+            return(FALSE)
+
+        }
+
+    }
+
+    for (group in groups) {
+
+        if (!all(group %in% names(after))) {
+
+            return(FALSE)
+
+        }
+
+        missing = rowSums(
+
+            is.na(
+
+                after[
+                    ,
+                    group,
+                    drop = FALSE
+                ]
+
+            )
+
+        )
+
+        if (
+            any(
+
+                missing > 0L &
+
+                missing < length(group)
+
+            )
+        ) {
+
+            return(FALSE)
+
+        }
+
+    }
+
+    TRUE
+}
+
+
+###### 21.7. Public Missingness Generation Execution ####
+
+.anon_execute_public_missingness = function(
+    original,
+    synthetic,
+    selection,
+    configuration,
+    compositions = list(),
+    seed = NULL
+) {
+
+    method = configuration$method
+
+    requested = selection$anonymise
+
+    diagnostics = .anon_public_missingness_metadata(
+
+        requested = requested,
+
+        method = method
+
+    )
+
+    if (identical(method, "none")) {
+
+        diagnostics$status = "disabled"
+
+        diagnostics$method_used = "none"
+
+        return(
+
+            list(
+
+                data = synthetic,
+
+                diagnostics = diagnostics
+
+            )
+
+        )
+
+    }
+
+    if (
+        !is.data.frame(synthetic) ||
+        nrow(synthetic) == 0L ||
+        ncol(synthetic) == 0L
+    ) {
+
+        diagnostics$status = "unavailable"
+
+        return(
+
+            list(
+
+                data = synthetic,
+
+                diagnostics = diagnostics
+
+            )
+
+        )
+
+    }
+
+    variables = intersect(
+
+        requested,
+
+        names(synthetic)
+
+    )
+
+    original = original[
+
+        ,
+
+        variables,
+
+        drop = FALSE
+
+    ]
+
+    before = synthetic[
+
+        ,
+
+        variables,
+
+        drop = FALSE
+
+    ]
+
+    diagnostics$evaluated = variables
+
+    diagnostics$omitted = setdiff(
+
+        requested,
+
+        variables
+
+    )
+
+    diagnostics$predictors = configuration$predictors
+
+    groups = .anon_public_missingness_groups(
+
+        compositions = compositions,
+
+        variables = variables
+
+    )
+
+    diagnostics$composition_groups = names(groups)
+
+    required_predictors = unique(
+
+        unlist(
+
+            configuration$predictors,
+
+            use.names = FALSE
+
+        )
+
+    )
+
+    if (
+        !all(names(configuration$predictors) %in% variables) ||
+        !all(required_predictors %in% variables)
+    ) {
+
+        diagnostics$status = "failed"
+
+        diagnostics$error_class =
+
+            "unavailable_missingness_predictors"
+
+        return(
+
+            list(
+
+                data = NULL,
+
+                diagnostics = diagnostics
+
+            )
+
+        )
+
+    }
+
+    initial = .anon_public_missingness_variables(
+
+        original = original,
+
+        before = before,
+
+        after = before
+
+    )
+
+    diagnostics$variables = initial
+
+    # Existing partially missing synthetic columns cannot
+    # safely receive an additional missingness mask without
+    # first establishing the intended missingness semantics.
+
+    preexisting_partial =
+
+        initial$before_missing_rate > 0 &
+
+        initial$before_missing_rate < 1
+
+    required = any(
+
+        initial$original_missing_rate > 0 &
+
+        initial$original_missing_rate < 1
+
+    ) ||
+
+        any(
+
+            initial$original_missing_rate == 1 &
+
+            initial$before_missing_rate != 1
+
+        )
+
+    if (length(groups) > 0L) {
+
+        required = required ||
+
+            !.anon_validate_public_missingness_output(
+
+                before = before,
+
+                after = before,
+
+                groups = groups
+
+            )
+
+    }
+
+    if (!required) {
+
+        diagnostics$status = "not_required"
+
+        diagnostics$complete =
+
+            length(diagnostics$omitted) == 0L
+
+        diagnostics$composition_alignment_verified =
+
+            .anon_validate_public_missingness_output(
+
+                before = before,
+
+                after = before,
+
+                groups = groups
+
+            )
+
+        return(
+
+            list(
+
+                data = synthetic,
+
+                diagnostics = diagnostics
+
+            )
+
+        )
+
+    }
+
+    if (any(preexisting_partial)) {
+
+        diagnostics$status = "failed"
+
+        diagnostics$error_class =
+
+            "preexisting_partial_missingness"
+
+        return(
+
+            list(
+
+                data = NULL,
+
+                diagnostics = diagnostics
+
+            )
+
+        )
+
+    }
+
+    execution = tryCatch(
+
+        .anon_generate_missingness_complete(
+
+            original = original,
+
+            synthetic = before,
+
+            variables = variables,
+
+            method = method,
+
+            predictors = configuration$predictors,
+
+            groups = groups,
+
+            seed = seed
+
+        ),
+
+        error = function(error) {
+
+            list(
+
+                execution_error = TRUE,
+
+                error_class = class(error)[1L]
+
+            )
+
+        }
+
+    )
+
+    if (isTRUE(execution$execution_error)) {
+
+        diagnostics$status = "failed"
+
+        diagnostics$error_class = execution$error_class
+
+        return(
+
+            list(
+
+                data = NULL,
+
+                diagnostics = diagnostics
+
+            )
+
+        )
+
+    }
+
+    after = execution$data
+
+    valid = .anon_validate_public_missingness_output(
+
+        before = before,
+
+        after = after,
+
+        groups = groups
+
+    )
+
+    if (!isTRUE(valid)) {
+
+        diagnostics$status = "failed"
+
+        diagnostics$error_class =
+
+            "invalid_missingness_output"
+
+        return(
+
+            list(
+
+                data = NULL,
+
+                diagnostics = diagnostics
+
+            )
+
+        )
+
+    }
+
+    diagnostics$variables =
+
+        .anon_public_missingness_variables(
+
+            original = original,
+
+            before = before,
+
+            after = after
+
+        )
+
+    entirely_missing =
+
+        diagnostics$variables$original_missing_rate == 1
+
+    if (
+        any(
+
+            entirely_missing &
+
+            !diagnostics$variables$entirely_missing_preserved
+
+        )
+    ) {
+
+        diagnostics$status = "failed"
+
+        diagnostics$error_class =
+
+            "entirely_missing_variable_not_preserved"
+
+        return(
+
+            list(
+
+                data = NULL,
+
+                diagnostics = diagnostics
+
+            )
+
+        )
+
+    }
+
+    for (variable in variables) {
+
+        synthetic[[variable]] = after[[variable]]
+
+    }
+
+    method_used = execution$method_used
+
+    if (is.null(method_used)) {
+
+        method_used = execution$generation$method_used
+
+    }
+
+    if (
+        is.character(method_used) &&
+        length(method_used) == 1L &&
+        !is.na(method_used) &&
+        method_used %in% c(
+            "independent",
+            "joint",
+            "conditional"
+        )
+    ) {
+
+        diagnostics$method_used = method_used
+
+    }
+
+    diagnostics$fallback =
+
+        isTRUE(execution$fallback) ||
+
+        (
+            !is.na(diagnostics$method_used) &&
+
+            !identical(
+
+                method,
+
+                diagnostics$method_used
+
+            )
+        )
+
+    if (diagnostics$fallback) {
+
+        diagnostics$fallback_reason =
+
+            "missingness_engine_fallback"
+
+    }
+
+    diagnostics$status = if (
+
+        length(diagnostics$omitted) == 0L
+
+    ) {
+
+        "generated"
+
+    } else {
+
+        "partially_generated"
+
+    }
+
+    diagnostics$performed = TRUE
+
+    diagnostics$complete =
+
+        length(diagnostics$omitted) == 0L
+
+    diagnostics$model_fitted =
+
+        isTRUE(execution$generation$model_fitted)
+
+    diagnostics$missingness_generated = any(
+
+        diagnostics$variables$missingness_added > 0L
+
+    )
+
+    diagnostics$composition_alignment_verified = TRUE
+
+    list(
+
+        data = synthetic,
+
+        diagnostics = diagnostics
+
+    )
+}
+
+
+###### 21.8. Missingness Generation Integration ####
+
+.anon_integrate_public_missingness = function(
+    result,
+    original,
+    selection,
+    configuration,
+    compositions = list(),
+    seed = NULL
+) {
+
+    execution = .anon_execute_public_missingness(
+
+        original = original,
+
+        synthetic = result$data,
+
+        selection = selection,
+
+        configuration = configuration,
+
+        compositions = compositions,
+
+        seed = seed
+
+    )
+
+    diagnostics = execution$diagnostics
+
+    result["data"] = list(execution$data)
+
+    if (identical(diagnostics$status, "failed")) {
+
+        result$generation$status = "failed"
+
+        result$generation$diagnostics$engine_status = "failed"
+
+    }
+
+    result$generation$missingness$performed =
+
+        diagnostics$performed
+
+    result$generation$missingness$status =
+
+        diagnostics$status
+
+    result$generation$missingness$model_fitted =
+
+        diagnostics$model_fitted
+
+    result$generation$missingness$missingness_generated =
+
+        diagnostics$missingness_generated
+
+    result$generation$missing_generation$performed =
+
+        diagnostics$performed
+
+    result$generation$missing_generation$status =
+
+        diagnostics$status
+
+    result$generation$missing_generation$model_fitted =
+
+        diagnostics$model_fitted
+
+    result$generation$missing_generation$missingness_generated =
+
+        diagnostics$missingness_generated
+
+    result$generation$missing_generation$diagnostics =
+
+        diagnostics
+
+    result$generation$diagnostics$missingness_generated =
+
+        diagnostics$missingness_generated
+
+    result$generation$diagnostics$missing_generation =
+
+        diagnostics
+
+    if (is.list(result$generation$multivariate)) {
+
+        result$generation$multivariate$missingness_generated =
+
+            diagnostics$missingness_generated
+
+    }
+
+    result
 }

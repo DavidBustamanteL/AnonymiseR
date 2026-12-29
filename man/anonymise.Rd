@@ -24,7 +24,9 @@ anonymise(
   warn = TRUE,
   generate = FALSE,
   compositions = list(),
-  totals = 1
+  totals = 1,
+  missing_method = "independent",
+  missing_predictors = NULL
 )
 }
 \arguments{
@@ -112,6 +114,19 @@ compositional variables for joint Dirichlet generation.}
 
 \item{totals}{Positive numerical value or supported
 group-specific specification of compositional totals.}
+
+\item{missing_method}{Character string specifying the synthetic
+missingness generation method. Supported methods are
+\code{"independent"}, \code{"joint"}, \code{"conditional"}
+and \code{"none"}. The default is \code{"independent"}.
+Missingness generation operates on statistically synthetic
+variables without modifying explicitly preserved or
+transformed components.}
+
+\item{missing_predictors}{Optional named list specifying
+predictors for conditional missingness generation.
+Each list element identifies a synthetic target variable
+and its corresponding synthetic predictor variables.}
 }
 \value{
 An object of class anonymiser containing the

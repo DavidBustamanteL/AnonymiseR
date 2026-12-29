@@ -1317,3 +1317,28 @@
 * Updated public function documentation and development examples.
 * Extended internal identifier protection and public integration tests.
 * Full test suite: 6,052 passing tests and no failures, warnings or skipped tests.
+
+
+### 20B.6. Missingness Generation
+
+* Integrated the existing missingness generation engine into the public anonymise() execution pipeline.
+* Integrated independent, joint and conditional missingness generation methods.
+* Introduced the public `missing_method` argument.
+* Introduced the public `missing_predictors` argument.
+* Implemented missingness configuration and predictor selection validation.
+* Established independent missingness generation as the default method.
+* Enabled explicit disabling of additional missingness generation.
+* Integrated synchronized compositional missingness generation.
+* Preserved entirely missing variables.
+* Protected preserved, transformed and replacement variables from additional missingness generation.
+* Prevented conditional missingness predictors from referencing excluded or non-synthetic variables.
+* Validated generated missingness structures, variable classes and categorical levels.
+* Prevented missingness generation from modifying retained non-missing observations.
+* Integrated missingness generation into the reproducible public execution pipeline.
+* Recorded requested and executed missingness methods, execution status and fallbacks.
+* Added variable-specific missingness diagnostics and generation coverage information.
+* Prevented failed missingness generation from being reported as successful synthetic generation.
+* Extended public generation and specification metadata.
+* Updated public function documentation and development examples.
+* Extended internal missingness and public integration tests.
+* Full test suite: 6,090 passing tests and no failures, warnings or skipped tests.

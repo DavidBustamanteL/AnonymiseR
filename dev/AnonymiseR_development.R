@@ -9604,6 +9604,124 @@ result_protection$metadata[
 ]
 
 
+###### 8.297. Public Missingness Generation Data ####
+
+missingness_data = data.frame(
+
+    income = rep(
+        seq(20000.5, 80000.5, length.out = 60),
+        5
+    ),
+
+    height = rep(
+        seq(150.1, 190.1, length.out = 60),
+        5
+    ),
+
+    gender = factor(
+        rep(c("A", "B"), 150)
+    )
+
+)
+
+missingness_data$income[1:90] = NA_real_
+
+missingness_data$height[1:90] = NA_real_
+
+colMeans(is.na(missingness_data))
+
+
+###### 8.298. Independent Public Missingness Generation ####
+
+result_missing_independent = anonymise(
+
+    data = missingness_data,
+
+    n = 1000,
+
+    method = "independent",
+
+    missing_method = "independent",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+colMeans(is.na(result_missing_independent$data))
+
+result_missing_independent$generation$diagnostics$missing_generation
+
+
+###### 8.299. Joint Public Missingness Generation ####
+
+result_missing_joint = anonymise(
+
+    data = missingness_data,
+
+    n = 1000,
+
+    method = "independent",
+
+    missing_method = "joint",
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+colMeans(is.na(result_missing_joint$data))
+
+table(
+
+    is.na(result_missing_joint$data$income),
+
+    is.na(result_missing_joint$data$height)
+
+)
+
+result_missing_joint$generation$diagnostics$missing_generation
+
+
+###### 8.300. Conditional Public Missingness Generation ####
+
+result_missing_conditional = anonymise(
+
+    data = missingness_data,
+
+    n = 1000,
+
+    method = "independent",
+
+    missing_method = "conditional",
+
+    missing_predictors = list(
+
+        income = "gender",
+
+        height = "gender"
+
+    ),
+
+    generate = TRUE,
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+result_missing_conditional$generation$diagnostics$missing_generation
+
+result_missing_conditional$metadata
+
+
 #### 9. Statistical Utility ####
 
 ###### 9.1. Statistical Utility Configuration ####

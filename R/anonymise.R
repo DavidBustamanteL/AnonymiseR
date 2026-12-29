@@ -557,6 +557,36 @@
 
         generation$diagnostics$
             identifier_text_protection$original_values_reproduced
+    
+        missingness = generation$diagnostics$missing_generation
+
+    metadata$missingness_method_requested =
+
+        missingness$method_requested
+
+    metadata$missingness_method_used =
+
+        missingness$method_used
+
+    metadata$missingness_generation_status =
+
+        missingness$status
+
+    metadata$missingness_generation_performed =
+
+        isTRUE(missingness$performed)
+
+    metadata$missingness_generation_complete =
+
+        isTRUE(missingness$complete)
+
+    metadata$missingness_generated =
+
+        isTRUE(missingness$missingness_generated)
+
+    metadata$missingness_fallback =
+
+        isTRUE(missingness$fallback)
 
     metadata$export_eligible = FALSE
 
@@ -1000,6 +1030,18 @@
 #' @param missing Character string specifying the requested
 #'   missing-value handling strategy.
 #'
+#' @param missing_method Character string specifying the synthetic
+#'   missingness generation method. Supported methods are
+#'   \code{"independent"}, \code{"joint"}, \code{"conditional"}
+#'   and \code{"none"}. The default is \code{"independent"}.
+#'   Missingness generation operates on statistically synthetic
+#'   variables without modifying explicitly preserved or
+#'   transformed components.
+#' @param missing_predictors Optional named list specifying
+#'   predictors for conditional missingness generation.
+#'   Each list element identifies a synthetic target variable
+#'   and its corresponding synthetic predictor variables. 
+#' 
 #' @param constraints Optional list containing data
 #'   constraints.
 #'
@@ -1113,7 +1155,9 @@ anonymise = function(
     warn = TRUE,
     generate = FALSE,
     compositions = list(),
-    totals = 1
+    totals = 1,
+    missing_method = "independent",
+    missing_predictors = NULL
 ) {
 
     ###### 7.1. Input Validation ####
@@ -1141,12 +1185,34 @@ anonymise = function(
         seed = seed,
 
         warn = warn
+
     )
 
     .anon_validate_logical(
+
         value = generate,
+
         argument = "generate"
+
     )
+
+    missing_configuration =
+
+        .anon_validate_public_missingness(
+
+            method = missing_method,
+
+            predictors = missing_predictors
+
+        )
+
+    arguments$missing_method =
+
+        missing_configuration$method
+
+    arguments$missing_predictors =
+
+        missing_configuration$predictors
 
 
     ###### 7.2. Variable Selection ####
@@ -1166,6 +1232,14 @@ anonymise = function(
         methods = methods,
 
         warn = FALSE
+    )
+
+    .anon_validate_public_missingness_selection(
+
+        configuration = missing_configuration,
+
+        selection = selection
+
     )
 
 
@@ -1208,6 +1282,14 @@ anonymise = function(
     specification$compositions = compositions
 
     specification$totals = totals
+
+    specification$missing_method =
+
+        arguments$missing_method
+
+    specification$missing_predictors =
+
+        arguments$missing_predictors
 
 
     ###### 7.6. Generation Execution ####

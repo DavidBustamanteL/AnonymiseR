@@ -187,8 +187,11 @@ test_that("The public function has the expected arguments", {
             "warn",
             "generate",
             "compositions",
-            "totals"
+            "totals",
+            "missing_method",
+            "missing_predictors"
         )
+
     )
 
 })
@@ -12795,6 +12798,516 @@ test_that("Unavailable generation does not claim completed replacements", {
     expect_false(
 
         result$metadata$export_eligible
+
+    )
+
+})
+
+
+#### 59. Public Missingness Generation Integration ####
+
+
+###### 59.1. Independent Missingness Generation ####
+
+test_that("Public generation integrates independent missingness", {
+
+    data = public_generation_test_data()
+
+    data$income[1:90] = NA_real_
+
+    result = anonymise(
+
+        data = data,
+
+        n = 1000,
+
+        method = "independent",
+
+        missing_method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_true(
+
+        result$metadata$missingness_generation_performed
+
+    )
+
+    expect_true(
+
+        result$metadata$missingness_generated
+
+    )
+
+    expect_lt(
+
+        abs(
+
+            mean(is.na(result$data$income)) -
+
+            mean(is.na(data$income))
+
+        ),
+
+        0.08
+
+    )
+
+    expect_equal(
+
+        nrow(result$data),
+
+        1000
+
+    )
+
+    expect_identical(
+
+        names(result$data),
+
+        names(data)
+
+    )
+
+})
+
+
+###### 59.2. Joint Missingness Generation ####
+
+test_that("Public generation preserves joint missingness patterns", {
+
+    data = public_generation_test_data()
+
+    data$income[1:90] = NA_real_
+
+    data$height[1:90] = NA_real_
+
+    result = anonymise(
+
+        data = data,
+
+        n = 1000,
+
+        method = "independent",
+
+        missing_method = "joint",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_true(
+
+        result$metadata$missingness_generation_performed
+
+    )
+
+    expect_identical(
+
+        is.na(result$data$income),
+
+        is.na(result$data$height)
+
+    )
+
+    expect_lt(
+
+        abs(
+
+            mean(is.na(result$data$income)) - 0.3
+
+        ),
+
+        0.08
+
+    )
+
+})
+
+
+###### 59.3. Conditional Missingness Generation ####
+
+test_that("Public generation integrates conditional missingness predictors", {
+
+    data = public_generation_test_data()
+
+    group_a = which(data$gender == "A")
+
+    group_b = which(data$gender == "B")
+
+    data$income[c(
+
+        group_a[1:15],
+
+        group_b[1:105]
+
+    )] = NA_real_
+
+    result = anonymise(
+
+        data = data,
+
+        n = 1500,
+
+        method = "independent",
+
+        missing_method = "conditional",
+
+        missing_predictors = list(
+
+            income = "gender"
+
+        ),
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_true(
+
+        result$metadata$missingness_generation_performed
+
+    )
+
+    rate_a = mean(
+
+        is.na(
+
+            result$data$income[
+                result$data$gender == "A"
+            ]
+
+        )
+
+    )
+
+    rate_b = mean(
+
+        is.na(
+
+            result$data$income[
+                result$data$gender == "B"
+            ]
+
+        )
+
+    )
+
+    expect_gt(
+
+        rate_b - rate_a,
+
+        0.3
+
+    )
+
+})
+
+
+###### 59.4. Disabled Missingness Generation ####
+
+test_that("Public missingness generation can be disabled", {
+
+    data = public_generation_test_data()
+
+    data$income[1:90] = NA_real_
+
+    result = anonymise(
+
+        data = data,
+
+        n = 100,
+
+        method = "independent",
+
+        missing_method = "none",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$metadata$missingness_generation_status,
+
+        "disabled"
+
+    )
+
+    expect_false(
+
+        result$metadata$missingness_generation_performed
+
+    )
+
+    expect_false(
+
+        result$metadata$missingness_generated
+
+    )
+
+})
+
+
+###### 59.5. Missingness Reproducibility ####
+
+test_that("Public missingness generation is reproducible", {
+
+    data = public_generation_test_data()
+
+    data$income[1:90] = NA_real_
+
+    execute = function() {
+
+        anonymise(
+
+            data = data,
+
+            n = 150,
+
+            method = "independent",
+
+            missing_method = "joint",
+
+            generate = TRUE,
+
+            seed = 123,
+
+            warn = FALSE
+
+        )
+
+    }
+
+    first = execute()
+
+    second = execute()
+
+    expect_identical(
+
+        first$data,
+
+        second$data
+
+    )
+
+    expect_identical(
+
+        first$generation$diagnostics$missing_generation,
+
+        second$generation$diagnostics$missing_generation
+
+    )
+
+})
+
+
+###### 59.6. Preserved Variable Missingness Protection ####
+
+test_that("Missingness generation does not modify preserved variables", {
+
+    data = public_generation_test_data()
+
+    data$income[1:90] = NA_real_
+
+    data$year = ifelse(
+
+        data$gender == "A",
+
+        2021L,
+
+        2026L
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        variables = c(
+            "income",
+            "height",
+            "children",
+            "employed"
+        ),
+
+        preserve = c(
+            "gender",
+            "year"
+        ),
+
+        n = 150,
+
+        method = "independent",
+
+        missing_method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        result$data$year,
+
+        ifelse(
+
+            result$data$gender == "A",
+
+            2021L,
+
+            2026L
+
+        )
+
+    )
+
+    expect_false(
+
+        any(
+
+            c("gender", "year") %in%
+
+                result$generation$diagnostics$
+                    missing_generation$evaluated
+
+        )
+
+    )
+
+    expect_true(
+
+        result$metadata$preserved_values_verified
+
+    )
+
+})
+
+
+###### 59.7. Replacement Variable Missingness Protection ####
+
+test_that("Missingness generation does not modify replacement identifiers", {
+
+    data = public_generation_test_data()
+
+    data$income[1:90] = NA_real_
+
+    data$id = seq_len(nrow(data))
+
+    result = anonymise(
+
+        data = data,
+
+        variables = setdiff(
+            names(data),
+            "id"
+        ),
+
+        transform = list(
+
+            id = "synthetic_id"
+
+        ),
+
+        n = 150,
+
+        method = "independent",
+
+        missing_method = "independent",
+
+        generate = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    expect_false(
+
+        anyNA(result$data$id)
+
+    )
+
+    expect_equal(
+
+        anyDuplicated(result$data$id),
+
+        0
+
+    )
+
+    expect_false(
+
+        "id" %in%
+
+            result$generation$diagnostics$
+                missing_generation$evaluated
+
+    )
+
+})
+
+
+###### 59.8. Missingness Predictor Protection ####
+
+test_that("Missingness predictors cannot reference excluded variables", {
+
+    data = public_generation_test_data()
+
+    expect_error(
+
+        anonymise(
+
+            data = data,
+
+            exclude = "gender",
+
+            missing_method = "conditional",
+
+            missing_predictors = list(
+
+                income = "gender"
+
+            ),
+
+            generate = TRUE,
+
+            warn = FALSE
+
+        ),
+
+        "ANON-G013"
 
     )
 

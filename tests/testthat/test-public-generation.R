@@ -8626,3 +8626,275 @@ test_that("Replacement metadata does not claim unperformed protection", {
     )
 
 })
+
+
+#### 19. Public Missingness Generation ####
+
+
+###### 19.1. Missingness Configuration Validation ####
+
+test_that("Public missingness methods are validated", {
+
+    for (
+        method in c(
+            "independent",
+            "joint",
+            "conditional",
+            "none"
+        )
+    ) {
+
+        configuration = .anon_validate_public_missingness(
+
+            method = method
+
+        )
+
+        expect_identical(
+
+            configuration$method,
+
+            method
+
+        )
+
+    }
+
+    expect_error(
+
+        .anon_validate_public_missingness(
+
+            method = "unsupported"
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        .anon_validate_public_missingness(
+
+            method = "independent",
+
+            predictors = list(
+
+                income = "age"
+
+            )
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_error(
+
+        .anon_validate_public_missingness(
+
+            method = "conditional",
+
+            predictors = list(
+
+                income = "income"
+
+            )
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 19.2. Missingness Output Structure ####
+
+test_that("Missingness generation preserves observed values", {
+
+    before = data.frame(
+
+        age = c(20L, 30L, 40L),
+
+        income = c(1000, 2000, 3000)
+
+    )
+
+    after = before
+
+    after$income[2] = NA_real_
+
+    expect_true(
+
+        .anon_validate_public_missingness_output(
+
+            before = before,
+
+            after = after
+
+        )
+
+    )
+
+    after$age[1] = 99L
+
+    expect_false(
+
+        .anon_validate_public_missingness_output(
+
+            before = before,
+
+            after = after
+
+        )
+
+    )
+
+})
+
+
+###### 19.3. Missingness Class Protection ####
+
+test_that("Missingness generation cannot alter variable classes", {
+
+    before = data.frame(
+
+        age = c(20L, 30L, 40L)
+
+    )
+
+    after = before
+
+    after$age = as.double(after$age)
+
+    expect_false(
+
+        .anon_validate_public_missingness_output(
+
+            before = before,
+
+            after = after
+
+        )
+
+    )
+
+})
+
+
+###### 19.4. Missingness Composition Protection ####
+
+test_that("Compositional missingness must remain synchronized", {
+
+    before = data.frame(
+
+        first = c(0.3, 0.4),
+
+        second = c(0.7, 0.6)
+
+    )
+
+    after = before
+
+    after$first[1] = NA_real_
+
+    groups = list(
+
+        shares = c(
+            "first",
+            "second"
+        )
+
+    )
+
+    expect_false(
+
+        .anon_validate_public_missingness_output(
+
+            before = before,
+
+            after = after,
+
+            groups = groups
+
+        )
+
+    )
+
+    after$second[1] = NA_real_
+
+    expect_true(
+
+        .anon_validate_public_missingness_output(
+
+            before = before,
+
+            after = after,
+
+            groups = groups
+
+        )
+
+    )
+
+})
+
+
+###### 19.5. Missingness Diagnostics ####
+
+test_that("Missingness diagnostics record generated missing observations", {
+
+    original = data.frame(
+
+        income = c(1, 2, NA_real_, NA_real_)
+
+    )
+
+    before = data.frame(
+
+        income = c(1, 2, 3, 4)
+
+    )
+
+    after = before
+
+    after$income[1:2] = NA_real_
+
+    diagnostics = .anon_public_missingness_variables(
+
+        original = original,
+
+        before = before,
+
+        after = after
+
+    )
+
+    expect_equal(
+
+        diagnostics$original_missing_rate,
+
+        0.5
+
+    )
+
+    expect_equal(
+
+        diagnostics$after_missing_rate,
+
+        0.5
+
+    )
+
+    expect_equal(
+
+        diagnostics$missingness_added,
+
+        2
+
+    )
+
+})
