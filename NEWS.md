@@ -1620,4 +1620,28 @@
 * Maintained separation between local diagnostics and potentially shareable datasets.
 * Ensured export preparation does not modify anonymiser result objects.
 * Introduced no additional runtime dependencies.
-* Achieved 7,208 passing test expectations with no failures, warnings or skipped tests.
+* Full test suite: 7,208 passing tests.
+
+
+### Stage 21A.2. Privacy-Aware Export Validation
+
+* Integrated privacy-aware export validation into export_anonymised().
+* Implemented SHA-256 dataset and assessment integrity fingerprints.
+* Integrated automatic integrity recording into public result construction.
+* Implemented detection of modified synthetic observations, dataset structure and assessment information.
+* Required reassessment of modified or unverifiable results.
+* Integrated automatic disclosure-risk assessment and release recommendations into export decisions.
+* Implemented detection of disabled, unavailable and incomplete privacy assessments.
+* Implemented blocking conditions for high and critical disclosure risks.
+* Integrated blocking and severe privacy warning detection.
+* Implemented preserved potential identifier assessment.
+* Integrated final structural constraint validation into export decisions.
+* Implemented incomplete privacy role and output scope detection.
+* Introduced blocked, review_required and eligible export decision classifications.
+* Required explicit user acknowledgement before establishing export eligibility.
+* Prevented user acknowledgement from overriding blocking disclosure conditions.
+* Distinguished local dataset retrieval, export eligibility and external disclosure authorisation.
+* Preserved integrity validation across normal result serialisation and restoration.
+* Introduced dedicated internal export validation tests in test-public-export.R.
+* Added digest as a runtime dependency for SHA-256 integrity verification.
+* Full test suite: 7,309 passing tests.

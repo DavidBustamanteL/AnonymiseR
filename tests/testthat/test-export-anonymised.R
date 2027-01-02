@@ -891,7 +891,7 @@ test_that("Explicit overwrite does not permit replacing unverified existing file
 
 ###### 6.1. Export Plan Architecture ####
 
-test_that("Preliminary export plans contain configuration and validation metadata", {
+test_that("Export plans contain destination and privacy validation metadata", {
 
     result = public_export_test_result()
 
@@ -915,7 +915,7 @@ test_that("Preliminary export plans contain configuration and validation metadat
 
         plan$status,
 
-        "destination_validated"
+        "blocked"
 
     )
 
@@ -929,7 +929,7 @@ test_that("Preliminary export plans contain configuration and validation metadat
 
     expect_false(plan$file_created)
 
-    expect_false(plan$privacy_validation_performed)
+    expect_true(plan$privacy_validation_performed)
 
     expect_false(plan$export_eligible)
 
@@ -940,6 +940,16 @@ test_that("Preliminary export plans contain configuration and validation metadat
     expect_null(plan[["privacy", exact = TRUE]])
 
     expect_null(plan[["utility", exact = TRUE]])
+
+    expect_true(plan$validation$integrity$valid)
+
+    expect_true(
+
+        "privacy_assessment_disabled" %in%
+
+            plan$validation$blocking_reasons
+
+    )
 
 })
 
@@ -972,7 +982,11 @@ test_that("Acknowledgement requests do not independently authorise export", {
 
     )
 
-    expect_false(plan$privacy_validation_performed)
+    expect_true(plan$privacy_validation_performed)
+
+    expect_true(plan$validation$acknowledged)
+
+    expect_true(plan$validation$blocking)
 
     expect_false(plan$export_eligible)
 
@@ -983,9 +997,9 @@ test_that("Acknowledgement requests do not independently authorise export", {
 })
 
 
-###### 6.3. Export Execution Availability ####
+###### 6.3. Export Execution Protection ####
 
-test_that("File writing remains unavailable before export safeguards are implemented", {
+test_that("Blocked privacy assessments prevent file creation", {
 
     result = public_export_test_result()
 
@@ -1001,11 +1015,13 @@ test_that("File writing remains unavailable before export safeguards are impleme
 
             result,
 
-            file = destination
+            file = destination,
+
+            acknowledge = TRUE
 
         ),
 
-        regexp = "File writing is not yet available"
+        regexp = "Export blocked"
 
     )
 
@@ -1055,5 +1071,227 @@ test_that("Export preparation does not modify the original anonymiser result", {
         original
 
     )
+
+})
+
+
+#### 7. Public Privacy-Aware Export Validation ####
+
+###### 7.1. Modified Synthetic Dataset ####
+
+test_that("The public export interface detects modified synthetic observations", {
+
+    result = public_export_test_result()
+
+    result$data$income[1L] =
+
+        result$data$income[1L] + 100
+
+    destination = tempfile(
+
+        fileext = ".csv"
+
+    )
+
+    plan = export_anonymised(
+
+        result,
+
+        file = destination,
+
+        acknowledge = TRUE,
+
+        dry_run = TRUE
+
+    )
+
+    expect_identical(plan$status, "blocked")
+
+    expect_false(plan$validation$integrity$valid)
+
+    expect_false(plan$validation$integrity$data_matches)
+
+    expect_true(
+
+        plan$validation$integrity$reassessment_required
+
+    )
+
+    expect_true(
+
+        "modified_dataset" %in%
+
+            plan$validation$blocking_reasons
+
+    )
+
+    expect_false(plan$export_eligible)
+
+    expect_false(file.exists(destination))
+
+})
+
+
+###### 7.2. Modified Assessment Information ####
+
+test_that("The public export interface detects modified assessment metadata", {
+
+    result = public_export_test_result()
+
+    result$metadata$privacy_assessment_complete = TRUE
+
+    plan = export_anonymised(
+
+        result,
+
+        file = tempfile(
+
+            fileext = ".rds"
+
+        ),
+
+        acknowledge = TRUE,
+
+        dry_run = TRUE
+
+    )
+
+    expect_identical(plan$status, "blocked")
+
+    expect_false(plan$validation$integrity$valid)
+
+    expect_false(
+
+        plan$validation$integrity$assessment_matches
+
+    )
+
+    expect_true(
+
+        "modified_assessment" %in%
+
+            plan$validation$blocking_reasons
+
+    )
+
+    expect_false(plan$export_eligible)
+
+})
+
+
+###### 7.3. Missing Integrity Record ####
+
+test_that("Public export validation blocks unverifiable earlier results", {
+
+    result = public_export_test_result()
+
+    result$metadata$export_integrity = NULL
+
+    plan = export_anonymised(
+
+        result,
+
+        file = tempfile(
+
+            fileext = ".csv"
+
+        ),
+
+        dry_run = TRUE
+
+    )
+
+    expect_identical(plan$status, "blocked")
+
+    expect_false(plan$validation$integrity$available)
+
+    expect_true(
+
+        "missing_integrity_record" %in%
+
+            plan$validation$blocking_reasons
+
+    )
+
+    expect_false(plan$export_eligible)
+
+})
+
+
+###### 7.4. Integrated Privacy Assessment ####
+
+test_that("Export plans reflect the recorded automatic privacy assessment", {
+
+    result = anonymise(
+
+        data = public_export_test_data(),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 100L,
+
+        assess_utility = TRUE,
+
+        assess_privacy = TRUE,
+
+        quasi_identifiers = "age",
+
+        sensitive = "income",
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    plan = export_anonymised(
+
+        result,
+
+        file = tempfile(
+
+            fileext = ".rds"
+
+        ),
+
+        dry_run = TRUE
+
+    )
+
+    expect_true(plan$privacy_validation_performed)
+
+    expect_true(plan$validation$integrity$valid)
+
+    expect_identical(
+
+        plan$validation$assessment_status,
+
+        result$privacy$status
+
+    )
+
+    expect_identical(
+
+        plan$validation$risk_level,
+
+        result$metadata$privacy_risk_level
+
+    )
+
+    expect_identical(
+
+        plan$validation$release_status,
+
+        result$metadata$release_status
+
+    )
+
+    expect_false(plan$export_eligible)
+
+    expect_false(plan$export_authorised)
+
+    expect_false(plan$file_created)
 
 })

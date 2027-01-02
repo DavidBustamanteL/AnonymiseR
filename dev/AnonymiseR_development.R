@@ -12915,6 +12915,108 @@ file.exists(public_rds_destination)
 devtools::test(filter = "export-anonymised")
 
 
+###### 12.8. Export Integrity Metadata ####
+
+integration_result$metadata$export_integrity
+
+
+###### 12.9. Export Integrity Assessment ####
+
+AnonymiseR:::.anon_assess_export_integrity(
+
+    integration_result
+
+)
+
+
+###### 12.10. Privacy-Aware Export Decision ####
+
+public_privacy_export_plan = export_anonymised(
+
+    object = integration_result,
+
+    file = tempfile(
+
+        fileext = ".csv"
+
+    ),
+
+    dry_run = TRUE
+
+)
+
+public_privacy_export_plan
+
+
+###### 12.11. Export Blocking Conditions ####
+
+public_privacy_export_plan$validation$blocking_reasons
+
+
+###### 12.12. Export Acknowledgement ####
+
+public_reviewed_export_plan = export_anonymised(
+
+    object = integration_result,
+
+    file = tempfile(
+
+        fileext = ".csv"
+
+    ),
+
+    acknowledge = TRUE,
+
+    dry_run = TRUE
+
+)
+
+public_reviewed_export_plan$status
+
+public_reviewed_export_plan$export_eligible
+
+public_reviewed_export_plan$export_authorised
+
+
+###### 12.13. Modified Dataset Export Protection ####
+
+public_modified_result = integration_result
+
+public_modified_result$data$income[1L] =
+
+    public_modified_result$data$income[1L] + 100
+
+public_modified_export_plan = export_anonymised(
+
+    object = public_modified_result,
+
+    file = tempfile(
+
+        fileext = ".csv"
+
+    ),
+
+    acknowledge = TRUE,
+
+    dry_run = TRUE
+
+)
+
+public_modified_export_plan$validation$integrity
+
+public_modified_export_plan$validation$blocking_reasons
+
+
+###### 12.14. Automated Internal Export Validation Tests ####
+
+devtools::test(filter = "public-export")
+
+
+###### 12.15. Automated Public Export Validation Tests ####
+
+devtools::test(filter = "export-anonymised")
+
+
 #### 13. Package Validation ####
 
 devtools::document()

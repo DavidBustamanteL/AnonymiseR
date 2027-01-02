@@ -692,17 +692,18 @@
 }
 
 
-###### 4.2. Preliminary Export Plan ####
+###### 4.2. Privacy-Aware Export Plan ####
 
 .anon_create_export_plan = function(
-    configuration
+    configuration,
+    decision
 ) {
 
     structure(
 
         list(
 
-            status = "destination_validated",
+            status = decision$status,
 
             file = configuration$file,
 
@@ -724,9 +725,13 @@
 
             destination_validated = TRUE,
 
-            privacy_validation_performed = FALSE,
+            privacy_validation_performed =
 
-            export_eligible = FALSE,
+                decision$performed,
+
+            validation = decision,
+
+            export_eligible = decision$export_eligible,
 
             export_authorised = FALSE,
 
@@ -737,6 +742,1075 @@
         ),
 
         class = "anonymiser_export_plan"
+
+    )
+}
+
+
+#### 5. Export Integrity Protection ####
+
+###### 5.1. Export Fingerprint Calculation ####
+
+.anon_export_fingerprint = function(
+    object
+) {
+
+    digest::digest(
+
+        serialize(
+
+            object,
+
+            connection = NULL,
+
+            ascii = FALSE,
+
+            xdr = TRUE,
+
+            version = 2L
+
+        ),
+
+        algo = "sha256",
+
+        serialize = FALSE
+
+    )
+}
+
+
+###### 5.2. Export Assessment Payload ####
+
+.anon_export_assessment_payload = function(
+    object
+) {
+
+    payload = object[
+
+        names(object) != "data"
+
+    ]
+
+    payload$metadata$export_integrity = NULL
+
+    payload
+}
+
+
+###### 5.3. Construct Export Integrity Record ####
+
+.anon_create_export_integrity = function(
+    object
+) {
+
+    available =
+
+        is.data.frame(object$data) &&
+
+        nrow(object$data) > 0L &&
+
+        ncol(object$data) > 0L
+
+    list(
+
+        version = 1L,
+
+        algorithm = "sha256",
+
+        performed = available,
+
+        status = if (available) {
+
+            "recorded"
+
+        } else {
+
+            "unavailable"
+
+        },
+
+        data_fingerprint = if (available) {
+
+            .anon_export_fingerprint(
+
+                object$data
+
+            )
+
+        } else {
+
+            NULL
+
+        },
+
+        assessment_fingerprint = if (available) {
+
+            .anon_export_fingerprint(
+
+                .anon_export_assessment_payload(
+
+                    object
+
+                )
+
+            )
+
+        } else {
+
+            NULL
+
+        },
+
+        local_only = TRUE,
+
+        authenticated = FALSE
+
+    )
+}
+
+
+###### 5.4. Validate Recorded Fingerprint ####
+
+.anon_validate_recorded_fingerprint = function(
+    fingerprint
+) {
+
+    is.character(fingerprint) &&
+
+        length(fingerprint) == 1L &&
+
+        !is.na(fingerprint) &&
+
+        grepl(
+
+            "^[0-9a-f]{64}$",
+
+            fingerprint
+
+        )
+}
+
+
+###### 5.5. Assess Export Integrity ####
+
+.anon_assess_export_integrity = function(
+    object
+) {
+
+    recorded = object$metadata$export_integrity
+
+    available =
+
+        is.list(recorded) &&
+
+        identical(recorded$version, 1L) &&
+
+        identical(recorded$algorithm, "sha256") &&
+
+        isTRUE(recorded$performed) &&
+
+        .anon_validate_recorded_fingerprint(
+
+            recorded$data_fingerprint
+
+        ) &&
+
+        .anon_validate_recorded_fingerprint(
+
+            recorded$assessment_fingerprint
+
+        ) &&
+
+        is.data.frame(object$data)
+
+    if (!available) {
+
+        return(
+
+            list(
+
+                available = FALSE,
+
+                performed = FALSE,
+
+                valid = FALSE,
+
+                status = "unavailable",
+
+                data_matches = FALSE,
+
+                assessment_matches = FALSE,
+
+                reassessment_required = TRUE,
+
+                local_only = TRUE
+
+            )
+
+        )
+
+    }
+
+    data_matches = identical(
+
+        recorded$data_fingerprint,
+
+        .anon_export_fingerprint(
+
+            object$data
+
+        )
+
+    )
+
+    assessment_matches = identical(
+
+        recorded$assessment_fingerprint,
+
+        .anon_export_fingerprint(
+
+            .anon_export_assessment_payload(
+
+                object
+
+            )
+
+        )
+
+    )
+
+    valid =
+
+        data_matches &&
+
+        assessment_matches
+
+    list(
+
+        available = TRUE,
+
+        performed = TRUE,
+
+        valid = valid,
+
+        status = if (valid) {
+
+            "verified"
+
+        } else {
+
+            "modified"
+
+        },
+
+        data_matches = data_matches,
+
+        assessment_matches = assessment_matches,
+
+        reassessment_required = !valid,
+
+        local_only = TRUE
+
+    )
+}
+
+
+#### 6. Privacy-Aware Export Validation ####
+
+###### 6.1. Preserved Identifier Assessment ####
+
+.anon_export_preserved_identifier_assessment = function(
+    object
+) {
+
+    preserved = intersect(
+
+        object$selection$preserve,
+
+        names(object$data)
+
+    )
+
+    if (length(preserved) == 0L) {
+
+        return(
+
+            list(
+
+                available = TRUE,
+
+                detected = FALSE,
+
+                count = 0L
+
+            )
+
+        )
+
+    }
+
+    classification = object$types$types
+
+    required = c(
+
+        "variable",
+
+        "type",
+
+        "potential_identifier"
+
+    )
+
+    if (
+        !is.data.frame(classification) ||
+        !all(required %in% names(classification))
+    ) {
+
+        return(
+
+            list(
+
+                available = FALSE,
+
+                detected = FALSE,
+
+                count = 0L
+
+            )
+
+        )
+
+    }
+
+    positions = match(
+
+        preserved,
+
+        classification$variable
+
+    )
+
+    if (
+
+        anyNA(positions) ||
+
+        anyNA(
+
+            classification$type[positions]
+
+        ) ||
+
+        anyNA(
+
+            classification$potential_identifier[positions]
+
+        )
+
+    ) {
+
+        return(
+
+            list(
+
+                available = FALSE,
+
+                detected = FALSE,
+
+                count = 0L
+
+            )
+
+        )
+
+    }
+
+    identifiers =
+
+        classification$type[positions] == "identifier" |
+
+        classification$potential_identifier[positions]
+
+    list(
+
+        available = TRUE,
+
+        detected = any(identifiers),
+
+        count = sum(identifiers)
+
+    )
+}
+
+
+###### 6.2. Export Warning Assessment ####
+
+.anon_export_warning_assessment = function(
+    object
+) {
+
+    warnings = object$warnings
+
+    severity = vapply(
+
+        warnings,
+
+        function(warning) {
+
+            .anon_public_report_status(
+
+                warning$severity,
+
+                default = "unknown"
+
+            )
+
+        },
+
+        character(1)
+
+    )
+
+    blocking = vapply(
+
+        warnings,
+
+        function(warning) {
+
+            isTRUE(warning$blocking)
+
+        },
+
+        logical(1)
+
+    )
+
+    list(
+
+        total = length(warnings),
+
+        blocking = sum(blocking),
+
+        critical = sum(severity == "critical"),
+
+        high = sum(severity == "high"),
+
+        unknown = sum(severity == "unknown")
+
+    )
+}
+
+
+###### 6.3. Export Structural Assessment ####
+
+.anon_export_structural_assessment = function(
+    object
+) {
+
+    metadata = object$metadata
+
+    constraints = object$generation$constraints
+
+    requested =
+
+        length(object$specification$constraints) > 0L ||
+
+        length(object$specification$constraint_rules) > 0L ||
+
+        isTRUE(constraints$requested)
+
+    constraints_complete = if (requested) {
+
+        isTRUE(constraints$performed) &&
+
+            isTRUE(constraints$constraints_validated) &&
+
+            isTRUE(constraints$violations_assessed)
+
+    } else {
+
+        TRUE
+
+    }
+
+    final_structure_complete =
+
+        isTRUE(metadata$final_structure_validated) &&
+
+        isTRUE(metadata$final_structure_complete)
+
+    list(
+
+        constraints_requested = requested,
+
+        constraints_complete = constraints_complete,
+
+        final_structure_validated =
+
+            isTRUE(metadata$final_structure_validated),
+
+        final_structure_complete = final_structure_complete,
+
+        complete =
+
+            constraints_complete &&
+
+            final_structure_complete
+
+    )
+}
+
+
+###### 6.4. Collect Export Privacy Evidence ####
+
+.anon_collect_export_privacy_evidence = function(
+    object
+) {
+
+    metadata = object$metadata
+
+    privacy = object$privacy
+
+    list(
+
+        assessment_requested =
+
+            isTRUE(metadata$privacy_assessment_requested) &&
+
+            isTRUE(privacy$requested),
+
+        assessment_performed =
+
+            isTRUE(metadata$privacy_assessment_performed) &&
+
+            isTRUE(privacy$performed),
+
+        assessment_complete =
+
+            isTRUE(metadata$privacy_assessment_complete) &&
+
+            isTRUE(privacy$assessment_complete),
+
+        assessment_status =
+
+            .anon_public_report_status(
+
+                privacy$status
+
+            ),
+
+        variable_roles_complete = isTRUE(
+
+            metadata$privacy_roles_complete
+
+        ),
+
+        output_scope_complete = isTRUE(
+
+            metadata$privacy_output_scope_complete
+
+        ),
+
+        risk_level = .anon_public_report_status(
+
+            metadata$privacy_risk_level,
+
+            default = "unknown"
+
+        ),
+
+        release_status = .anon_public_report_status(
+
+            metadata$release_status,
+
+            default = "not_assessed"
+
+        ),
+
+        release_nonblocking = identical(
+
+            metadata$release_blocking,
+
+            FALSE
+
+        ),
+
+        release_assessment_complete = identical(
+
+            metadata$release_assessment_incomplete,
+
+            FALSE
+
+        ),
+
+        manual_review_required = isTRUE(
+
+            metadata$manual_review_required
+
+        ),
+
+        warnings = .anon_export_warning_assessment(
+
+            object
+
+        ),
+
+        identifiers =
+
+            .anon_export_preserved_identifier_assessment(
+
+                object
+
+            ),
+
+        structure =
+
+            .anon_export_structural_assessment(
+
+                object
+
+            )
+
+    )
+}
+
+
+###### 6.5. Evaluate Export Blocking Conditions ####
+
+.anon_export_blocking_conditions = function(
+    evidence,
+    integrity
+) {
+
+    blocking = character(0)
+
+    if (!isTRUE(integrity$valid)) {
+
+        if (!isTRUE(integrity$available)) {
+
+            blocking = c(
+
+                blocking,
+
+                "missing_integrity_record"
+
+            )
+
+        } else {
+
+            if (!isTRUE(integrity$data_matches)) {
+
+                blocking = c(
+
+                    blocking,
+
+                    "modified_dataset"
+
+                )
+
+            }
+
+            if (!isTRUE(integrity$assessment_matches)) {
+
+                blocking = c(
+
+                    blocking,
+
+                    "modified_assessment"
+
+                )
+
+            }
+
+        }
+
+    }
+
+    if (!isTRUE(evidence$assessment_requested)) {
+
+        blocking = c(
+
+            blocking,
+
+            "privacy_assessment_disabled"
+
+        )
+
+    }
+
+    if (!isTRUE(evidence$assessment_performed)) {
+
+        blocking = c(
+
+            blocking,
+
+            "privacy_assessment_not_performed"
+
+        )
+
+    }
+
+    if (!isTRUE(evidence$assessment_complete)) {
+
+        blocking = c(
+
+            blocking,
+
+            "privacy_assessment_incomplete"
+
+        )
+
+    }
+
+    if (
+
+        !evidence$assessment_status %in%
+
+            c("assessed", "complete", "completed")
+
+    ) {
+
+        blocking = c(
+
+            blocking,
+
+            "privacy_assessment_status_unavailable"
+
+        )
+
+    }
+
+    if (!isTRUE(evidence$variable_roles_complete)) {
+
+        blocking = c(
+
+            blocking,
+
+            "privacy_roles_incomplete"
+
+        )
+
+    }
+
+    if (!isTRUE(evidence$output_scope_complete)) {
+
+        blocking = c(
+
+            blocking,
+
+            "privacy_output_scope_incomplete"
+
+        )
+
+    }
+
+    if (identical(evidence$risk_level, "critical")) {
+
+        blocking = c(
+
+            blocking,
+
+            "critical_disclosure_risk"
+
+        )
+
+    } else if (identical(evidence$risk_level, "high")) {
+
+        blocking = c(
+
+            blocking,
+
+            "high_disclosure_risk"
+
+        )
+
+    } else if (
+
+        !evidence$risk_level %in%
+
+            c("low", "moderate", "medium")
+
+    ) {
+
+        blocking = c(
+
+            blocking,
+
+            "disclosure_risk_unavailable"
+
+        )
+
+    }
+
+    if (!isTRUE(evidence$release_nonblocking)) {
+
+        blocking = c(
+
+            blocking,
+
+            "release_recommendation_blocking"
+
+        )
+
+    }
+
+    if (!isTRUE(evidence$release_assessment_complete)) {
+
+        blocking = c(
+
+            blocking,
+
+            "release_assessment_incomplete"
+
+        )
+
+    }
+
+    if (
+
+        evidence$release_status %in% c(
+
+            "not_assessed",
+
+            "not_requested",
+
+            "disabled",
+
+            "unknown",
+
+            "unavailable",
+
+            "failed",
+
+            "incomplete",
+
+            "blocked",
+
+            "not_eligible"
+
+        )
+
+    ) {
+
+        blocking = c(
+
+            blocking,
+
+            "release_status_unfavourable"
+
+        )
+
+    }
+
+    if (evidence$warnings$blocking > 0L) {
+
+        blocking = c(
+
+            blocking,
+
+            "blocking_privacy_warnings"
+
+        )
+
+    }
+
+    if (evidence$warnings$critical > 0L) {
+
+        blocking = c(
+
+            blocking,
+
+            "critical_privacy_warnings"
+
+        )
+
+    }
+
+    if (evidence$warnings$high > 0L) {
+
+        blocking = c(
+
+            blocking,
+
+            "high_privacy_warnings"
+
+        )
+
+    }
+
+    if (evidence$warnings$unknown > 0L) {
+
+        blocking = c(
+
+            blocking,
+
+            "unknown_warning_severity"
+
+        )
+
+    }
+
+    if (!isTRUE(evidence$identifiers$available)) {
+
+        blocking = c(
+
+            blocking,
+
+            "preserved_identifier_assessment_unavailable"
+
+        )
+
+    }
+
+    if (isTRUE(evidence$identifiers$detected)) {
+
+        blocking = c(
+
+            blocking,
+
+            "preserved_identifier_detected"
+
+        )
+
+    }
+
+    if (!isTRUE(evidence$structure$complete)) {
+
+        blocking = c(
+
+            blocking,
+
+            "structural_validation_incomplete"
+
+        )
+
+    }
+
+    unique(blocking)
+}
+
+
+###### 6.6. Construct Export Privacy Decision ####
+
+.anon_construct_export_privacy_decision = function(
+    evidence,
+    integrity,
+    acknowledge = FALSE
+) {
+
+    blocking = .anon_export_blocking_conditions(
+
+        evidence = evidence,
+
+        integrity = integrity
+
+    )
+
+    privacy_eligible = length(blocking) == 0L
+
+    acknowledged = isTRUE(acknowledge)
+
+    export_eligible =
+
+        privacy_eligible &&
+
+        acknowledged
+
+    status = if (!privacy_eligible) {
+
+        "blocked"
+
+    } else if (!acknowledged) {
+
+        "review_required"
+
+    } else {
+
+        "eligible"
+
+    }
+
+    list(
+
+        status = status,
+
+        performed = TRUE,
+
+        assessment_status = evidence$assessment_status,
+
+        assessment_complete = evidence$assessment_complete,
+
+        risk_level = evidence$risk_level,
+
+        release_status = evidence$release_status,
+
+        warning_count = evidence$warnings$total,
+
+        preserved_identifier_count = evidence$identifiers$count,
+
+        structural_validation_complete =
+
+            evidence$structure$complete,
+
+        integrity = integrity,
+
+        blocking_reasons = blocking,
+
+        n_blocking_reasons = length(blocking),
+
+        blocking = !privacy_eligible,
+
+        user_review_required = TRUE,
+
+        acknowledged = acknowledged,
+
+        privacy_eligible = privacy_eligible,
+
+        export_eligible = export_eligible,
+
+        export_authorised = FALSE,
+
+        formal_privacy_guarantee = FALSE,
+
+        local_only = TRUE
+
+    )
+}
+
+
+###### 6.7. Validate Public Export Privacy ####
+
+.anon_validate_public_export_privacy = function(
+    object,
+    acknowledge = FALSE
+) {
+
+    .anon_validate_export_logical(
+
+        value = acknowledge,
+
+        argument = "acknowledge"
+
+    )
+
+    integrity = .anon_assess_export_integrity(
+
+        object
+
+    )
+
+    evidence = .anon_collect_export_privacy_evidence(
+
+        object
+
+    )
+
+    .anon_construct_export_privacy_decision(
+
+        evidence = evidence,
+
+        integrity = integrity,
+
+        acknowledge = acknowledge
 
     )
 }

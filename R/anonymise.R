@@ -779,6 +779,14 @@
 
     )
 
+    result$metadata$export_integrity =
+
+        .anon_create_export_integrity(
+
+            result
+
+        )
+
     result
 }
 

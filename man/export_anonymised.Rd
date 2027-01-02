@@ -40,7 +40,9 @@ to FALSE.}
 }
 \value{
 An object of class anonymiser_export_plan when
-dry_run is TRUE.
+dry_run is TRUE, containing destination configuration,
+integrity validation, privacy validation, blocking
+conditions and export eligibility.
 }
 \description{
 Prepare a generated dataset for deliberate local export
@@ -48,23 +50,32 @@ through generation-result validation and destination
 configuration.
 }
 \details{
-In the current development stage, the function validates
-generation results, export formats and local destinations.
-Actual file writing and final privacy-aware export
-validation are not yet available.
+Export preparation validates completed generation results,
+local destinations and supported export formats.
 
-Export preparation does not authorise external disclosure.
-The complete anonymiser object and its local diagnostics
-are not intended to be exported.
+Privacy-aware export validation considers completed privacy
+assessments, disclosure-risk findings, blocking warnings,
+preserved identifiers, structural validity and release
+recommendations.
 
-Existing files are protected against accidental replacement.
-The original source file path cannot generally be inferred
-from an input data frame. Consequently, unverified existing
-files are protected even when overwrite is requested.
+Integrity fingerprints are used to detect changes to the
+returned dataset and recorded assessment information.
+Modified or unverifiable results require reassessment.
 
-No information is automatically uploaded or transmitted.
-Users remain responsible for the storage location, including
-whether their operating system synchronises local files.
+Explicit user acknowledgement is required for export
+eligibility. Acknowledgement cannot override blocking
+disclosure findings or incomplete assessments.
+
+When dry_run is TRUE, an export plan is returned without
+creating a file, including when privacy validation blocks
+the requested export.
+
+Actual file writing is not yet available in the current
+development stage.
+
+Export eligibility does not establish a formal privacy
+guarantee or independently authorise external disclosure.
+Export operations do not automatically transmit information.
 }
 \seealso{
 \code{\link{anonymise}},

@@ -31,26 +31,38 @@
 #'   to FALSE.
 #'
 #' @details
-#' In the current development stage, the function validates
-#' generation results, export formats and local destinations.
-#' Actual file writing and final privacy-aware export
-#' validation are not yet available.
+#' Export preparation validates completed generation results,
+#' local destinations and supported export formats.
 #'
-#' Export preparation does not authorise external disclosure.
-#' The complete anonymiser object and its local diagnostics
-#' are not intended to be exported.
+#' Privacy-aware export validation considers completed privacy
+#' assessments, disclosure-risk findings, blocking warnings,
+#' preserved identifiers, structural validity and release
+#' recommendations.
 #'
-#' Existing files are protected against accidental replacement.
-#' The original source file path cannot generally be inferred
-#' from an input data frame. Consequently, unverified existing
-#' files are protected even when overwrite is requested.
+#' Integrity fingerprints are used to detect changes to the
+#' returned dataset and recorded assessment information.
+#' Modified or unverifiable results require reassessment.
 #'
-#' No information is automatically uploaded or transmitted.
-#' Users remain responsible for the storage location, including
-#' whether their operating system synchronises local files.
+#' Explicit user acknowledgement is required for export
+#' eligibility. Acknowledgement cannot override blocking
+#' disclosure findings or incomplete assessments.
+#'
+#' When dry_run is TRUE, an export plan is returned without
+#' creating a file, including when privacy validation blocks
+#' the requested export.
+#'
+#' Actual file writing is not yet available in the current
+#' development stage.
+#'
+#' Export eligibility does not establish a formal privacy
+#' guarantee or independently authorise external disclosure.
+#' Export operations do not automatically transmit information.
 #'
 #' @return An object of class anonymiser_export_plan when
-#'   dry_run is TRUE.
+#'   dry_run is TRUE, containing destination configuration,
+#'   integrity validation, privacy validation, blocking
+#'   conditions and export eligibility.
+#'
 #'
 #' @seealso
 #' \code{\link{anonymise}},
@@ -84,9 +96,19 @@ export_anonymised = function(
 
     )
 
+    decision = .anon_validate_public_export_privacy(
+
+        object = object,
+
+        acknowledge = acknowledge
+
+    )
+
     plan = .anon_create_export_plan(
 
-        configuration
+        configuration = configuration,
+
+        decision = decision
 
     )
 
@@ -96,13 +118,57 @@ export_anonymised = function(
 
     }
 
+    if (isTRUE(decision$blocking)) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "Export blocked: ",
+
+                paste(
+
+                    decision$blocking_reasons,
+
+                    collapse = ", "
+
+                ),
+
+                "."
+
+            ),
+
+            code = "ANON-G014"
+
+        )
+
+    }
+
+    if (!decision$acknowledged) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "Explicit user acknowledgement is required ",
+
+                "before export."
+
+            ),
+
+            code = "ANON-G014"
+
+        )
+
+    }
+
     .anon_error(
 
         message = paste0(
 
             "File writing is not yet available. ",
 
-            "Use dry_run = TRUE to validate the export destination."
+            "Use dry_run = TRUE to inspect export eligibility."
 
         ),
 
