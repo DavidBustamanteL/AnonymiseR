@@ -27,7 +27,8 @@ Suggests:
     testthat (>= 3.0.0),
     knitr,
     rmarkdown,
-    EconR (>= 0.1.6)
+    EconR (>= 0.1.6),
+    haven
 Remotes:
     DavidBustamanteL/EconR
 Config/testthat/edition: 3

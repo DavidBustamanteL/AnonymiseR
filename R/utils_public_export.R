@@ -193,7 +193,9 @@
 
         "csv",
 
-        "rds"
+        "rds",
+
+        "dta"
 
     )
 }
@@ -593,19 +595,25 @@
 
     }
 
-    .anon_error(
+    if (!.anon_verify_export_receipt(file)) {
 
-        message = paste0(
+        .anon_error(
 
-            "An existing file cannot be overwritten without ",
+            message = paste0(
 
-            "verification that it is a previous AnonymiseR export."
+                "An existing file cannot be overwritten without ",
 
-        ),
+                "verification that it is a previous AnonymiseR export."
 
-        code = "ANON-G013"
+            ),
 
-    )
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    invisible(TRUE)
 }
 
 
@@ -1863,7 +1871,7 @@
 
     }
 
-    "write_unavailable"
+    "ready_to_write"
 }
 
 
@@ -2295,4 +2303,1111 @@
         metadata = metadata
 
     )
+}
+
+
+#### 8. Verified Export Receipts ####
+
+###### 8.1. Local Export Receipt Registry ####
+
+.anon_export_receipts = new.env(
+
+    parent = emptyenv()
+
+)
+
+
+###### 8.2. Exported File Fingerprint ####
+
+.anon_export_file_fingerprint = function(
+    file
+) {
+
+    digest::digest(
+
+        object = file,
+
+        algo = "sha256",
+
+        serialize = FALSE,
+
+        file = TRUE
+
+    )
+}
+
+
+###### 8.3. Register Verified Export ####
+
+.anon_register_export_receipt = function(
+    file,
+    format,
+    fingerprint
+) {
+
+    receipt = list(
+
+        file = file,
+
+        format = format,
+
+        fingerprint = fingerprint,
+
+        recorded_at =
+
+            .anon_export_decision_timestamp(),
+
+        local_only = TRUE
+
+    )
+
+    assign(
+
+        x = file,
+
+        value = receipt,
+
+        envir = .anon_export_receipts
+
+    )
+
+    invisible(TRUE)
+}
+
+
+###### 8.4. Verify Previous Export ####
+
+.anon_verify_export_receipt = function(
+    file
+) {
+
+    if (
+
+        !file.exists(file) ||
+
+        !exists(
+
+            file,
+
+            envir = .anon_export_receipts,
+
+            inherits = FALSE
+
+        )
+
+    ) {
+
+        return(FALSE)
+
+    }
+
+    receipt = get(
+
+        file,
+
+        envir = .anon_export_receipts,
+
+        inherits = FALSE
+
+    )
+
+    fingerprint = tryCatch(
+
+        .anon_export_file_fingerprint(file),
+
+        error = function(condition) {
+
+            NULL
+
+        }
+
+    )
+
+    !is.null(fingerprint) &&
+
+        identical(
+
+            fingerprint,
+
+            receipt$fingerprint
+
+        )
+}
+
+
+#### 9. Export Dataset and Format Writers ####
+
+###### 9.1. Prepare Export Dataset ####
+
+.anon_prepare_export_dataset = function(
+    data
+) {
+
+    if (
+        !is.data.frame(data) ||
+        nrow(data) < 1L ||
+        ncol(data) < 1L
+    ) {
+
+        .anon_error(
+
+            message = "A non-empty dataset is required for export.",
+
+            code = "ANON-G014"
+
+        )
+
+    }
+
+    supported_classes = c(
+
+        "numeric",
+
+        "integer",
+
+        "logical",
+
+        "character",
+
+        "factor",
+
+        "ordered",
+
+        "Date",
+
+        "POSIXct",
+
+        "POSIXt",
+
+        "difftime"
+
+    )
+
+    supported_attributes = c(
+
+        "class",
+
+        "levels",
+
+        "tzone",
+
+        "units"
+
+    )
+
+    columns = lapply(
+
+        data,
+
+        function(column) {
+
+            if (
+                !is.atomic(column) ||
+                !is.null(dim(column)) ||
+                !all(class(column) %in% supported_classes)
+            ) {
+
+                .anon_error(
+
+                    message = paste0(
+
+                        "The dataset contains a column class ",
+
+                        "that is not supported for export."
+
+                    ),
+
+                    code = "ANON-G013"
+
+                )
+
+            }
+
+            column_attributes = attributes(column)
+
+            attributes(column) =
+
+                column_attributes[
+
+                    intersect(
+
+                        names(column_attributes),
+
+                        supported_attributes
+
+                    )
+
+                ]
+
+            column
+
+        }
+
+    )
+
+    structure(
+
+        columns,
+
+        names = names(data),
+
+        row.names = seq_len(nrow(data)),
+
+        class = "data.frame"
+
+    )
+}
+
+
+###### 9.2. CSV Missing-Value Representation ####
+
+.anon_export_csv_missing_marker = function() {
+
+    "__ANONYMISER_NA__"
+}
+
+
+###### 9.3. Prepare CSV Column ####
+
+.anon_prepare_export_csv_column = function(
+    column
+) {
+
+    missing = is.na(column)
+
+    values = if (
+
+        inherits(column, "Date")
+
+    ) {
+
+        format(
+
+            column,
+
+            format = "%Y-%m-%d"
+
+        )
+
+    } else if (
+
+        inherits(column, "POSIXct")
+
+    ) {
+
+        format(
+
+            column,
+
+            format = "%Y-%m-%dT%H:%M:%OS6Z",
+
+            tz = "UTC"
+
+        )
+
+    } else if (
+
+        inherits(column, "difftime")
+
+    ) {
+
+        trimws(
+
+            formatC(
+
+                as.numeric(column),
+
+                digits = 17L,
+
+                format = "g",
+
+                decimal.mark = "."
+
+            )
+
+        )
+
+    } else if (is.numeric(column)) {
+
+        trimws(
+
+            formatC(
+
+                column,
+
+                digits = 17L,
+
+                format = "g",
+
+                decimal.mark = "."
+
+            )
+
+        )
+
+    } else {
+
+        as.character(column)
+
+    }
+
+    values[missing] = NA_character_
+
+    values
+}
+
+
+###### 9.4. Prepare CSV Dataset ####
+
+.anon_prepare_export_csv = function(
+    data
+) {
+
+    prepared = lapply(
+
+        data,
+
+        .anon_prepare_export_csv_column
+
+    )
+
+    collision = vapply(
+
+        prepared,
+
+        function(column) {
+
+            any(
+
+                !is.na(column) &
+
+                column == .anon_export_csv_missing_marker()
+
+            )
+
+        },
+
+        logical(1)
+
+    )
+
+    if (any(collision)) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "A dataset value conflicts with the reserved CSV ",
+
+                "missing-value representation. Use RDS export instead."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    structure(
+
+        prepared,
+
+        names = names(data),
+
+        row.names = seq_len(nrow(data)),
+
+        class = "data.frame"
+
+    )
+}
+
+###### 9.5. CSV Export Writer ####
+
+.anon_write_export_csv = function(
+    data,
+    file
+) {
+
+    prepared = .anon_prepare_export_csv(data)
+
+    missing_marker = .anon_export_csv_missing_marker()
+
+    quote_value = function(value) {
+
+        paste0(
+
+            '"',
+
+            gsub(
+
+                '"',
+
+                '""',
+
+                value,
+
+                fixed = TRUE
+
+            ),
+
+            '"'
+
+        )
+
+    }
+
+    columns = lapply(
+
+        seq_along(prepared),
+
+        function(i) {
+
+            values = prepared[[i]]
+
+            missing = is.na(values)
+
+            original = data[[i]]
+
+            quoted =
+
+                is.character(original) ||
+
+                is.factor(original) ||
+
+                inherits(original, "Date") ||
+
+                inherits(original, "POSIXct")
+
+            if (quoted) {
+
+                values = quote_value(values)
+
+            }
+
+            values[missing] = missing_marker
+
+            values
+
+        }
+
+    )
+
+    header = paste(
+
+        quote_value(names(data)),
+
+        collapse = ","
+
+    )
+
+    connection = base::file(
+
+        description = file,
+
+        open = "wt",
+
+        encoding = "UTF-8"
+
+    )
+
+    on.exit(
+
+        close(connection),
+
+        add = TRUE
+
+    )
+
+    writeLines(
+
+        header,
+
+        con = connection,
+
+        sep = "\n"
+
+    )
+
+    if (nrow(data) > 0L) {
+
+        batch_size = 10000L
+
+        starts = seq.int(
+
+            from = 1L,
+
+            to = nrow(data),
+
+            by = batch_size
+
+        )
+
+        for (start in starts) {
+
+            positions = seq.int(
+
+                from = start,
+
+                to = min(
+
+                    start + batch_size - 1L,
+
+                    nrow(data)
+
+                )
+
+            )
+
+            rows = do.call(
+
+                paste,
+
+                c(
+
+                    lapply(
+
+                        columns,
+
+                        function(column) {
+
+                            column[positions]
+
+                        }
+
+                    ),
+
+                    list(sep = ",")
+
+                )
+
+            )
+
+            writeLines(
+
+                rows,
+
+                con = connection,
+
+                sep = "\n"
+
+            )
+
+        }
+
+    }
+
+    invisible(TRUE)
+}
+
+
+###### 9.6. RDS Export Writer ####
+
+.anon_write_export_rds = function(
+    data,
+    file
+) {
+
+    saveRDS(
+
+        object = data,
+
+        file = file,
+
+        compress = TRUE,
+
+        version = 3L
+
+    )
+
+    invisible(TRUE)
+}
+
+
+###### 9.7. Stata Export Writer ####
+
+.anon_write_export_dta = function(
+    data,
+    file
+) {
+
+    if (!requireNamespace("haven", quietly = TRUE)) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "Stata export requires the optional haven package."
+
+            ),
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    haven::write_dta(
+
+        data = data,
+
+        path = file,
+
+        version = 14L,
+
+        adjust_tz = FALSE
+
+    )
+
+    invisible(TRUE)
+}
+
+
+###### 9.8. Execute Format-Specific Writer ####
+
+.anon_write_export_payload = function(
+    data,
+    file,
+    format
+) {
+
+    if (identical(format, "csv")) {
+
+        .anon_write_export_csv(
+
+            data = data,
+
+            file = file
+
+        )
+
+    } else if (identical(format, "rds")) {
+
+        .anon_write_export_rds(
+
+            data = data,
+
+            file = file
+
+        )
+
+    } else if (identical(format, "dta")) {
+
+        .anon_write_export_dta(
+
+            data = data,
+
+            file = file
+
+        )
+
+    } else {
+
+        .anon_error(
+
+            message = "Unsupported export writer.",
+
+            code = "ANON-G013"
+
+        )
+
+    }
+
+    invisible(TRUE)
+}
+
+
+#### 10. Export File Execution ####
+
+###### 10.1. Update Export File Metadata ####
+
+.anon_update_export_file_metadata = function(
+    metadata,
+    execution_status,
+    file_creation_status,
+    attempted = FALSE,
+    created = FALSE,
+    verified = FALSE,
+    receipt_registered = FALSE
+) {
+
+    metadata$execution_status = execution_status
+
+    metadata$file_creation_status =
+
+        file_creation_status
+
+    metadata$file_creation_attempted = attempted
+
+    metadata$file_created = created
+
+    metadata$file_verified = verified
+
+    metadata$receipt_registered = receipt_registered
+
+    metadata$export_authorised = FALSE
+
+    metadata
+}
+
+
+###### 10.2. Commit Prepared Export File ####
+
+.anon_commit_export_file = function(
+    staging,
+    destination,
+    overwrite
+) {
+
+    resolved = .anon_resolve_export_destination(
+
+        destination
+
+    )
+
+    if (!identical(resolved, destination)) {
+
+        .anon_error(
+
+            message = "The export destination changed during file preparation.",
+
+            code = "ANON-G014"
+
+        )
+
+    }
+
+    destination_exists = file.exists(destination)
+
+    .anon_validate_export_overwrite(
+
+        file = destination,
+
+        overwrite = overwrite
+
+    )
+
+    committed = if (destination_exists) {
+
+        if (!.anon_verify_export_receipt(destination)) {
+
+            .anon_error(
+
+                message = "The existing export could not be verified.",
+
+                code = "ANON-G014"
+
+            )
+
+        }
+
+        suppressWarnings(
+
+            file.rename(
+
+                from = staging,
+
+                to = destination
+
+            )
+
+        )
+
+    } else {
+
+        suppressWarnings(
+
+            file.copy(
+
+                from = staging,
+
+                to = destination,
+
+                overwrite = FALSE
+
+            )
+
+        )
+
+    }
+
+    if (!isTRUE(committed)) {
+
+        .anon_error(
+
+            message = paste0(
+
+                "The prepared export file could not be placed ",
+
+                "at the requested destination."
+
+            ),
+
+            code = "ANON-G014"
+
+        )
+
+    }
+
+    invisible(TRUE)
+}
+
+
+###### 10.3. Execute Public Export Writing ####
+
+.anon_execute_export_write = function(
+    object,
+    configuration,
+    plan
+) {
+
+    if (
+        !isTRUE(plan$export_eligible) ||
+        !isTRUE(plan$validation$integrity$valid) ||
+        !isTRUE(plan$validation$acknowledged)
+    ) {
+
+        .anon_stop_export_error(
+
+            message = "Export blocked: valid export eligibility is required.",
+
+            code = "ANON-G014",
+
+            metadata = plan$metadata
+
+        )
+
+    }
+
+    staging = tempfile(
+
+        pattern = ".anonymiser_",
+
+        tmpdir = dirname(configuration$file),
+
+        fileext = paste0(
+
+            ".",
+
+            configuration$format
+
+        )
+
+    )
+
+    on.exit(
+
+        unlink(staging),
+
+        add = TRUE
+
+    )
+
+    attempted = FALSE
+
+    created = FALSE
+
+    verified = FALSE
+
+    registered = FALSE
+
+    tryCatch({
+
+        data = .anon_prepare_export_dataset(
+
+            object$data
+
+        )
+
+        attempted = TRUE
+
+        withCallingHandlers(
+
+            .anon_write_export_payload(
+
+                data = data,
+
+                file = staging,
+
+                format = configuration$format
+
+            ),
+
+            warning = function(condition) {
+
+                .anon_error(
+
+                    message = "The export writer reported a warning.",
+
+                    code = "ANON-G014"
+
+                )
+
+            }
+
+        )
+
+        if (
+
+            !file.exists(staging) ||
+
+            is.na(file.info(staging)$size) ||
+
+            file.info(staging)$size <= 0
+
+        ) {
+
+            .anon_error(
+
+                message = "The export writer did not produce a valid file.",
+
+                code = "ANON-G014"
+
+            )
+
+        }
+
+        fingerprint = .anon_export_file_fingerprint(
+
+            staging
+
+        )
+
+        .anon_commit_export_file(
+
+            staging = staging,
+
+            destination = configuration$file,
+
+            overwrite = configuration$overwrite
+
+        )
+
+        created = TRUE
+
+        verified = identical(
+
+            fingerprint,
+
+            .anon_export_file_fingerprint(
+
+                configuration$file
+
+            )
+
+        )
+
+        if (!verified) {
+
+            .anon_error(
+
+                message = "The exported file failed integrity verification.",
+
+                code = "ANON-G014"
+
+            )
+
+        }
+
+        registered = .anon_register_export_receipt(
+
+            file = configuration$file,
+
+            format = configuration$format,
+
+            fingerprint = fingerprint
+
+        )
+
+        plan$status = "exported"
+
+        plan$file_created = TRUE
+
+        plan$metadata =
+
+            .anon_update_export_file_metadata(
+
+                metadata = plan$metadata,
+
+                execution_status = "completed",
+
+                file_creation_status = "created",
+
+                attempted = attempted,
+
+                created = created,
+
+                verified = verified,
+
+                receipt_registered = registered
+
+            )
+
+        class(plan) = "anonymiser_export_result"
+
+        plan
+
+    },
+
+    error = function(condition) {
+
+        metadata = .anon_update_export_file_metadata(
+
+            metadata = plan$metadata,
+
+            execution_status = "failed",
+
+            file_creation_status = if (created) {
+
+                "created_but_failed"
+
+            } else if (attempted) {
+
+                "failed"
+
+            } else {
+
+                "not_attempted"
+
+            },
+
+            attempted = attempted,
+
+            created = created,
+
+            verified = verified,
+
+            receipt_registered = registered
+
+        )
+
+        if (inherits(condition, "anonymiser_error")) {
+
+            .anon_stop_export_condition(
+
+                condition = condition,
+
+                metadata = metadata
+
+            )
+
+        }
+
+        .anon_stop_export_error(
+
+            message = paste0(
+
+                "Export file writing failed: ",
+
+                conditionMessage(condition)
+
+            ),
+
+            code = "ANON-G014",
+
+            metadata = metadata
+
+        )
+
+    })
 }

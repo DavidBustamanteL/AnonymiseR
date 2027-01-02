@@ -1665,3 +1665,29 @@
 * Maintained local-only export metadata without automatically creating persistent logs.
 * Introduced no additional public arguments or runtime dependencies.
 * Full test suite: 7,418 passing tests.
+
+
+### Stage 21B.1. Synthetic Data Export Formats
+
+* Implemented actual file export through export_anonymised().
+* Introduced the anonymiser_export_result S3 class for completed exports.
+* Integrated file writing with privacy validation, integrity verification and explicit user acknowledgement.
+* Implemented CSV export with UTF-8 encoding.
+* Implemented numerical formatting using up to 17 significant digits.
+* Implemented explicit CSV missing-value representation and collision detection.
+* Implemented selective CSV field quoting and embedded quotation mark escaping.
+* Implemented batched CSV row writing.
+* Implemented RDS export with supported statistical classes and attributes.
+* Implemented Stata DTA export through the optional haven package.
+* Preserved variable names and column ordering across supported formats, subject to format-specific restrictions.
+* Excluded arbitrary dataset attributes, original row names and unnecessary local diagnostic information.
+* Implemented staged file preparation and exported file integrity verification.
+* Introduced a local, session-specific export receipt registry.
+* Implemented verified overwrite protection for previously exported files.
+* Prevented overwriting modified and unverified existing files.
+* Integrated file creation outcomes into structured export decision metadata.
+* Preserved privacy restrictions during actual export execution.
+* Validated numerical precision, missing-value handling and statistical class compatibility.
+* Documented format-specific limitations and export receipt behaviour.
+* Added haven as an optional dependency.
+* Full test suite: 7,471 passing tests.

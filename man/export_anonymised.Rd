@@ -20,14 +20,17 @@ export_anonymised(
 local export destination.}
 
 \item{format}{Optional character string specifying the
-export format. Supported formats are \code{"csv"} and
-\code{"rds"}. If NULL, the format is inferred from the
-destination file extension.}
+export format. Supported formats are \code{"csv"},
+\code{"rds"} and \code{"dta"}. If NULL, the format is
+inferred from the destination file extension.
+Stata DTA export requires the optional haven package.}
 
 \item{overwrite}{Logical indicating whether overwriting
 a previously verified AnonymiseR export is requested.
-Defaults to FALSE. Unverified existing files cannot
-be overwritten.}
+Defaults to FALSE. Only exports verified through the
+current R session's export receipt registry can be
+overwritten. Modified and unverified existing files
+remain protected.}
 
 \item{acknowledge}{Logical indicating whether explicit
 user acknowledgement is supplied. Defaults to FALSE.
@@ -40,10 +43,9 @@ to FALSE.}
 }
 \value{
 An object of class anonymiser_export_plan when
-dry_run is TRUE, containing destination configuration,
-integrity validation, privacy validation, blocking
-conditions, export eligibility and structured export
-decision metadata.
+dry_run is TRUE. Successful file creation returns an
+object of class anonymiser_export_result containing
+configuration, validation and file creation metadata.
 }
 \description{
 Prepare a generated dataset for deliberate local export
@@ -51,42 +53,48 @@ through generation-result validation and destination
 configuration.
 }
 \details{
-Export preparation validates completed generation results,
-local destinations and supported export formats.
+Export validates completed generation results, local
+destinations, dataset integrity, disclosure-risk findings,
+structural constraints and release recommendations.
 
-Privacy-aware export validation considers completed privacy
-assessments, disclosure-risk findings, blocking warnings,
-preserved identifiers, structural validity and release
-recommendations.
-
-Integrity fingerprints are used to detect changes to the
-returned dataset and recorded assessment information.
-Modified or unverifiable results require reassessment.
-
-Explicit user acknowledgement is required for export
-eligibility. Acknowledgement cannot override blocking
-disclosure findings or incomplete assessments.
+Explicit user acknowledgement is required. Acknowledgement
+cannot override blocking privacy findings or incomplete
+assessments.
 
 When dry_run is TRUE, an export plan is returned without
 creating a file, including when privacy validation blocks
 the requested export.
 
-Actual file writing is not yet available in the current
-development stage.
+Successful export writes the returned dataset only.
+The complete anonymiser object and local diagnostic
+information are not included in the exported file.
 
-Export decision metadata records validation outcomes,
-disclosure-risk classifications, blocking conditions,
-user acknowledgement, destination configuration and
-file creation status.
+CSV export uses UTF-8 encoding and a reserved missing-value
+representation, \code{"__ANONYMISER_NA__"}. Numerical
+values are formatted using up to 17 significant digits.
+CSV does not intrinsically preserve R storage classes,
+factor ordering or time-zone information. NA and NaN
+values share the CSV missing-value representation.
 
-Export decision metadata is intended for local use.
-It does not contain original observations, fitted models,
-dataset fingerprints or individual disclosure diagnostics.
+RDS export preserves supported R column classes and
+statistical attributes. Arbitrary attributes and original
+row names are not included in exported datasets.
 
-Structured export errors occurring during configuration,
-privacy validation or export execution may contain an
-export_metadata component describing the unsuccessful
-export attempt.
+Stata DTA export requires haven and uses Stata format
+version 14. Stata storage classes, labelled variables
+and missing-value representations may differ from
+their R equivalents.
+
+Existing files cannot be overwritten unless they are
+verified previous AnonymiseR exports registered in the
+current R session.
+
+Export decision information is returned locally and is
+not automatically written alongside the exported dataset.
+
+Successful local file creation does not establish a formal
+privacy guarantee or independently authorise external
+disclosure. No information is automatically transmitted.
 }
 \seealso{
 \code{\link{anonymise}},

@@ -13114,6 +13114,85 @@ devtools::test(filter = "public-export")
 devtools::test(filter = "export-anonymised")
 
 
+###### 12.23. Available File Export Formats ####
+
+AnonymiseR:::.anon_supported_export_formats()
+
+
+###### 12.24. Stata Export Dependency ####
+
+requireNamespace(
+
+    "haven",
+
+    quietly = TRUE
+
+)
+
+
+###### 12.25. Privacy-Validated Export Preparation ####
+
+public_export_destination = tempfile(
+
+    pattern = "anonymiser_",
+
+    fileext = ".rds"
+
+)
+
+public_final_export_plan = export_anonymised(
+
+    object = integration_result,
+
+    file = public_export_destination,
+
+    acknowledge = TRUE,
+
+    dry_run = TRUE
+
+)
+
+public_final_export_plan$status
+
+public_final_export_plan$metadata
+
+public_final_export_plan$validation$blocking_reasons
+
+
+###### 12.26. Conditional Local File Export ####
+
+if (isTRUE(public_final_export_plan$export_eligible)) {
+
+    public_export_result = export_anonymised(
+
+        object = integration_result,
+
+        file = public_export_destination,
+
+        acknowledge = TRUE
+
+    )
+
+    public_export_result$metadata
+
+    public_exported_dataset = readRDS(
+
+        public_export_destination
+
+    )
+
+    head(public_exported_dataset)
+
+}
+
+
+###### 12.27. Export Format Tests ####
+
+devtools::test(filter = "public-export")
+
+devtools::test(filter = "export-anonymised")
+
+
 #### 13. Package Validation ####
 
 devtools::document()

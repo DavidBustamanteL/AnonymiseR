@@ -1242,7 +1242,7 @@ test_that("Eligible export decisions remain distinct from actual file creation",
 
         metadata$execution_status,
 
-        "write_unavailable"
+        "ready_to_write"
 
     )
 
@@ -1422,5 +1422,633 @@ test_that("Export failure metadata retains only valid structured condition codes
         )
 
     )
+
+})
+
+
+#### 6. Export Dataset and Format Writers ####
+
+###### 6.1. Export Dataset Metadata Protection ####
+
+test_that("Export dataset preparation removes unnecessary attributes and row names", {
+
+    data = data.frame(
+
+        age = c(25L, 35L),
+
+        income = c(1500.5, 2450.5),
+
+        group = factor(
+
+            c("A", "B")
+
+        )
+
+    )
+
+    rownames(data) = c("original_1", "original_2")
+
+    attr(data, "local_diagnostics") = list(
+
+        information = "local only"
+
+    )
+
+    attr(data$income, "reference_statistics") =
+
+        c(1000, 2000)
+
+    prepared = AnonymiseR:::.anon_prepare_export_dataset(
+
+        data
+
+    )
+
+    expect_s3_class(prepared, "data.frame")
+
+    expect_identical(
+
+        names(prepared),
+
+        names(data)
+
+    )
+
+    expect_identical(
+
+        rownames(prepared),
+
+        c("1", "2")
+
+    )
+
+    expect_null(
+
+        attr(prepared, "local_diagnostics")
+
+    )
+
+    expect_null(
+
+        attr(prepared$income, "reference_statistics")
+
+    )
+
+    expect_true(is.integer(prepared$age))
+
+    expect_true(is.factor(prepared$group))
+
+    expect_identical(
+
+        levels(prepared$group),
+
+        levels(data$group)
+
+    )
+
+})
+
+
+###### 6.2. CSV Export Values ####
+
+test_that("CSV export preserves numerical values and explicit missing-value representation", {
+
+    data = data.frame(
+
+        age = c(25L, NA_integer_, 40L),
+
+        income = c(
+
+            pi,
+
+            1500.1234567890123,
+
+            NA_real_
+
+        ),
+
+        group = c(
+
+            "NA",
+
+            "",
+
+            NA_character_
+
+        )
+
+    )
+
+    destination = tempfile(
+
+        fileext = ".csv"
+
+    )
+
+    AnonymiseR:::.anon_write_export_csv(
+
+        data = data,
+
+        file = destination
+
+    )
+
+    restored = read.csv(
+
+        file = destination,
+
+        na.strings = "__ANONYMISER_NA__",
+
+        stringsAsFactors = FALSE,
+
+        colClasses = c(
+
+            "integer",
+
+            "numeric",
+
+            "character"
+
+        ),
+
+        check.names = FALSE,
+
+        fileEncoding = "UTF-8"
+
+    )
+
+    expect_true(file.exists(destination))
+
+    expect_identical(names(restored), names(data))
+
+    expect_identical(restored$age, data$age)
+
+    expect_equal(
+
+        restored$income,
+
+        data$income,
+
+        tolerance = 1e-15
+
+    )
+
+    expect_identical(restored$group, data$group)
+
+    unlink(destination)
+
+})
+
+
+###### 6.3. CSV Missing Marker Collision ####
+
+test_that("CSV export rejects reserved missing-value marker collisions", {
+
+    data = data.frame(
+
+        group = c(
+
+            "A",
+
+            "__ANONYMISER_NA__"
+
+        )
+
+    )
+
+    destination = tempfile(
+
+        fileext = ".csv"
+
+    )
+
+    expect_error(
+
+        AnonymiseR:::.anon_write_export_csv(
+
+            data = data,
+
+            file = destination
+
+        ),
+
+        regexp = "reserved CSV"
+
+    )
+
+    expect_false(file.exists(destination))
+
+})
+
+
+###### 6.4. RDS Export Class Preservation ####
+
+test_that("RDS export preserves supported statistical classes and missing values", {
+
+    data = data.frame(
+
+        age = c(25L, NA_integer_, 40L),
+
+        income = c(
+
+            pi,
+
+            NA_real_,
+
+            NaN
+
+        ),
+
+        group = ordered(
+
+            c("low", "medium", "high"),
+
+            levels = c(
+
+                "low",
+
+                "medium",
+
+                "high"
+
+            )
+
+        ),
+
+        date = as.Date(
+
+            c(
+
+                "2026-01-01",
+
+                NA,
+
+                "2026-12-31"
+
+            )
+
+        )
+
+    )
+
+    destination = tempfile(
+
+        fileext = ".rds"
+
+    )
+
+    AnonymiseR:::.anon_write_export_rds(
+
+        data = data,
+
+        file = destination
+
+    )
+
+    restored = readRDS(destination)
+
+    expect_true(file.exists(destination))
+
+    expect_identical(restored, data)
+
+    expect_true(is.ordered(restored$group))
+
+    expect_s3_class(restored$date, "Date")
+
+    expect_true(is.nan(restored$income[3L]))
+
+    unlink(destination)
+
+})
+
+
+###### 6.5. Optional Stata Export ####
+
+test_that("Stata export uses haven when the optional dependency is available", {
+
+    data = data.frame(
+
+        age = c(25L, 35L, NA_integer_),
+
+        income = c(1500.5, 2450.5, 3000.5),
+
+        group = factor(
+
+            c("A", "B", "A")
+
+        )
+
+    )
+
+    destination = tempfile(
+
+        fileext = ".dta"
+
+    )
+
+    if (requireNamespace("haven", quietly = TRUE)) {
+
+        AnonymiseR:::.anon_write_export_dta(
+
+            data = data,
+
+            file = destination
+
+        )
+
+        restored = haven::read_dta(destination)
+
+        expect_true(file.exists(destination))
+
+        expect_identical(
+
+            names(restored),
+
+            names(data)
+
+        )
+
+        expect_equal(
+
+            as.numeric(restored$age),
+
+            as.numeric(data$age)
+
+        )
+
+        expect_equal(
+
+            as.numeric(restored$income),
+
+            as.numeric(data$income)
+
+        )
+
+        expect_identical(
+
+            as.character(
+
+                haven::as_factor(restored$group)
+
+            ),
+
+            as.character(data$group)
+
+        )
+
+        unlink(destination)
+
+    } else {
+
+        expect_error(
+
+            AnonymiseR:::.anon_write_export_dta(
+
+                data = data,
+
+                file = destination
+
+            ),
+
+            regexp = "optional haven package"
+
+        )
+
+        expect_false(file.exists(destination))
+
+    }
+
+})
+
+
+#### 7. Export Receipt Verification ####
+
+###### 7.1. Verified Previous Export ####
+
+test_that("Registered export receipts verify unchanged files", {
+
+    destination = tempfile(
+
+        fileext = ".csv"
+
+    )
+
+    writeLines(
+
+        "age,income,",
+
+        destination
+
+    )
+
+    fingerprint = AnonymiseR:::.anon_export_file_fingerprint(
+
+        destination
+
+    )
+
+    AnonymiseR:::.anon_register_export_receipt(
+
+        file = destination,
+
+        format = "csv",
+
+        fingerprint = fingerprint
+
+    )
+
+    expect_true(
+
+        AnonymiseR:::.anon_verify_export_receipt(
+
+            destination
+
+        )
+
+    )
+
+    unlink(destination)
+
+})
+
+
+###### 7.2. Modified Previous Export ####
+
+test_that("Changed export files cannot be verified for overwrite", {
+
+    destination = tempfile(
+
+        fileext = ".csv"
+
+    )
+
+    writeLines(
+
+        "age,income",
+
+        destination
+
+    )
+
+    AnonymiseR:::.anon_register_export_receipt(
+
+        file = destination,
+
+        format = "csv",
+
+        fingerprint =
+
+            AnonymiseR:::.anon_export_file_fingerprint(
+
+                destination
+
+            )
+
+    )
+
+    writeLines(
+
+        "Modified file",
+
+        destination
+
+    )
+
+    expect_false(
+
+        AnonymiseR:::.anon_verify_export_receipt(
+
+            destination
+
+        )
+
+    )
+
+    expect_error(
+
+        AnonymiseR:::.anon_validate_export_overwrite(
+
+            file = destination,
+
+            overwrite = TRUE
+
+        ),
+
+        regexp = "previous AnonymiseR export"
+
+    )
+
+    unlink(destination)
+
+})
+
+
+#### 8. Verified Export File Execution ####
+
+###### 8.1. Eligible Writer Integration ####
+
+test_that("An eligible export decision writes and verifies the returned dataset only", {
+
+    result = public_export_integrity_test_result()
+
+    destination = tempfile(
+
+        fileext = ".rds"
+
+    )
+
+    configuration =
+
+        AnonymiseR:::.anon_public_export_configuration(
+
+            object = result,
+
+            file = destination,
+
+            format = "rds",
+
+            overwrite = FALSE,
+
+            acknowledge = TRUE,
+
+            dry_run = FALSE
+
+        )
+
+    decision =
+
+        AnonymiseR:::.anon_construct_export_privacy_decision(
+
+            evidence = public_export_test_evidence(),
+
+            integrity = public_export_test_integrity(),
+
+            acknowledge = TRUE
+
+        )
+
+    plan = AnonymiseR:::.anon_create_export_plan(
+
+        configuration = configuration,
+
+        decision = decision
+
+    )
+
+    exported = AnonymiseR:::.anon_execute_export_write(
+
+        object = result,
+
+        configuration = configuration,
+
+        plan = plan
+
+    )
+
+    expect_s3_class(
+
+        exported,
+
+        "anonymiser_export_result"
+
+    )
+
+    expect_identical(exported$status, "exported")
+
+    expect_true(file.exists(destination))
+
+    expect_true(exported$file_created)
+
+    expect_true(exported$metadata$file_verified)
+
+    expect_true(exported$metadata$receipt_registered)
+
+    expect_identical(
+
+        exported$metadata$execution_status,
+
+        "completed"
+
+    )
+
+    expect_identical(
+
+        exported$metadata$file_creation_status,
+
+        "created"
+
+    )
+
+    expect_identical(
+
+        readRDS(destination),
+
+        anonymised_data(result)
+
+    )
+
+    expect_false(exported$export_authorised)
+
+    unlink(destination)
 
 })

@@ -454,13 +454,13 @@ test_that("Export preparation requires valid result architecture metadata", {
 
 ###### 4.1. Supported Formats ####
 
-test_that("CSV and RDS are the supported export formats", {
+test_that("CSV, RDS and Stata DTA are the supported export formats", {
 
     expect_identical(
 
         AnonymiseR:::.anon_supported_export_formats(),
 
-        c("csv", "rds")
+        c("csv", "rds", "dta")
 
     )
 
@@ -1642,5 +1642,194 @@ test_that("Public export decision metadata does not retain source or synthetic d
     expect_false(metadata$dataset_fingerprints_retained)
 
     expect_false(metadata$individual_diagnostics_retained)
+
+})
+
+
+#### 9. Public Export Format Execution ####
+
+###### 9.1. Automatic Stata Format Resolution ####
+
+test_that("Stata DTA format is inferred from the export file extension", {
+
+    result = public_export_test_result()
+
+    plan = export_anonymised(
+
+        result,
+
+        file = tempfile(
+
+            fileext = ".dta"
+
+        ),
+
+        dry_run = TRUE
+
+    )
+
+    expect_identical(plan$format, "dta")
+
+    expect_false(plan$file_created)
+
+})
+
+
+###### 9.2. Actual Export Privacy Protection ####
+
+test_that("File writing remains blocked for disabled privacy assessments", {
+
+    result = public_export_test_result()
+
+    for (format in c("csv", "rds", "dta")) {
+
+        destination = tempfile(
+
+            fileext = paste0(".", format)
+
+        )
+
+        expect_error(
+
+            export_anonymised(
+
+                result,
+
+                file = destination,
+
+                acknowledge = TRUE
+
+            ),
+
+            regexp = "Export blocked"
+
+        )
+
+        expect_false(file.exists(destination))
+
+    }
+
+})
+
+
+###### 9.3. Reviewed Public Export Workflow ####
+
+test_that("The actual public export workflow respects the recorded privacy decision", {
+
+    result = anonymise(
+
+        data = public_export_test_data(),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 100L,
+
+        assess_utility = TRUE,
+
+        assess_privacy = TRUE,
+
+        quasi_identifiers = "age",
+
+        sensitive = "income",
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    destination = tempfile(
+
+        fileext = ".rds"
+
+    )
+
+    plan = export_anonymised(
+
+        result,
+
+        file = destination,
+
+        acknowledge = TRUE,
+
+        dry_run = TRUE
+
+    )
+
+    expect_true(plan$privacy_validation_performed)
+
+    expect_true(plan$validation$integrity$valid)
+
+    expect_false(file.exists(destination))
+
+    if (isTRUE(plan$export_eligible)) {
+
+        exported = export_anonymised(
+
+            result,
+
+            file = destination,
+
+            acknowledge = TRUE
+
+        )
+
+        expect_s3_class(
+
+            exported,
+
+            "anonymiser_export_result"
+
+        )
+
+        expect_true(file.exists(destination))
+
+        expect_identical(
+
+            readRDS(destination),
+
+            anonymised_data(result)
+
+        )
+
+        expect_true(
+
+            exported$metadata$file_verified
+
+        )
+
+        unlink(destination)
+
+    } else {
+
+        expect_identical(plan$status, "blocked")
+
+        expect_true(
+
+            length(plan$validation$blocking_reasons) > 0L
+
+        )
+
+        expect_error(
+
+            export_anonymised(
+
+                result,
+
+                file = destination,
+
+                acknowledge = TRUE
+
+            ),
+
+            regexp = "Export blocked"
+
+        )
+
+        expect_false(file.exists(destination))
+
+    }
 
 })
