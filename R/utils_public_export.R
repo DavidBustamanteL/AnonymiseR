@@ -699,6 +699,24 @@
     decision
 ) {
 
+    execution_status = .anon_export_execution_status(
+
+        configuration = configuration,
+
+        decision = decision
+
+    )
+
+    metadata = .anon_create_export_decision_metadata(
+
+        configuration = configuration,
+
+        decision = decision,
+
+        execution_status = execution_status
+
+    )
+
     structure(
 
         list(
@@ -737,7 +755,9 @@
 
             file_created = FALSE,
 
-            local_only = TRUE
+            local_only = TRUE,
+
+            metadata = metadata
 
         ),
 
@@ -1811,6 +1831,468 @@
         integrity = integrity,
 
         acknowledge = acknowledge
+
+    )
+}
+
+
+#### 7. Export Decision Metadata ####
+
+###### 7.1. Export Execution Status ####
+
+.anon_export_execution_status = function(
+    configuration,
+    decision
+) {
+
+    if (isTRUE(configuration$dry_run)) {
+
+        return("dry_run")
+
+    }
+
+    if (isTRUE(decision$blocking)) {
+
+        return("blocked")
+
+    }
+
+    if (!isTRUE(decision$acknowledged)) {
+
+        return("review_required")
+
+    }
+
+    "write_unavailable"
+}
+
+
+###### 7.2. Export Decision Timestamp ####
+
+.anon_export_decision_timestamp = function() {
+
+    format(
+
+        Sys.time(),
+
+        format = "%Y-%m-%dT%H:%M:%OS3Z",
+
+        tz = "UTC"
+
+    )
+}
+
+
+###### 7.3. Export Failure Code ####
+
+.anon_export_failure_code = function(
+    code
+) {
+
+    if (
+        !is.character(code) ||
+        length(code) != 1L ||
+        is.na(code) ||
+        !grepl(
+            "^ANON-[A-Z][0-9]+$",
+            code
+        )
+    ) {
+
+        return(NA_character_)
+
+    }
+
+    code
+}
+
+
+###### 7.4. Construct Export Decision Metadata ####
+
+.anon_create_export_decision_metadata = function(
+    configuration = NULL,
+    decision = NULL,
+    execution_status,
+    failure_code = NULL
+) {
+
+    configuration_available = is.list(
+
+        configuration
+
+    )
+
+    decision_available = is.list(
+
+        decision
+
+    )
+
+    blocking_reasons = if (
+
+        decision_available &&
+
+        is.character(decision$blocking_reasons)
+
+    ) {
+
+        decision$blocking_reasons
+
+    } else {
+
+        character(0)
+
+    }
+
+    list(
+
+        schema_version = "1.0.0",
+
+        package_version = as.character(
+
+            utils::packageVersion(
+
+                "AnonymiseR"
+
+            )
+
+        ),
+
+        recorded_at =
+
+            .anon_export_decision_timestamp(),
+
+        configuration_validated =
+
+            configuration_available,
+
+        destination_validated =
+
+            configuration_available,
+
+        generation_validated =
+
+            configuration_available,
+
+        privacy_validation_performed =
+
+            decision_available &&
+
+            isTRUE(decision$performed),
+
+        decision_status =
+
+            .anon_public_report_status(
+
+                decision$status,
+
+                default = "not_validated"
+
+            ),
+
+        execution_status = execution_status,
+
+        assessment_status =
+
+            .anon_public_report_status(
+
+                decision$assessment_status,
+
+                default = "not_assessed"
+
+            ),
+
+        assessment_complete = isTRUE(
+
+            decision$assessment_complete
+
+        ),
+
+        risk_level = .anon_public_report_status(
+
+            decision$risk_level,
+
+            default = "unknown"
+
+        ),
+
+        release_status = .anon_public_report_status(
+
+            decision$release_status,
+
+            default = "not_assessed"
+
+        ),
+
+        integrity_status =
+
+            .anon_public_report_status(
+
+                decision$integrity$status,
+
+                default = "not_validated"
+
+            ),
+
+        integrity_verified = isTRUE(
+
+            decision$integrity$valid
+
+        ),
+
+        reassessment_required = isTRUE(
+
+            decision$integrity$reassessment_required
+
+        ),
+
+        structural_validation_complete = isTRUE(
+
+            decision$structural_validation_complete
+
+        ),
+
+        blocking = isTRUE(
+
+            decision$blocking
+
+        ),
+
+        blocking_reasons = blocking_reasons,
+
+        n_blocking_reasons = length(
+
+            blocking_reasons
+
+        ),
+
+        acknowledgement_requested = if (
+
+            configuration_available
+
+        ) {
+
+            isTRUE(configuration$acknowledge)
+
+        } else {
+
+            NA
+
+        },
+
+        acknowledged = isTRUE(
+
+            decision$acknowledged
+
+        ),
+
+        privacy_eligible = isTRUE(
+
+            decision$privacy_eligible
+
+        ),
+
+        export_eligible = isTRUE(
+
+            decision$export_eligible
+
+        ),
+
+        export_authorised = FALSE,
+
+        file = if (configuration_available) {
+
+            configuration$file
+
+        } else {
+
+            NULL
+
+        },
+
+        format = if (configuration_available) {
+
+            configuration$format
+
+        } else {
+
+            NULL
+
+        },
+
+        overwrite_requested = if (
+
+            configuration_available
+
+        ) {
+
+            isTRUE(configuration$overwrite)
+
+        } else {
+
+            NA
+
+        },
+
+        dry_run = if (configuration_available) {
+
+            isTRUE(configuration$dry_run)
+
+        } else {
+
+            NA
+
+        },
+
+        n = if (configuration_available) {
+
+            configuration$n
+
+        } else {
+
+            NA_integer_
+
+        },
+
+        p = if (configuration_available) {
+
+            configuration$p
+
+        } else {
+
+            NA_integer_
+
+        },
+
+        file_creation_status = "not_attempted",
+
+        file_creation_attempted = FALSE,
+
+        file_created = FALSE,
+
+        file_verified = FALSE,
+
+        failure_code = .anon_export_failure_code(
+
+            failure_code
+
+        ),
+
+        local_only = TRUE,
+
+        original_records_retained = FALSE,
+
+        dataset_fingerprints_retained = FALSE,
+
+        individual_diagnostics_retained = FALSE,
+
+        formal_privacy_guarantee = FALSE
+
+    )
+}
+
+
+###### 7.5. Attach Export Error Metadata ####
+
+.anon_stop_export_condition = function(
+    condition,
+    metadata
+) {
+
+    metadata$failure_code =
+
+        .anon_export_failure_code(
+
+            condition[["code", exact = TRUE]]
+
+        )
+
+    condition[["export_metadata"]] = metadata
+
+    stop(condition)
+}
+
+
+###### 7.6. Structured Export Error ####
+
+.anon_stop_export_error = function(
+    message,
+    code,
+    metadata
+) {
+
+    tryCatch(
+
+        .anon_error(
+
+            message = message,
+
+            code = code
+
+        ),
+
+        anonymiser_error = function(condition) {
+
+            .anon_stop_export_condition(
+
+                condition = condition,
+
+                metadata = metadata
+
+            )
+
+        }
+
+    )
+}
+
+
+###### 7.7. Export Configuration Error Handling ####
+
+.anon_stop_export_configuration_error = function(
+    condition
+) {
+
+    metadata = .anon_create_export_decision_metadata(
+
+        execution_status = "configuration_failed",
+
+        failure_code = condition[["code", exact = TRUE]]
+
+    )
+
+    .anon_stop_export_condition(
+
+        condition = condition,
+
+        metadata = metadata
+
+    )
+}
+
+
+###### 7.8. Export Privacy Validation Error Handling ####
+
+.anon_stop_export_validation_error = function(
+    condition,
+    configuration
+) {
+
+    metadata = .anon_create_export_decision_metadata(
+
+        configuration = configuration,
+
+        execution_status = "validation_failed",
+
+        failure_code = condition[["code", exact = TRUE]]
+
+    )
+
+    .anon_stop_export_condition(
+
+        condition = condition,
+
+        metadata = metadata
 
     )
 }

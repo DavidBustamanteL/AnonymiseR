@@ -863,3 +863,564 @@ test_that("Modified datasets remain blocked despite explicit acknowledgement", {
     expect_false(decision$export_eligible)
 
 })
+
+
+#### 5. Export Decision Metadata ####
+
+###### 5.1. Export Metadata Configuration Fixture ####
+
+public_export_metadata_test_configuration = function(
+    dry_run = TRUE,
+    acknowledge = FALSE
+) {
+
+    list(
+
+        file = file.path(
+
+            tempdir(),
+
+            "synthetic.csv"
+
+        ),
+
+        format = "csv",
+
+        overwrite = FALSE,
+
+        acknowledge = acknowledge,
+
+        dry_run = dry_run,
+
+        n = 100L,
+
+        p = 2L,
+
+        local_only = TRUE
+
+    )
+}
+
+
+###### 5.2. Export Decision Metadata Construction ####
+
+test_that("Export decision metadata records validated configuration and assessment information", {
+
+    configuration =
+
+        public_export_metadata_test_configuration()
+
+    decision =
+
+        AnonymiseR:::.anon_construct_export_privacy_decision(
+
+            evidence = public_export_test_evidence(),
+
+            integrity = public_export_test_integrity(),
+
+            acknowledge = FALSE
+
+        )
+
+    metadata =
+
+        AnonymiseR:::.anon_create_export_decision_metadata(
+
+            configuration = configuration,
+
+            decision = decision,
+
+            execution_status = "dry_run"
+
+        )
+
+    expect_identical(
+
+        metadata$schema_version,
+
+        "1.0.0"
+
+    )
+
+    expect_identical(
+
+        metadata$package_version,
+
+        as.character(
+
+            utils::packageVersion("AnonymiseR")
+
+        )
+
+    )
+
+    expect_true(metadata$configuration_validated)
+
+    expect_true(metadata$destination_validated)
+
+    expect_true(metadata$generation_validated)
+
+    expect_true(metadata$privacy_validation_performed)
+
+    expect_identical(
+
+        metadata$decision_status,
+
+        "review_required"
+
+    )
+
+    expect_identical(
+
+        metadata$execution_status,
+
+        "dry_run"
+
+    )
+
+    expect_identical(
+
+        metadata$risk_level,
+
+        "low"
+
+    )
+
+    expect_true(metadata$integrity_verified)
+
+    expect_equal(metadata$n, 100L)
+
+    expect_equal(metadata$p, 2L)
+
+    expect_identical(metadata$format, "csv")
+
+    expect_identical(
+
+        metadata$file,
+
+        configuration$file
+
+    )
+
+})
+
+
+###### 5.3. Export Decision Timestamp ####
+
+test_that("Export decisions record a UTC timestamp", {
+
+    timestamp =
+
+        AnonymiseR:::.anon_export_decision_timestamp()
+
+    expect_type(timestamp, "character")
+
+    expect_length(timestamp, 1L)
+
+    expect_true(
+
+        grepl(
+
+            "^[0-9]{4}-[0-9]{2}-[0-9]{2}T",
+
+            timestamp
+
+        )
+
+    )
+
+    expect_true(
+
+        endsWith(timestamp, "Z")
+
+    )
+
+})
+
+
+###### 5.4. Dry-Run Execution Status ####
+
+test_that("Dry-run export plans do not attempt file creation", {
+
+    configuration =
+
+        public_export_metadata_test_configuration(
+
+            dry_run = TRUE
+
+        )
+
+    decision =
+
+        AnonymiseR:::.anon_construct_export_privacy_decision(
+
+            evidence = public_export_test_evidence(),
+
+            integrity = public_export_test_integrity(),
+
+            acknowledge = FALSE
+
+        )
+
+    status = AnonymiseR:::.anon_export_execution_status(
+
+        configuration = configuration,
+
+        decision = decision
+
+    )
+
+    metadata =
+
+        AnonymiseR:::.anon_create_export_decision_metadata(
+
+            configuration = configuration,
+
+            decision = decision,
+
+            execution_status = status
+
+        )
+
+    expect_identical(status, "dry_run")
+
+    expect_identical(
+
+        metadata$file_creation_status,
+
+        "not_attempted"
+
+    )
+
+    expect_false(metadata$file_creation_attempted)
+
+    expect_false(metadata$file_created)
+
+    expect_false(metadata$file_verified)
+
+})
+
+
+###### 5.5. Blocked Export Decision Metadata ####
+
+test_that("Blocked export metadata records the relevant blocking conditions", {
+
+    evidence = public_export_test_evidence()
+
+    evidence$risk_level = "critical"
+
+    decision =
+
+        AnonymiseR:::.anon_construct_export_privacy_decision(
+
+            evidence = evidence,
+
+            integrity = public_export_test_integrity(),
+
+            acknowledge = TRUE
+
+        )
+
+    configuration =
+
+        public_export_metadata_test_configuration(
+
+            dry_run = FALSE,
+
+            acknowledge = TRUE
+
+        )
+
+    status = AnonymiseR:::.anon_export_execution_status(
+
+        configuration = configuration,
+
+        decision = decision
+
+    )
+
+    metadata =
+
+        AnonymiseR:::.anon_create_export_decision_metadata(
+
+            configuration = configuration,
+
+            decision = decision,
+
+            execution_status = status
+
+        )
+
+    expect_identical(metadata$decision_status, "blocked")
+
+    expect_identical(metadata$execution_status, "blocked")
+
+    expect_true(metadata$blocking)
+
+    expect_true(metadata$acknowledged)
+
+    expect_true(
+
+        "critical_disclosure_risk" %in%
+
+            metadata$blocking_reasons
+
+    )
+
+    expect_equal(
+
+        metadata$n_blocking_reasons,
+
+        length(metadata$blocking_reasons)
+
+    )
+
+    expect_false(metadata$export_eligible)
+
+    expect_false(metadata$export_authorised)
+
+    expect_false(metadata$file_created)
+
+})
+
+
+###### 5.6. Eligible Export Decision Metadata ####
+
+test_that("Eligible export decisions remain distinct from actual file creation", {
+
+    configuration =
+
+        public_export_metadata_test_configuration(
+
+            dry_run = FALSE,
+
+            acknowledge = TRUE
+
+        )
+
+    decision =
+
+        AnonymiseR:::.anon_construct_export_privacy_decision(
+
+            evidence = public_export_test_evidence(),
+
+            integrity = public_export_test_integrity(),
+
+            acknowledge = TRUE
+
+        )
+
+    status = AnonymiseR:::.anon_export_execution_status(
+
+        configuration = configuration,
+
+        decision = decision
+
+    )
+
+    metadata =
+
+        AnonymiseR:::.anon_create_export_decision_metadata(
+
+            configuration = configuration,
+
+            decision = decision,
+
+            execution_status = status
+
+        )
+
+    expect_identical(
+
+        metadata$decision_status,
+
+        "eligible"
+
+    )
+
+    expect_identical(
+
+        metadata$execution_status,
+
+        "write_unavailable"
+
+    )
+
+    expect_true(metadata$privacy_eligible)
+
+    expect_true(metadata$export_eligible)
+
+    expect_false(metadata$export_authorised)
+
+    expect_false(metadata$file_creation_attempted)
+
+    expect_false(metadata$file_created)
+
+    expect_false(metadata$file_verified)
+
+})
+
+
+###### 5.7. Configuration Failure Metadata ####
+
+test_that("Configuration failures do not report unperformed validation as successful", {
+
+    metadata =
+
+        AnonymiseR:::.anon_create_export_decision_metadata(
+
+            execution_status = "configuration_failed",
+
+            failure_code = "ANON-G013"
+
+        )
+
+    expect_false(metadata$configuration_validated)
+
+    expect_false(metadata$generation_validated)
+
+    expect_false(metadata$destination_validated)
+
+    expect_false(metadata$privacy_validation_performed)
+
+    expect_identical(
+
+        metadata$decision_status,
+
+        "not_validated"
+
+    )
+
+    expect_identical(
+
+        metadata$execution_status,
+
+        "configuration_failed"
+
+    )
+
+    expect_identical(
+
+        metadata$failure_code,
+
+        "ANON-G013"
+
+    )
+
+    expect_null(metadata[["file", exact = TRUE]])
+
+    expect_null(metadata[["format", exact = TRUE]])
+
+    expect_false(metadata$file_created)
+
+})
+
+
+###### 5.8. Metadata Privacy Boundaries ####
+
+test_that("Export metadata excludes sensitive diagnostic payloads", {
+
+    configuration =
+
+        public_export_metadata_test_configuration()
+
+    decision =
+
+        AnonymiseR:::.anon_construct_export_privacy_decision(
+
+            evidence = public_export_test_evidence(),
+
+            integrity = public_export_test_integrity(),
+
+            acknowledge = FALSE
+
+        )
+
+    metadata =
+
+        AnonymiseR:::.anon_create_export_decision_metadata(
+
+            configuration = configuration,
+
+            decision = decision,
+
+            execution_status = "dry_run"
+
+        )
+
+    expect_null(metadata[["data", exact = TRUE]])
+
+    expect_null(metadata[["original", exact = TRUE]])
+
+    expect_null(metadata[["privacy", exact = TRUE]])
+
+    expect_null(metadata[["utility", exact = TRUE]])
+
+    expect_null(metadata[["models", exact = TRUE]])
+
+    expect_null(metadata[["data_fingerprint", exact = TRUE]])
+
+    expect_null(
+
+        metadata[["assessment_fingerprint", exact = TRUE]]
+
+    )
+
+    expect_true(metadata$local_only)
+
+    expect_false(metadata$original_records_retained)
+
+    expect_false(metadata$dataset_fingerprints_retained)
+
+    expect_false(metadata$individual_diagnostics_retained)
+
+    expect_false(metadata$formal_privacy_guarantee)
+
+})
+
+
+###### 5.9. Export Failure Code Validation ####
+
+test_that("Export failure metadata retains only valid structured condition codes", {
+
+    expect_identical(
+
+        AnonymiseR:::.anon_export_failure_code(
+
+            "ANON-G013"
+
+        ),
+
+        "ANON-G013"
+
+    )
+
+    expect_true(
+
+        is.na(
+
+            AnonymiseR:::.anon_export_failure_code(
+
+                "Unstructured error message"
+
+            )
+
+        )
+
+    )
+
+    expect_true(
+
+        is.na(
+
+            AnonymiseR:::.anon_export_failure_code(
+
+                NULL
+
+            )
+
+        )
+
+    )
+
+})

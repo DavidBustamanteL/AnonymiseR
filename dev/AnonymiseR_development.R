@@ -13017,6 +13017,103 @@ devtools::test(filter = "public-export")
 devtools::test(filter = "export-anonymised")
 
 
+###### 12.16. Export Decision Metadata ####
+
+public_privacy_export_plan = export_anonymised(
+
+    object = integration_result,
+
+    file = tempfile(
+
+        fileext = ".csv"
+
+    ),
+
+    dry_run = TRUE
+
+)
+
+public_export_metadata =
+
+    public_privacy_export_plan$metadata
+
+public_export_metadata
+
+
+###### 12.17. Export Decision Status ####
+
+public_export_metadata$decision_status
+
+public_export_metadata$execution_status
+
+public_export_metadata$file_creation_status
+
+
+###### 12.18. Export Decision Validation ####
+
+public_export_metadata$generation_validated
+
+public_export_metadata$destination_validated
+
+public_export_metadata$privacy_validation_performed
+
+public_export_metadata$integrity_verified
+
+
+###### 12.19. Export Decision Blocking Conditions ####
+
+public_export_metadata$blocking
+
+public_export_metadata$blocking_reasons
+
+public_export_metadata$n_blocking_reasons
+
+
+###### 12.20. Export Decision Privacy Boundaries ####
+
+public_export_metadata$local_only
+
+public_export_metadata$original_records_retained
+
+public_export_metadata$dataset_fingerprints_retained
+
+public_export_metadata$individual_diagnostics_retained
+
+public_export_metadata$export_authorised
+
+
+###### 12.21. Export Error Metadata ####
+
+public_export_error = tryCatch(
+
+    export_anonymised(
+
+        object = integration_result,
+
+        file = "",
+
+        dry_run = TRUE
+
+    ),
+
+    anonymiser_error = function(condition) {
+
+        condition
+
+    }
+
+)
+
+public_export_error$export_metadata
+
+
+###### 12.22. Automated Export Decision Metadata Tests ####
+
+devtools::test(filter = "public-export")
+
+devtools::test(filter = "export-anonymised")
+
+
 #### 13. Package Validation ####
 
 devtools::document()

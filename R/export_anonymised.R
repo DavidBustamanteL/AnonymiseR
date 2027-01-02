@@ -54,14 +54,25 @@
 #' Actual file writing is not yet available in the current
 #' development stage.
 #'
-#' Export eligibility does not establish a formal privacy
-#' guarantee or independently authorise external disclosure.
-#' Export operations do not automatically transmit information.
+#' Export decision metadata records validation outcomes,
+#' disclosure-risk classifications, blocking conditions,
+#' user acknowledgement, destination configuration and
+#' file creation status.
+#'
+#' Export decision metadata is intended for local use.
+#' It does not contain original observations, fitted models,
+#' dataset fingerprints or individual disclosure diagnostics.
+#'
+#' Structured export errors occurring during configuration,
+#' privacy validation or export execution may contain an
+#' export_metadata component describing the unsuccessful
+#' export attempt.
 #'
 #' @return An object of class anonymiser_export_plan when
 #'   dry_run is TRUE, containing destination configuration,
 #'   integrity validation, privacy validation, blocking
-#'   conditions and export eligibility.
+#'   conditions, export eligibility and structured export
+#'   decision metadata.
 #'
 #'
 #' @seealso
@@ -80,27 +91,57 @@ export_anonymised = function(
     dry_run = FALSE
 ) {
 
-    configuration = .anon_public_export_configuration(
+    configuration = tryCatch(
 
-        object = object,
+        .anon_public_export_configuration(
 
-        file = file,
+            object = object,
 
-        format = format,
+            file = file,
 
-        overwrite = overwrite,
+            format = format,
 
-        acknowledge = acknowledge,
+            overwrite = overwrite,
 
-        dry_run = dry_run
+            acknowledge = acknowledge,
+
+            dry_run = dry_run
+
+        ),
+
+        anonymiser_error = function(condition) {
+
+            .anon_stop_export_configuration_error(
+
+                condition
+
+            )
+
+        }
 
     )
 
-    decision = .anon_validate_public_export_privacy(
+    decision = tryCatch(
 
-        object = object,
+        .anon_validate_public_export_privacy(
 
-        acknowledge = acknowledge
+            object = object,
+
+            acknowledge = acknowledge
+
+        ),
+
+        anonymiser_error = function(condition) {
+
+            .anon_stop_export_validation_error(
+
+                condition = condition,
+
+                configuration = configuration
+
+            )
+
+        }
 
     )
 
@@ -120,7 +161,7 @@ export_anonymised = function(
 
     if (isTRUE(decision$blocking)) {
 
-        .anon_error(
+        .anon_stop_export_error(
 
             message = paste0(
 
@@ -138,7 +179,9 @@ export_anonymised = function(
 
             ),
 
-            code = "ANON-G014"
+            code = "ANON-G014",
+
+            metadata = plan$metadata
 
         )
 
@@ -146,7 +189,7 @@ export_anonymised = function(
 
     if (!decision$acknowledged) {
 
-        .anon_error(
+        .anon_stop_export_error(
 
             message = paste0(
 
@@ -156,13 +199,15 @@ export_anonymised = function(
 
             ),
 
-            code = "ANON-G014"
+            code = "ANON-G014",
+
+            metadata = plan$metadata
 
         )
 
     }
 
-    .anon_error(
+    .anon_stop_export_error(
 
         message = paste0(
 
@@ -172,7 +217,9 @@ export_anonymised = function(
 
         ),
 
-        code = "ANON-G014"
+        code = "ANON-G014",
+
+        metadata = plan$metadata
 
     )
 }

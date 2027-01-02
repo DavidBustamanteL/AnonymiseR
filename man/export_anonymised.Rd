@@ -42,7 +42,8 @@ to FALSE.}
 An object of class anonymiser_export_plan when
 dry_run is TRUE, containing destination configuration,
 integrity validation, privacy validation, blocking
-conditions and export eligibility.
+conditions, export eligibility and structured export
+decision metadata.
 }
 \description{
 Prepare a generated dataset for deliberate local export
@@ -73,9 +74,19 @@ the requested export.
 Actual file writing is not yet available in the current
 development stage.
 
-Export eligibility does not establish a formal privacy
-guarantee or independently authorise external disclosure.
-Export operations do not automatically transmit information.
+Export decision metadata records validation outcomes,
+disclosure-risk classifications, blocking conditions,
+user acknowledgement, destination configuration and
+file creation status.
+
+Export decision metadata is intended for local use.
+It does not contain original observations, fitted models,
+dataset fingerprints or individual disclosure diagnostics.
+
+Structured export errors occurring during configuration,
+privacy validation or export execution may contain an
+export_metadata component describing the unsuccessful
+export attempt.
 }
 \seealso{
 \code{\link{anonymise}},

@@ -1645,3 +1645,23 @@
 * Introduced dedicated internal export validation tests in test-public-export.R.
 * Added digest as a runtime dependency for SHA-256 integrity verification.
 * Full test suite: 7,309 passing tests.
+
+
+### Stage 21A.3. Export Decision Metadata
+
+* Completed Stage 21A — Export Infrastructure and Privacy Safeguards:
+* Introduced versioned structured export decision metadata.
+* Recorded export configuration, destination and generation validation outcomes.
+* Recorded privacy assessment status, disclosure-risk classifications and release recommendations.
+* Integrated dataset and assessment integrity validation metadata.
+* Recorded structural validation and reassessment requirements.
+* Recorded export blocking conditions and explicit user acknowledgement.
+* Distinguished export decision status from export execution and file creation status.
+* Added UTC decision timestamps and package version metadata.
+* Integrated structured export metadata into unsuccessful export attempts.
+* Preserved existing structured AnonymiseR error conditions.
+* Prevented unsuccessful validation from being represented as successful export.
+* Excluded original observations, fitted statistical models, dataset fingerprints and individual disclosure diagnostics from export decision metadata.
+* Maintained local-only export metadata without automatically creating persistent logs.
+* Introduced no additional public arguments or runtime dependencies.
+* Full test suite: 7,418 passing tests.

@@ -1295,3 +1295,352 @@ test_that("Export plans reflect the recorded automatic privacy assessment", {
     expect_false(plan$file_created)
 
 })
+
+
+#### 8. Public Export Decision Metadata ####
+
+###### 8.1. Public Export Metadata ####
+
+test_that("Public export plans contain structured decision metadata", {
+
+    result = public_export_test_result()
+
+    plan = export_anonymised(
+
+        object = result,
+
+        file = tempfile(
+
+            fileext = ".csv"
+
+        ),
+
+        dry_run = TRUE
+
+    )
+
+    metadata = plan$metadata
+
+    expect_type(metadata, "list")
+
+    expect_identical(
+
+        metadata$decision_status,
+
+        plan$status
+
+    )
+
+    expect_identical(
+
+        metadata$execution_status,
+
+        "dry_run"
+
+    )
+
+    expect_identical(
+
+        metadata$file,
+
+        plan$file
+
+    )
+
+    expect_identical(
+
+        metadata$format,
+
+        plan$format
+
+    )
+
+    expect_identical(
+
+        metadata$export_eligible,
+
+        plan$export_eligible
+
+    )
+
+    expect_identical(
+
+        metadata$blocking_reasons,
+
+        plan$validation$blocking_reasons
+
+    )
+
+    expect_true(metadata$privacy_validation_performed)
+
+    expect_true(metadata$integrity_verified)
+
+    expect_false(metadata$file_created)
+
+    expect_false(metadata$export_authorised)
+
+})
+
+
+###### 8.2. Blocked Export Error Metadata ####
+
+test_that("Blocked public export attempts retain structured decision metadata", {
+
+    result = public_export_test_result()
+
+    destination = tempfile(
+
+        fileext = ".csv"
+
+    )
+
+    condition = tryCatch(
+
+        export_anonymised(
+
+            result,
+
+            file = destination,
+
+            acknowledge = TRUE
+
+        ),
+
+        anonymiser_error = function(condition) {
+
+            condition
+
+        }
+
+    )
+
+    expect_s3_class(
+
+        condition,
+
+        "anonymiser_error"
+
+    )
+
+    metadata = condition$export_metadata
+
+    expect_type(metadata, "list")
+
+    expect_identical(
+
+        metadata$decision_status,
+
+        "blocked"
+
+    )
+
+    expect_identical(
+
+        metadata$execution_status,
+
+        "blocked"
+
+    )
+
+    expect_true(metadata$acknowledged)
+
+    expect_true(metadata$blocking)
+
+    expect_true(
+
+        "privacy_assessment_disabled" %in%
+
+            metadata$blocking_reasons
+
+    )
+
+    expect_identical(
+
+        metadata$failure_code,
+
+        "ANON-G014"
+
+    )
+
+    expect_false(metadata$export_eligible)
+
+    expect_false(metadata$file_created)
+
+    expect_false(file.exists(destination))
+
+})
+
+
+###### 8.3. Configuration Error Metadata ####
+
+test_that("Invalid export configurations retain structured failure metadata", {
+
+    result = public_export_test_result()
+
+    condition = tryCatch(
+
+        export_anonymised(
+
+            result,
+
+            file = "",
+
+            dry_run = TRUE
+
+        ),
+
+        anonymiser_error = function(condition) {
+
+            condition
+
+        }
+
+    )
+
+    expect_s3_class(
+
+        condition,
+
+        "anonymiser_error"
+
+    )
+
+    metadata = condition$export_metadata
+
+    expect_type(metadata, "list")
+
+    expect_identical(
+
+        metadata$execution_status,
+
+        "configuration_failed"
+
+    )
+
+    expect_false(metadata$configuration_validated)
+
+    expect_false(metadata$privacy_validation_performed)
+
+    expect_false(metadata$export_eligible)
+
+    expect_false(metadata$file_created)
+
+    expect_identical(
+
+        metadata$failure_code,
+
+        "ANON-G013"
+
+    )
+
+})
+
+
+###### 8.4. Modified Dataset Export Metadata ####
+
+test_that("Export decision metadata records reassessment requirements", {
+
+    result = public_export_test_result()
+
+    result$data$income[1L] =
+
+        result$data$income[1L] + 100
+
+    plan = export_anonymised(
+
+        result,
+
+        file = tempfile(
+
+            fileext = ".rds"
+
+        ),
+
+        dry_run = TRUE
+
+    )
+
+    metadata = plan$metadata
+
+    expect_identical(
+
+        metadata$integrity_status,
+
+        "modified"
+
+    )
+
+    expect_false(metadata$integrity_verified)
+
+    expect_true(metadata$reassessment_required)
+
+    expect_true(
+
+        "modified_dataset" %in%
+
+            metadata$blocking_reasons
+
+    )
+
+    expect_false(metadata$export_eligible)
+
+    expect_false(metadata$file_created)
+
+})
+
+
+###### 8.5. Export Metadata Local Boundaries ####
+
+test_that("Public export decision metadata does not retain source or synthetic datasets", {
+
+    result = public_export_test_result()
+
+    plan = export_anonymised(
+
+        result,
+
+        file = tempfile(
+
+            fileext = ".csv"
+
+        ),
+
+        dry_run = TRUE
+
+    )
+
+    metadata = plan$metadata
+
+    expect_null(
+
+        metadata[["data", exact = TRUE]]
+
+    )
+
+    expect_null(
+
+        metadata[["original_data", exact = TRUE]]
+
+    )
+
+    expect_null(
+
+        metadata[["data_fingerprint", exact = TRUE]]
+
+    )
+
+    expect_null(
+
+        metadata[["assessment_fingerprint", exact = TRUE]]
+
+    )
+
+    expect_true(metadata$local_only)
+
+    expect_false(metadata$original_records_retained)
+
+    expect_false(metadata$dataset_fingerprints_retained)
+
+    expect_false(metadata$individual_diagnostics_retained)
+
+})
