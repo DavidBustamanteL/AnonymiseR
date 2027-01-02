@@ -433,6 +433,31 @@ summary.anonymiser = function(
     ...
 ) {
 
+    result = .anon_summary_anonymiser_base(
+
+        object,
+
+        ...
+
+    )
+
+    result = .anon_attach_public_summary_report(
+
+        result = result,
+
+        object = object
+
+    )
+
+    result
+}
+
+
+.anon_summary_anonymiser_base = function(
+    object,
+    ...
+) {
+
     ###### 11.1. Validate Original Result ####
 
     .anon_validate_anonymiser(
@@ -989,6 +1014,37 @@ summary.anonymiser = function(
 #' @export
 
 print.summary.anonymiser = function(
+    x,
+    details = TRUE,
+    max_warnings = 20L,
+    ...
+) {
+
+    .anon_print_summary_anonymiser_base(
+
+        x,
+
+        details = details,
+
+        max_warnings = max_warnings,
+
+        ...
+
+    )
+
+    .anon_print_public_result_report(
+
+        report = anonymiser_report(x),
+
+        details = details
+
+    )
+
+    invisible(x)
+}
+
+
+.anon_print_summary_anonymiser_base = function(
     x,
     details = TRUE,
     max_warnings = 20L,

@@ -12488,6 +12488,136 @@ identical(
 devtools::test(filter = "public-result")
 
 
+###### 11.8. Public Dataset Access ####
+
+public_returned_data = anonymised_data(
+
+    public_analytical_result
+
+)
+
+head(public_returned_data)
+
+dim(public_returned_data)
+
+
+###### 11.9. Public Result Reporting ####
+
+public_result_report = anonymiser_report(
+
+    public_analytical_result
+
+)
+
+names(public_result_report)
+
+
+###### 11.10. Public Generation Report ####
+
+public_result_report$generation
+
+
+###### 11.11. Public Variable Handling Report ####
+
+public_result_report$selection
+
+
+###### 11.12. Public Statistical Utility Report ####
+
+public_result_report$utility
+
+
+###### 11.13. Public Analytical Utility Report ####
+
+public_result_report$analytical
+
+
+###### 11.14. Public Structural Constraint Report ####
+
+public_result_report$constraints
+
+
+###### 11.15. Public Privacy Report ####
+
+public_result_report$privacy
+
+
+###### 11.16. Public Disclosure Warning Report ####
+
+public_result_report$warnings
+
+
+###### 11.17. Integrated Public Printing ####
+
+print(
+    public_analytical_result
+)
+
+
+###### 11.18. Integrated Public Summary ####
+
+public_integrated_summary = summary(
+
+    public_analytical_result
+
+)
+
+public_integrated_summary
+
+
+###### 11.19. Compact Integrated Summary ####
+
+print(
+
+    public_integrated_summary,
+
+    details = FALSE
+
+)
+
+
+###### 11.20. Limited Disclosure Warning Display ####
+
+print(
+
+    public_integrated_summary,
+
+    details = TRUE,
+
+    max_warnings = 5L
+
+)
+
+
+###### 11.21. Public Summary Report Access ####
+
+anonymiser_report(
+
+    public_integrated_summary
+
+)
+
+
+###### 11.22. Public Report Consistency ####
+
+identical(
+
+    anonymiser_report(
+        public_analytical_result
+    ),
+
+    anonymiser_report(
+        public_integrated_summary
+    )
+
+)
+
+
+###### 11.23. Automated Public Reporting Tests ####
+
+devtools::test(filter = "public-reporting")
+
+
 
 #### 12. Package Validation ####
 

@@ -1524,4 +1524,27 @@
 * Preserved backward compatibility with the existing public interface and top-level S3 components.
 * Validated result serialisation and restoration.
 * Added dedicated internal and public-interface tests for result architecture and diagnostic retention.
-* Full test suite: 6,867 passing test expectations with no failures, warnings or skipped tests.
+* Full test suite: 6,867 passing tests.
+
+
+### Stage 20C.6. Public Accessors, Printing and Summary Methods
+
+* Introduced the public anonymised_data() dataset accessor.
+* Introduced the public anonymiser_report() diagnostic reporting accessor.
+* Integrated generation and variable handling reports.
+* Integrated statistical and analytical utility reporting.
+* Integrated structural constraint and final structural validation reporting.
+* Integrated privacy-risk, disclosure warning and release-status reporting.
+* Updated print.anonymiser() to include integrated assessment information.
+* Updated summary.anonymiser() and print.summary.anonymiser().
+* Preserved the existing nine-component S3 summary architecture.
+* Maintained compatibility with compact summaries and configurable warning display limits.
+* Distinguished unavailable, disabled, incomplete and completed assessments.
+* Maintained explicit boundaries between local diagnostics and external disclosure authorisation.
+* Ensured dataset access and reporting do not modify result objects.
+* Ensured reporting does not alter the random-number generator state.
+* Preserved invisible return behaviour for S3 print methods.
+* Validated summary serialisation and restoration.
+* Extended the existing public result test suite.
+* Introduced no additional runtime dependencies.
+* Full test suite: 6,947 passing tests.

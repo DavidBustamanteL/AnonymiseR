@@ -506,6 +506,28 @@ print.anonymiser = function(
     ...
 ) {
 
+    .anon_print_anonymiser_base(
+        x,
+        ...
+    )
+
+    .anon_print_public_result_report(
+
+        report = anonymiser_report(x),
+
+        details = FALSE
+
+    )
+
+    invisible(x)
+}
+
+
+.anon_print_anonymiser_base = function(
+    x,
+    ...
+) {
+
     ###### 8.1. Validate Result Object ####
 
     .anon_validate_anonymiser(x)

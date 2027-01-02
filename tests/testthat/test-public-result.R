@@ -801,3 +801,909 @@ test_that("Public result architecture remains intact after serialisation", {
     )
 
 })
+
+
+#### 5. Public Reporting Test Data ####
+
+###### 5.1. Reporting Dataset ####
+
+public_reporting_test_data = function() {
+
+    data.frame(
+
+        age = rep(
+            20:39,
+            3L
+        ),
+
+        income = seq(
+            1500.5,
+            4500.5,
+            length.out = 60L
+        ),
+
+        employment = factor(
+
+            rep(
+                c("employed", "unemployed"),
+                30L
+            )
+
+        )
+
+    )
+}
+
+
+###### 5.2. Generated Reporting Result ####
+
+public_reporting_test_result = function(
+    assess_utility = FALSE,
+    assess_privacy = FALSE
+) {
+
+    anonymise(
+
+        data = public_reporting_test_data(),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 100L,
+
+        seed = 123,
+
+        assess_utility = assess_utility,
+
+        assess_privacy = assess_privacy,
+
+        warn = FALSE
+
+    )
+}
+
+
+#### 6. Public Accessors ####
+
+###### 6.1. Returned Dataset ####
+
+test_that("The public data accessor returns the generated dataset", {
+
+    result = public_reporting_test_result()
+
+    data = anonymised_data(result)
+
+    expect_s3_class(data, "data.frame")
+
+    expect_identical(data, result$data)
+
+    expect_equal(nrow(data), 100L)
+
+    expect_identical(
+
+        names(data),
+
+        names(result$data)
+
+    )
+
+    expect_false(result$metadata$export_eligible)
+
+})
+
+
+###### 6.2. Planning Dataset Access ####
+
+test_that("The public data accessor returns NULL for planning results", {
+
+    result = anonymise(
+
+        data = public_reporting_test_data(),
+
+        generate = FALSE,
+
+        warn = FALSE
+
+    )
+
+    expect_null(anonymised_data(result))
+
+})
+
+
+###### 6.3. Invalid Accessor Arguments ####
+
+test_that("Public accessors reject invalid result objects", {
+
+    expect_error(
+
+        anonymised_data(data.frame())
+
+    )
+
+    expect_error(
+
+        anonymiser_report(list())
+
+    )
+
+})
+
+
+#### 7. Structured Reporting ####
+
+###### 7.1. Public Report Components ####
+
+test_that("Public reports contain the integrated assessment components", {
+
+    result = public_reporting_test_result()
+
+    report = anonymiser_report(result)
+
+    expect_type(report, "list")
+
+    expect_identical(
+
+        names(report),
+
+        c(
+
+            "generation",
+
+            "selection",
+
+            "utility",
+
+            "analytical",
+
+            "constraints",
+
+            "privacy",
+
+            "warnings",
+
+            "local_only",
+
+            "export_authorised"
+
+        )
+
+    )
+
+    expect_true(report$local_only)
+
+    expect_false(report$export_authorised)
+
+    expect_null(report$data)
+
+})
+
+
+###### 7.2. Generation Reporting ####
+
+test_that("Generation reports reflect the returned dataset", {
+
+    result = public_reporting_test_result()
+
+    report = anonymiser_report(result)
+
+    expect_identical(
+
+        report$generation$status,
+
+        result$generation$status
+
+    )
+
+    expect_true(report$generation$data_available)
+
+    expect_true(report$generation$performed)
+
+    expect_true(report$generation$complete)
+
+    expect_equal(report$generation$n_requested, 100L)
+
+    expect_equal(report$generation$n_returned, 100L)
+
+    expect_equal(
+
+        report$generation$p_returned,
+
+        ncol(result$data)
+
+    )
+
+})
+
+
+###### 7.3. Variable Handling Reporting ####
+
+test_that("Variable handling reports reflect generated and selected variables", {
+
+    result = public_reporting_test_result()
+
+    report = anonymiser_report(result)
+
+    expect_equal(
+
+        report$selection$synthetic_requested,
+
+        length(result$selection$anonymise)
+
+    )
+
+    expect_equal(
+
+        report$selection$synthetic_returned,
+
+        result$metadata$p_synthetic
+
+    )
+
+    expect_equal(report$selection$preserved_returned, 0L)
+
+    expect_equal(report$selection$transformed_returned, 0L)
+
+    expect_equal(report$selection$replacements_returned, 0L)
+
+    expect_false(
+
+        report$selection$original_information_retained
+
+    )
+
+})
+
+
+###### 7.4. Disabled Assessment Reporting ####
+
+test_that("Disabled assessments are not reported as completed", {
+
+    result = public_reporting_test_result()
+
+    report = anonymiser_report(result)
+
+    expect_identical(
+
+        report$utility$status,
+
+        result$utility$status
+
+    )
+
+    expect_false(report$utility$performed)
+
+    expect_false(report$utility$complete)
+
+    expect_false(report$utility$score_available)
+
+    expect_true(is.na(report$utility$score))
+
+    expect_false(report$privacy$performed)
+
+    expect_false(report$privacy$complete)
+
+    expect_false(report$analytical$requested)
+
+    expect_false(report$analytical$complete)
+
+})
+
+
+###### 7.5. Integrated Assessment Reporting ####
+
+test_that("Public reports reflect integrated utility and privacy assessments", {
+
+    result = public_reporting_test_result(
+
+        assess_utility = TRUE,
+
+        assess_privacy = TRUE
+
+    )
+
+    report = anonymiser_report(result)
+
+    expect_identical(
+
+        report$utility$status,
+
+        result$utility$status
+
+    )
+
+    expect_identical(
+
+        report$utility$complete,
+
+        isTRUE(
+            result$metadata$utility_assessment_complete
+        )
+
+    )
+
+    expect_identical(
+
+        report$privacy$complete,
+
+        isTRUE(
+            result$metadata$privacy_assessment_complete
+        )
+
+    )
+
+    expect_identical(
+
+        report$privacy$release_status,
+
+        result$metadata$release_status
+
+    )
+
+    expect_false(report$export_authorised)
+
+    expect_false(report$privacy$formal_privacy_guarantee)
+
+})
+
+
+###### 7.6. Structural Constraint Reporting ####
+
+test_that("Public reports reflect final structural validation", {
+
+    result = public_reporting_test_result()
+
+    report = anonymiser_report(result)
+
+    expect_identical(
+
+        report$constraints$status,
+
+        result$generation$constraints$status
+
+    )
+
+    expect_identical(
+
+        report$constraints$final_structure_validated,
+
+        isTRUE(
+            result$metadata$final_structure_validated
+        )
+
+    )
+
+    expect_identical(
+
+        report$constraints$final_structure_complete,
+
+        isTRUE(
+            result$metadata$final_structure_complete
+        )
+
+    )
+
+})
+
+
+###### 7.7. Warning Reporting ####
+
+test_that("Public warning reports reflect stored diagnostics", {
+
+    result = public_reporting_test_result()
+
+    report = anonymiser_report(result)
+
+    expect_equal(
+
+        report$warnings$total,
+
+        length(result$warnings)
+
+    )
+
+    expect_equal(
+
+        sum(report$warnings$severity),
+
+        length(result$warnings)
+
+    )
+
+    expect_true(report$warnings$local_only)
+
+})
+
+
+###### 7.8. Planning Report ####
+
+test_that("Planning reports distinguish requested and returned observations", {
+
+    result = anonymise(
+
+        data = public_reporting_test_data(),
+
+        n = 100L,
+
+        generate = FALSE,
+
+        warn = FALSE
+
+    )
+
+    report = anonymiser_report(result)
+
+    expect_equal(report$generation$n_requested, 100L)
+
+    expect_equal(report$generation$n_returned, 0L)
+
+    expect_equal(report$generation$p_returned, 0L)
+
+    expect_false(report$generation$data_available)
+
+    expect_false(report$generation$complete)
+
+    expect_false(report$export_authorised)
+
+})
+
+
+#### 8. Integrated S3 Summary ####
+
+###### 8.1. Summary Architecture Compatibility ####
+
+test_that("Integrated summaries preserve the established S3 architecture", {
+
+    result = public_reporting_test_result()
+
+    result_summary = summary(result)
+
+    expect_s3_class(
+
+        result_summary,
+
+        "summary.anonymiser"
+
+    )
+
+    expect_length(
+
+        names(result_summary),
+
+        9L
+
+    )
+
+    expect_identical(
+
+        names(result_summary),
+
+        c(
+
+            "overview",
+
+            "dimensions",
+
+            "selection",
+
+            "types",
+
+            "configuration",
+
+            "generation",
+
+            "utility",
+
+            "privacy",
+
+            "warnings"
+
+        )
+
+    )
+
+})
+
+
+###### 8.2. Summary Report Access ####
+
+test_that("Anonymiser objects and their summaries expose identical public reports", {
+
+    result = public_reporting_test_result()
+
+    result_summary = summary(result)
+
+    expect_identical(
+
+        anonymiser_report(result_summary),
+
+        anonymiser_report(result)
+
+    )
+
+    expect_identical(
+
+        attr(
+
+            result_summary,
+
+            "public_report"
+
+        ),
+
+        anonymiser_report(result)
+
+    )
+
+})
+
+
+###### 8.3. Summary Diagnostic Boundaries ####
+
+test_that("Summary reports do not retain the returned dataset", {
+
+    result = public_reporting_test_result()
+
+    result_summary = summary(result)
+
+    report = anonymiser_report(result_summary)
+
+    expect_null(report$data)
+
+    expect_false(report$export_authorised)
+
+    expect_false(
+
+        report$privacy$formal_privacy_guarantee
+
+    )
+
+    expect_true(report$local_only)
+
+})
+
+
+#### 9. Integrated S3 Printing ####
+
+###### 9.1. Public Result Printing ####
+
+test_that("Public printing includes the integrated assessment", {
+
+    result = public_reporting_test_result()
+
+    output = capture.output(
+
+        print(result)
+
+    )
+
+    expect_true(
+
+        any(grepl(
+            "Integrated Assessment",
+            output,
+            fixed = TRUE
+        ))
+
+    )
+
+    expect_true(
+
+        any(grepl(
+            "Statistical utility:",
+            output,
+            fixed = TRUE
+        ))
+
+    )
+
+    expect_true(
+
+        any(grepl(
+            "Privacy assessment:",
+            output,
+            fixed = TRUE
+        ))
+
+    )
+
+    expect_true(
+
+        any(grepl(
+            "External disclosure is not authorised.",
+            output,
+            fixed = TRUE
+        ))
+
+    )
+
+})
+
+
+###### 9.2. Detailed Summary Printing ####
+
+test_that("Detailed summary printing includes variable handling information", {
+
+    result = public_reporting_test_result()
+
+    result_summary = summary(result)
+
+    output = capture.output(
+
+        print(
+
+            result_summary,
+
+            details = TRUE
+
+        )
+
+    )
+
+    expect_true(
+
+        any(grepl(
+            "Returned Variables",
+            output,
+            fixed = TRUE
+        ))
+
+    )
+
+    expect_true(
+
+        any(grepl(
+            "Final structural validation:",
+            output,
+            fixed = TRUE
+        ))
+
+    )
+
+    expect_true(
+
+        any(grepl(
+            "Disclosure warnings:",
+            output,
+            fixed = TRUE
+        ))
+
+    )
+
+})
+
+
+###### 9.3. Compact Summary Printing ####
+
+test_that("Compact summaries retain assessment status without detailed variable reporting", {
+
+    result = public_reporting_test_result()
+
+    result_summary = summary(result)
+
+    output = capture.output(
+
+        print(
+
+            result_summary,
+
+            details = FALSE
+
+        )
+
+    )
+
+    expect_true(
+
+        any(grepl(
+            "Integrated Assessment",
+            output,
+            fixed = TRUE
+        ))
+
+    )
+
+    expect_false(
+
+        any(trimws(output) == "Returned Variables")
+
+    )
+
+    expect_true(
+
+        any(grepl(
+            "External disclosure is not authorised.",
+            output,
+            fixed = TRUE
+        ))
+
+    )
+
+})
+
+
+###### 9.4. Invisible Print Results ####
+
+test_that("Integrated print methods return their original objects invisibly", {
+
+    result = public_reporting_test_result()
+
+    result_summary = summary(result)
+
+    invisible(
+
+        capture.output({
+
+            printed_result = withVisible(
+                print(result)
+            )
+
+        })
+
+    )
+
+    invisible(
+
+        capture.output({
+
+            printed_summary = withVisible(
+                print(result_summary)
+            )
+
+        })
+
+    )
+
+    expect_identical(
+
+        printed_result$value,
+
+        result
+
+    )
+
+    expect_false(printed_result$visible)
+
+    expect_identical(
+
+        printed_summary$value,
+
+        result_summary
+
+    )
+
+    expect_false(printed_summary$visible)
+
+})
+
+
+#### 10. Reporting Integrity ####
+
+###### 10.1. Result Object Preservation ####
+
+test_that("Accessors and reporting do not modify the original result", {
+
+    result = public_reporting_test_result()
+
+    original = serialize(
+        result,
+        connection = NULL
+    )
+
+    anonymised_data(result)
+
+    anonymiser_report(result)
+
+    result_summary = summary(result)
+
+    invisible(
+
+        capture.output(
+            print(result)
+        )
+
+    )
+
+    invisible(
+
+        capture.output(
+            print(result_summary)
+        )
+
+    )
+
+    expect_identical(
+
+        serialize(
+            result,
+            connection = NULL
+        ),
+
+        original
+
+    )
+
+})
+
+
+###### 10.2. Random Seed Preservation ####
+
+test_that("Integrated reporting does not alter the random number generator state", {
+
+    result = public_reporting_test_result()
+
+    set.seed(123)
+
+    original_seed = .Random.seed
+
+    anonymised_data(result)
+
+    anonymiser_report(result)
+
+    result_summary = summary(result)
+
+    invisible(
+
+        capture.output(
+            print(result)
+        )
+
+    )
+
+    invisible(
+
+        capture.output(
+            print(result_summary)
+        )
+
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_seed
+
+    )
+
+})
+
+
+###### 10.3. Summary Serialisation ####
+
+test_that("Integrated public reports survive summary serialisation", {
+
+    result = public_reporting_test_result()
+
+    result_summary = summary(result)
+
+    restored = unserialize(
+
+        serialize(
+
+            result_summary,
+
+            connection = NULL
+
+        )
+
+    )
+
+    expect_identical(
+
+        restored,
+
+        result_summary
+
+    )
+
+    expect_identical(
+
+        anonymiser_report(restored),
+
+        anonymiser_report(result)
+
+    )
+
+})
