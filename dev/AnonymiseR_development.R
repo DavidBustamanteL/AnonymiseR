@@ -12675,6 +12675,155 @@ help(
 devtools::test(filter = "anonymise")
 
 
+###### 11.29. End-to-End Integration Dataset ####
+
+integration_index = seq_len(180L)
+
+integration_age = 20L + as.integer(
+
+    (integration_index * 7L) %% 45L
+
+)
+
+integration_data = data.frame(
+
+    age = integration_age,
+
+    income = 1500.5 +
+
+        65 * integration_age +
+
+        ((integration_index * 137L) %% 800L) / 10,
+
+    employed = integration_index %% 5L != 0L,
+
+    hours = as.integer(
+
+        ifelse(
+
+            integration_index %% 5L != 0L,
+
+            20L + (integration_index * 11L) %% 25L,
+
+            0L
+
+        )
+
+    ),
+
+    group = factor(
+
+        rep(
+
+            c("A", "B", "C"),
+
+            length.out = length(integration_index)
+
+        )
+
+    )
+
+)
+
+
+###### 11.30. Complete Public Integration Workflow ####
+
+integration_result = anonymise(
+
+    data = integration_data,
+
+    method = "auto",
+
+    generate = TRUE,
+
+    n = 250L,
+
+    assess_utility = TRUE,
+
+    assess_privacy = TRUE,
+
+    quasi_identifiers = c(
+
+        "age",
+
+        "group"
+
+    ),
+
+    sensitive = "income",
+
+    seed = 123,
+
+    warn = FALSE
+
+)
+
+
+###### 11.31. Integrated Dataset Retrieval ####
+
+integration_synthetic = anonymised_data(
+
+    integration_result
+
+)
+
+head(integration_synthetic)
+
+dim(integration_synthetic)
+
+
+###### 11.32. Integrated Result Printing ####
+
+print(integration_result)
+
+
+###### 11.33. Integrated Structured Summary ####
+
+integration_summary = summary(
+
+    integration_result
+
+)
+
+integration_summary
+
+
+###### 11.34. Integrated Processing Report ####
+
+integration_report = anonymiser_report(
+
+    integration_result
+
+)
+
+integration_report
+
+
+###### 11.35. Integrated Result Architecture ####
+
+integration_result$metadata$result_architecture
+
+
+###### 11.36. Integrated Diagnostic Boundaries ####
+
+integration_report$generation$complete
+
+integration_report$utility$complete
+
+integration_report$privacy$complete
+
+integration_report$privacy$risk_level
+
+integration_report$privacy$release_status
+
+integration_report$export_authorised
+
+
+###### 11.37. Automated End-to-End Integration Tests ####
+
+devtools::test(filter = "anonymise")
+
+
 #### 12. Package Validation ####
 
 devtools::document()

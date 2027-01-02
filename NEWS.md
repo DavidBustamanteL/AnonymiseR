@@ -1568,3 +1568,30 @@
 * Maintained explicit boundaries between synthetic generation and external disclosure authorisation.
 * Introduced no additional public arguments or runtime dependencies.
 * Full test suite: 6,986 passing tests.
+
+
+### Stage 20C.8. End-to-End Integration Testing
+
+* Completed Stage 20C and the complete Stage 20 public integration framework:
+* Validated the complete public synthetic generation workflow.
+* Validated fully and partially synthetic dataset generation.
+* Validated mixed-type generation and variable storage class compatibility.
+* Validated combined synthetic, preserved, transformed and excluded variable handling.
+* Validated integrated joint missingness generation.
+* Validated variable-specific and conditional structural constraint enforcement.
+* Validated compositional generation and compositional total enforcement.
+* Validated automatic statistical utility assessment.
+* Validated optional EconR analytical and econometric utility assessment.
+* Validated integrated disclosure-risk assessment.
+* Validated incomplete generation and disabled assessment behaviour.
+* Validated disclosure restrictions for preserved identifiers.
+* Validated public dataset access and integrated diagnostic reporting.
+* Validated S3 result and summary architecture compatibility.
+* Validated integrated printing and summary methods.
+* Validated original dataset preservation.
+* Validated end-to-end random seed reproducibility.
+* Validated external random-number generator state preservation.
+* Validated complete result serialisation and restoration.
+* Maintained explicit boundaries between synthetic generation and external disclosure authorisation.
+* Introduced no additional public arguments or runtime dependencies.
+* Full test suite: 7,145 passing tests.

@@ -19871,3 +19871,1767 @@ test_that("The public interface provides compatible generation and reporting acc
     )
 
 })
+
+
+#### 69. End-to-End Public Integration ####
+
+###### 69.1. Integration Test Dataset ####
+
+public_integration_test_data = function() {
+
+    index = seq_len(180L)
+
+    age = 20L + as.integer(
+        (index * 7L) %% 45L
+    )
+
+    employed = index %% 5L != 0L
+
+    data.frame(
+
+        age = age,
+
+        income = 1500.5 +
+
+            65 * age +
+
+            ((index * 137L) %% 800L) / 10,
+
+        employed = employed,
+
+        hours = as.integer(
+
+            ifelse(
+
+                employed,
+
+                20L + (index * 11L) %% 25L,
+
+                0L
+
+            )
+
+        ),
+
+        group = factor(
+
+            rep(
+
+                c("A", "B", "C"),
+
+                length.out = length(index)
+
+            )
+
+        )
+
+    )
+}
+
+
+###### 69.2. Complete Synthetic Generation Workflow ####
+
+test_that("The complete public workflow generates and assesses mixed-type datasets", {
+
+    data = public_integration_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        method = "auto",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        seed = 123,
+
+        quasi_identifiers = c("age", "group"),
+
+        sensitive = "income",
+
+        warn = FALSE
+
+    )
+
+    synthetic = anonymised_data(result)
+
+    report = anonymiser_report(result)
+
+    expect_s3_class(result, "anonymiser")
+
+    expect_s3_class(synthetic, "data.frame")
+
+    expect_equal(nrow(synthetic), 250L)
+
+    expect_equal(ncol(synthetic), ncol(data))
+
+    expect_identical(
+
+        names(synthetic),
+
+        names(data)
+
+    )
+
+    expect_identical(
+
+        result$generation$status,
+
+        "generated"
+
+    )
+
+    expect_true(result$metadata$generation_complete)
+
+    expect_true(report$generation$complete)
+
+    expect_true(result$utility$requested)
+
+    expect_true(result$privacy$requested)
+
+    expect_true(
+
+        result$metadata$result_architecture$retention$valid
+
+    )
+
+    expect_false(
+
+        report$selection$original_information_retained
+
+    )
+
+    expect_false(report$export_authorised)
+
+    expect_false(result$metadata$export_eligible)
+
+})
+
+
+###### 69.3. Mixed-Type Output Compatibility ####
+
+test_that("The public workflow preserves supported variable storage classes", {
+
+    data = public_integration_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        seed = 123,
+
+        assess_utility = FALSE,
+
+        assess_privacy = FALSE,
+
+        warn = FALSE
+
+    )
+
+    synthetic = anonymised_data(result)
+
+    expect_true(is.numeric(synthetic$age))
+
+    expect_true(is.numeric(synthetic$income))
+
+    expect_true(is.logical(synthetic$employed))
+
+    expect_true(is.numeric(synthetic$hours))
+
+    expect_true(is.factor(synthetic$group))
+
+    expect_true(
+
+        all(
+
+            synthetic$age == round(synthetic$age),
+
+            na.rm = TRUE
+
+        )
+
+    )
+
+    expect_true(
+
+        all(
+
+            synthetic$hours == round(synthetic$hours),
+
+            na.rm = TRUE
+
+        )
+
+    )
+
+    expect_identical(
+
+        levels(synthetic$group),
+
+        levels(data$group)
+
+    )
+
+})
+
+
+###### 69.4. Selective Anonymisation Workflow ####
+
+test_that("Selective generation integrates synthetic and preserved variables", {
+
+    data = public_integration_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        variables = c(
+            "age",
+            "income",
+            "employed",
+            "hours"
+        ),
+
+        preserve = "group",
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = nrow(data),
+
+        seed = 123,
+
+        assess_utility = FALSE,
+
+        assess_privacy = FALSE,
+
+        warn = FALSE
+
+    )
+
+    synthetic = anonymised_data(result)
+
+    report = anonymiser_report(result)
+
+    expect_equal(nrow(synthetic), nrow(data))
+
+    expect_equal(ncol(synthetic), ncol(data))
+
+    expect_equal(
+
+        report$selection$synthetic_returned,
+
+        4L
+
+    )
+
+    expect_equal(
+
+        report$selection$preserved_returned,
+
+        1L
+
+    )
+
+    expect_true(
+
+        report$selection$partially_synthetic
+
+    )
+
+    expect_false(
+
+        report$selection$fully_synthetic
+
+    )
+
+    expect_true(
+
+        report$selection$original_information_retained
+
+    )
+
+    expect_true(
+
+        all(synthetic$group %in% data$group)
+
+    )
+
+    expect_false(report$export_authorised)
+
+})
+
+
+###### 69.5. Combined Variable Handling Workflow ####
+
+test_that("Synthetic generation integrates preserved, transformed and excluded variables", {
+
+    data = public_integration_test_data()
+
+    data$id = seq_len(nrow(data))
+
+    result = anonymise(
+
+        data = data,
+
+        variables = c(
+            "income",
+            "employed",
+            "hours"
+        ),
+
+        preserve = "group",
+
+        exclude = "id",
+
+        transform = list(
+
+            age = list(
+
+                method = "round",
+
+                digits = -1
+
+            )
+
+        ),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = nrow(data),
+
+        seed = 123,
+
+        assess_utility = FALSE,
+
+        assess_privacy = FALSE,
+
+        warn = FALSE
+
+    )
+
+    synthetic = anonymised_data(result)
+
+    report = anonymiser_report(result)
+
+    expect_equal(nrow(synthetic), nrow(data))
+
+    expect_equal(ncol(synthetic), 5L)
+
+    expect_false("id" %in% names(synthetic))
+
+    expect_setequal(
+
+        names(synthetic),
+
+        c(
+
+            "age",
+
+            "income",
+
+            "employed",
+
+            "hours",
+
+            "group"
+
+        )
+
+    )
+
+    expect_equal(
+
+        report$selection$synthetic_returned,
+
+        3L
+
+    )
+
+    expect_equal(
+
+        report$selection$preserved_returned,
+
+        1L
+
+    )
+
+    expect_equal(
+
+        report$selection$transformed_returned,
+
+        1L
+
+    )
+
+    expect_equal(
+
+        report$selection$excluded_requested,
+
+        1L
+
+    )
+
+    expect_true(
+
+        all(
+
+            synthetic$age %in%
+
+                round(data$age, digits = -1)
+
+        )
+
+    )
+
+    expect_true(
+
+        report$selection$original_information_retained
+
+    )
+
+    expect_false(report$export_authorised)
+
+})
+
+
+###### 69.6. Integrated Missingness Workflow ####
+
+test_that("Public synthetic generation integrates joint missingness generation", {
+
+    data = public_integration_test_data()
+
+    missing_rows = seq(
+
+        from = 5L,
+
+        to = nrow(data),
+
+        by = 5L
+
+    )
+
+    data$income[missing_rows] = NA_real_
+
+    data$hours[missing_rows] = NA_integer_
+
+    result = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        missing = "preserve",
+
+        missing_method = "joint",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        seed = 123,
+
+        assess_utility = TRUE,
+
+        assess_privacy = FALSE,
+
+        warn = FALSE
+
+    )
+
+    synthetic = anonymised_data(result)
+
+    report = anonymiser_report(result)
+
+    expect_s3_class(synthetic, "data.frame")
+
+    expect_equal(nrow(synthetic), 250L)
+
+    expect_true(anyNA(synthetic$income))
+
+    expect_true(anyNA(synthetic$hours))
+
+    expect_true(
+
+        any(!is.na(synthetic$income))
+
+    )
+
+    expect_true(
+
+        any(!is.na(synthetic$hours))
+
+    )
+
+    expect_true(report$generation$complete)
+
+    expect_true(result$utility$requested)
+
+    expect_false(report$privacy$performed)
+
+    expect_false(report$export_authorised)
+
+})
+
+
+###### 69.7. Integrated Structural Constraint Workflow ####
+
+test_that("The public workflow enforces variable-specific and conditional structural constraints", {
+
+    data = public_integration_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        constraints = list(
+
+            hours = list(
+
+                min = 0,
+
+                max = 60,
+
+                integer = TRUE
+
+            )
+
+        ),
+
+        constraint_rules = list(
+
+            unemployment_hours = list(
+
+                type = "conditional",
+
+                when = "employed",
+
+                equals = FALSE,
+
+                target = "hours",
+
+                value = 0L,
+
+                repair = TRUE
+
+            )
+
+        ),
+
+        constraint_config = list(
+
+            max_batches = 15L,
+
+            batch_factor = 2,
+
+            on_failure = "error"
+
+        ),
+
+        seed = 123,
+
+        assess_utility = TRUE,
+
+        assess_privacy = FALSE,
+
+        warn = FALSE
+
+    )
+
+    synthetic = anonymised_data(result)
+
+    report = anonymiser_report(result)
+
+    expect_s3_class(synthetic, "data.frame")
+
+    expect_equal(nrow(synthetic), 250L)
+
+    expect_true(
+
+        all(synthetic$hours >= 0)
+
+    )
+
+    expect_true(
+
+        all(synthetic$hours <= 60)
+
+    )
+
+    expect_true(
+
+        all(
+
+            synthetic$hours ==
+
+                round(synthetic$hours)
+
+        )
+
+    )
+
+    expect_true(
+
+        any(!synthetic$employed)
+
+    )
+
+    expect_true(
+
+        all(
+
+            synthetic$hours[
+                !synthetic$employed
+            ] == 0
+
+        )
+
+    )
+
+    expect_true(report$generation$complete)
+
+    expect_true(report$constraints$performed)
+
+    expect_true(
+
+        report$constraints$final_structure_validated
+
+    )
+
+    expect_false(report$export_authorised)
+
+})
+
+
+###### 69.8. Compositional Generation Workflow ####
+
+test_that("The public workflow generates valid compositional datasets", {
+
+    index = seq_len(180L)
+
+    housing = 0.30 +
+
+        ((index * 7L) %% 20L) / 100
+
+    food = 0.20 +
+
+        ((index * 11L) %% 10L) / 100
+
+    transport = 0.10 +
+
+        ((index * 13L) %% 10L) / 100
+
+    data = data.frame(
+
+        housing = housing,
+
+        food = food,
+
+        transport = transport,
+
+        other = 1 - housing - food - transport
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        compositions = list(
+
+            expenditure = c(
+
+                "housing",
+
+                "food",
+
+                "transport",
+
+                "other"
+
+            )
+
+        ),
+
+        totals = 1,
+
+        constraint_rules = list(
+
+            expenditure_total = list(
+
+                type = "sum",
+
+                components = c(
+
+                    "housing",
+
+                    "food",
+
+                    "transport",
+
+                    "other"
+
+                ),
+
+                total = 1,
+
+                tolerance = 1e-8
+
+            )
+
+        ),
+
+        seed = 123,
+
+        assess_utility = TRUE,
+
+        assess_privacy = TRUE,
+
+        warn = FALSE
+
+    )
+
+    synthetic = anonymised_data(result)
+
+    report = anonymiser_report(result)
+
+    expect_s3_class(synthetic, "data.frame")
+
+    expect_equal(nrow(synthetic), 250L)
+
+    expect_equal(ncol(synthetic), 4L)
+
+    expect_false(anyNA(synthetic))
+
+    expect_true(
+
+        all(as.matrix(synthetic) >= 0)
+
+    )
+
+    expect_true(
+
+        all(as.matrix(synthetic) <= 1)
+
+    )
+
+    expect_equal(
+
+        rowSums(synthetic),
+
+        rep(1, 250L),
+
+        tolerance = 1e-8
+
+    )
+
+    expect_true(report$generation$complete)
+
+    expect_true(
+
+        report$constraints$final_structure_validated
+
+    )
+
+    expect_false(report$export_authorised)
+
+})
+
+
+###### 69.9. Integrated Statistical Utility Assessment ####
+
+test_that("Statistical utility assessment is connected to the returned synthetic dataset", {
+
+    data = public_integration_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        assess_utility = TRUE,
+
+        utility_variables = c(
+
+            "age",
+
+            "income"
+
+        ),
+
+        utility_allow_partial = TRUE,
+
+        assess_privacy = FALSE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    report = anonymiser_report(result)
+
+    expect_true(result$utility$requested)
+
+    expect_true(report$utility$performed)
+
+    expect_identical(
+
+        report$utility$status,
+
+        result$utility$status
+
+    )
+
+    expect_identical(
+
+        report$utility$complete,
+
+        isTRUE(
+
+            result$metadata$utility_assessment_complete
+
+        )
+
+    )
+
+    expect_identical(
+
+        report$utility$score_available,
+
+        isTRUE(
+
+            result$metadata$utility_score_available
+
+        )
+
+    )
+
+    if (report$utility$score_available) {
+
+        expect_true(
+
+            is.finite(report$utility$score)
+
+        )
+
+    }
+
+    expect_false(
+
+        report$utility$disclosure_protection_established
+
+    )
+
+    expect_false(report$export_authorised)
+
+})
+
+
+###### 69.10. Integrated Analytical Utility Assessment ####
+
+test_that("Public generation integrates optional EconR analytical utility assessment", {
+
+    data = public_integration_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        assess_utility = TRUE,
+
+        utility_models = list(
+
+            income_lm = list(
+
+                formula = income ~ age,
+
+                model = "lm"
+
+            )
+
+        ),
+
+        assess_privacy = FALSE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    report = anonymiser_report(result)
+
+    expect_true(report$generation$complete)
+
+    expect_true(report$analytical$requested)
+
+    expect_equal(
+
+        report$analytical$models_requested,
+
+        1L
+
+    )
+
+    expect_identical(
+
+        report$analytical$backend,
+
+        "EconR"
+
+    )
+
+    if (
+
+        isTRUE(
+
+            result$utility$analytical$backend_available
+
+        )
+
+    ) {
+
+        expect_true(report$analytical$performed)
+
+        expect_equal(
+
+            report$analytical$models_compared,
+
+            1L
+
+        )
+
+    } else {
+
+        expect_false(report$analytical$complete)
+
+        expect_equal(
+
+            report$analytical$models_compared,
+
+            0L
+
+        )
+
+    }
+
+    expect_true(
+
+        result$metadata$result_architecture$retention$valid
+
+    )
+
+    expect_null(result$generation$models)
+
+    expect_false(
+
+        report$analytical$disclosure_protection_established
+
+    )
+
+    expect_false(report$export_authorised)
+
+})
+
+
+###### 69.11. Integrated Disclosure-Risk Assessment ####
+
+test_that("Public generation integrates disclosure diagnostics without authorising release", {
+
+    data = public_integration_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        assess_utility = TRUE,
+
+        assess_privacy = TRUE,
+
+        quasi_identifiers = c(
+
+            "age",
+
+            "group"
+
+        ),
+
+        sensitive = "income",
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    report = anonymiser_report(result)
+
+    expect_true(result$privacy$requested)
+
+    expect_true(report$privacy$performed)
+
+    expect_identical(
+
+        report$privacy$status,
+
+        result$privacy$status
+
+    )
+
+    expect_identical(
+
+        report$privacy$risk_level,
+
+        result$metadata$privacy_risk_level
+
+    )
+
+    expect_identical(
+
+        report$privacy$release_status,
+
+        result$metadata$release_status
+
+    )
+
+    expect_identical(
+
+        report$privacy$complete,
+
+        isTRUE(
+
+            result$metadata$privacy_assessment_complete
+
+        )
+
+    )
+
+    expect_equal(
+
+        report$warnings$total,
+
+        length(result$warnings)
+
+    )
+
+    expect_false(
+
+        report$privacy$formal_privacy_guarantee
+
+    )
+
+    expect_false(report$privacy$export_authorised)
+
+    expect_false(result$metadata$export_eligible)
+
+})
+
+
+###### 69.12. Incomplete Generation and Assessment ####
+
+test_that("Incomplete generation cannot be represented as a complete synthetic workflow", {
+
+    data = data.frame(
+
+        id = seq_len(180L),
+
+        income = public_integration_test_data()$income
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        assess_utility = TRUE,
+
+        utility_allow_partial = TRUE,
+
+        assess_privacy = TRUE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    report = anonymiser_report(result)
+
+    expect_s3_class(result, "anonymiser")
+
+    expect_false(
+
+        "id" %in% names(result$data)
+
+    )
+
+    expect_false(report$generation$complete)
+
+    expect_false(result$metadata$generation_complete)
+
+    expect_false(
+
+        result$metadata$result_architecture$
+            generation_complete
+
+    )
+
+    expect_false(report$export_authorised)
+
+    expect_false(result$metadata$export_eligible)
+
+})
+
+
+###### 69.13. Preserved Identifier Disclosure Diagnostics ####
+
+test_that("Preserved identifiers remain subject to disclosure restrictions", {
+
+    data = public_integration_test_data()
+
+    data$id = seq_len(nrow(data))
+
+    result = anonymise(
+
+        data = data,
+
+        preserve = "id",
+
+        generate = FALSE,
+
+        warn = FALSE
+
+    )
+
+    report = anonymiser_report(result)
+
+    expect_true(
+
+        "id" %in% result$selection$preserve
+
+    )
+
+    expect_true(
+
+        "ANON-P105" %in%
+
+            result$privacy$table$code
+
+    )
+
+    expect_true(report$warnings$total > 0L)
+
+    expect_false(report$generation$data_available)
+
+    expect_false(report$privacy$complete)
+
+    expect_false(report$export_authorised)
+
+    expect_false(result$metadata$export_eligible)
+
+})
+
+
+###### 69.14. Disabled Assessment Workflow ####
+
+test_that("Disabled assessments preserve generation results without implying privacy protection", {
+
+    data = public_integration_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        assess_utility = FALSE,
+
+        assess_privacy = FALSE,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    report = anonymiser_report(result)
+
+    expect_true(report$generation$complete)
+
+    expect_equal(
+
+        nrow(anonymised_data(result)),
+
+        250L
+
+    )
+
+    expect_false(report$utility$performed)
+
+    expect_false(report$utility$complete)
+
+    expect_false(report$utility$score_available)
+
+    expect_false(report$analytical$performed)
+
+    expect_false(report$privacy$performed)
+
+    expect_false(report$privacy$complete)
+
+    expect_false(report$export_authorised)
+
+})
+
+
+###### 69.15. End-to-End Result Architecture ####
+
+test_that("The complete public workflow produces consistent result and summary architectures", {
+
+    data = public_integration_test_data()
+
+    result = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        seed = 123,
+
+        assess_utility = TRUE,
+
+        assess_privacy = TRUE,
+
+        warn = FALSE
+
+    )
+
+    result_summary = summary(result)
+
+    report = anonymiser_report(result)
+
+    architecture = result$metadata$result_architecture
+
+    expect_s3_class(result, "anonymiser")
+
+    expect_s3_class(
+
+        result_summary,
+
+        "summary.anonymiser"
+
+    )
+
+    expect_length(names(result), 10L)
+
+    expect_length(names(result_summary), 9L)
+
+    expect_identical(
+
+        names(result),
+
+        AnonymiseR:::.anon_public_result_components()
+
+    )
+
+    expect_identical(
+
+        report,
+
+        anonymiser_report(result_summary)
+
+    )
+
+    expect_identical(
+
+        architecture$returned_variables,
+
+        names(anonymised_data(result))
+
+    )
+
+    expect_equal(
+
+        architecture$n_returned,
+
+        nrow(anonymised_data(result))
+
+    )
+
+    expect_equal(
+
+        architecture$p_returned,
+
+        ncol(anonymised_data(result))
+
+    )
+
+    expect_true(architecture$retention$valid)
+
+    expect_true(architecture$diagnostics_local_only)
+
+    expect_false(architecture$complete_object_shareable)
+
+    expect_false(architecture$export_authorised)
+
+})
+
+
+###### 69.16. Integrated Printing and Summary Workflow ####
+
+test_that("Generated datasets support integrated printing and summary reporting", {
+
+    result = anonymise(
+
+        data = public_integration_test_data(),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        seed = 123,
+
+        assess_utility = FALSE,
+
+        assess_privacy = FALSE,
+
+        warn = FALSE
+
+    )
+
+    result_summary = summary(result)
+
+    result_output = capture.output(
+
+        print(result)
+
+    )
+
+    summary_output = capture.output(
+
+        print(
+
+            result_summary,
+
+            details = TRUE,
+
+            max_warnings = 5L
+
+        )
+
+    )
+
+    expect_true(
+
+        any(
+
+            grepl(
+
+                "Integrated Assessment",
+
+                result_output,
+
+                fixed = TRUE
+
+            )
+
+        )
+
+    )
+
+    expect_true(
+
+        any(
+
+            grepl(
+
+                "Returned Variables",
+
+                summary_output,
+
+                fixed = TRUE
+
+            )
+
+        )
+
+    )
+
+    expect_true(
+
+        any(
+
+            grepl(
+
+                "External disclosure is not authorised.",
+
+                result_output,
+
+                fixed = TRUE
+
+            )
+
+        )
+
+    )
+
+    expect_true(
+
+        any(
+
+            grepl(
+
+                "External disclosure is not authorised.",
+
+                summary_output,
+
+                fixed = TRUE
+
+            )
+
+        )
+
+    )
+
+})
+
+
+###### 69.17. Original Dataset Preservation ####
+
+test_that("The complete synthetic generation workflow does not modify the original dataset", {
+
+    data = public_integration_test_data()
+
+    original = serialize(
+
+        data,
+
+        connection = NULL
+
+    )
+
+    result = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        seed = 123,
+
+        assess_utility = TRUE,
+
+        assess_privacy = TRUE,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        serialize(
+
+            data,
+
+            connection = NULL
+
+        ),
+
+        original
+
+    )
+
+    expect_true(
+
+        result$metadata$result_architecture$
+            retention$source_copy_checked
+
+    )
+
+    expect_true(
+
+        result$metadata$result_architecture$
+            retention$valid
+
+    )
+
+    expect_null(result$generation$models)
+
+})
+
+
+###### 69.18. End-to-End Reproducibility ####
+
+test_that("Identical public generation configurations produce reproducible synthetic datasets", {
+
+    data = public_integration_test_data()
+
+    result_first = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        seed = 123,
+
+        assess_utility = TRUE,
+
+        assess_privacy = FALSE,
+
+        warn = FALSE
+
+    )
+
+    result_second = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        seed = 123,
+
+        assess_utility = TRUE,
+
+        assess_privacy = FALSE,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        anonymised_data(result_first),
+
+        anonymised_data(result_second)
+
+    )
+
+    expect_identical(
+
+        result_first$generation$status,
+
+        result_second$generation$status
+
+    )
+
+    expect_identical(
+
+        anonymiser_report(result_first),
+
+        anonymiser_report(result_second)
+
+    )
+
+    expect_true(
+
+        result_first$metadata$result_architecture$
+            reproducibility_available
+
+    )
+
+    expect_true(
+
+        result_second$metadata$result_architecture$
+            reproducibility_available
+
+    )
+
+})
+
+
+###### 69.19. Random Number Generator Preservation ####
+
+test_that("Seeded end-to-end generation preserves the external random number generator state", {
+
+    data = public_integration_test_data()
+
+    set.seed(2027)
+
+    original_seed = .Random.seed
+
+    original_kind = RNGkind()
+
+    result = anonymise(
+
+        data = data,
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        seed = 123,
+
+        assess_utility = TRUE,
+
+        assess_privacy = TRUE,
+
+        warn = FALSE
+
+    )
+
+    expect_identical(
+
+        .Random.seed,
+
+        original_seed
+
+    )
+
+    expect_identical(
+
+        RNGkind(),
+
+        original_kind
+
+    )
+
+    expect_true(
+
+        result$metadata$result_architecture$
+            reproducibility_available
+
+    )
+
+})
+
+
+###### 69.20. End-to-End Serialisation ####
+
+test_that("Complete public results remain usable after serialisation and restoration", {
+
+    result = anonymise(
+
+        data = public_integration_test_data(),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 250L,
+
+        seed = 123,
+
+        assess_utility = TRUE,
+
+        assess_privacy = TRUE,
+
+        warn = FALSE
+
+    )
+
+    restored = unserialize(
+
+        serialize(
+
+            result,
+
+            connection = NULL
+
+        )
+
+    )
+
+    expect_s3_class(restored, "anonymiser")
+
+    expect_identical(restored, result)
+
+    expect_identical(
+
+        anonymised_data(restored),
+
+        anonymised_data(result)
+
+    )
+
+    expect_identical(
+
+        anonymiser_report(restored),
+
+        anonymiser_report(result)
+
+    )
+
+    expect_true(
+
+        restored$metadata$result_architecture$
+            retention$valid
+
+    )
+
+    expect_false(
+
+        restored$metadata$result_architecture$
+            export_authorised
+
+    )
+
+})
