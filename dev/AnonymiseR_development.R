@@ -12618,6 +12618,62 @@ identical(
 devtools::test(filter = "public-reporting")
 
 
+###### 11.24. Final Public Interface ####
+
+formals(anonymise)
+
+length(formals(anonymise))
+
+names(formals(anonymise))
+
+
+###### 11.25. Public Namespace ####
+
+getNamespaceExports(
+
+    "AnonymiseR"
+
+)
+
+
+###### 11.26. Public Accessor Interface ####
+
+formals(anonymised_data)
+
+formals(anonymiser_report)
+
+
+###### 11.27. Public Function Documentation ####
+
+help(
+
+    "anonymise",
+
+    package = "AnonymiseR"
+
+)
+
+help(
+
+    "anonymised_data",
+
+    package = "AnonymiseR"
+
+)
+
+help(
+
+    "anonymiser_report",
+
+    package = "AnonymiseR"
+
+)
+
+
+###### 11.28. Automated Public Interface Tests ####
+
+devtools::test(filter = "anonymise")
+
 
 #### 12. Package Validation ####
 

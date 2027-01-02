@@ -266,132 +266,91 @@ utility assessment status, preliminary privacy
 assessment, structured warnings and processing metadata.
 }
 \description{
-Prepare a dataset for privacy-preserving synthetic data
-generation through input validation, selective variable
-handling, statistical type detection and preliminary
-privacy diagnostics.
+Generate fully or partially synthetic datasets through statistical
+type detection, distributional modelling, dependence preservation,
+selective variable handling, missingness generation and structural
+constraint enforcement.
 }
 \details{
-AnonymiseR validates the requested anonymisation specification,
-identifies statistical variable types and constructs a
-preliminary privacy assessment.
+The function integrates statistical utility assessment, optional
+analytical and econometric utility assessment, disclosure-risk
+diagnostics and privacy-utility trade-off evaluation.
 
-Synthetic generation is available through independent,
-Gaussian copula, conditional and complete multivariate
-generation methods where supported.
+Generated datasets are intended for privacy-preserving statistical
+analysis and AI-assisted workflows. Successful synthetic generation
+does not independently establish anonymity or authorise external
+data sharing.
 
-If generate is FALSE, the function returns a planning
-result and the data component is NULL.
+AnonymiseR supports planning and execution of fully or partially
+synthetic data generation workflows.
 
-If variables is NULL, all variables are selected for
-anonymisation unless explicitly preserved, excluded or
-transformed.
+When \code{generate = FALSE}, the function validates the requested
+specification, determines variable handling, identifies statistical
+types and constructs preliminary privacy diagnostics without
+generating synthetic observations.
 
-If variables is supplied, unspecified variables are
-implicitly preserved unless another explicit action
-is assigned.
+When \code{generate = TRUE}, the function executes the supported
+statistical generation pipeline. Requested generation methods are
+distinguished from methods actually executed. Incomplete,
+unavailable and failed generation are explicitly identified.
 
-Selective generation supports preserved-variable alignment,
-conditional generation, variable transformations, replacement
-identifiers and text placeholders.
+Statistical type detection may be overridden using \code{types}.
+Variable-specific statistical generation methods may be specified
+using \code{methods}.
 
-Synthetic missingness generation supports independent,
-joint and conditional missingness mechanisms, including
-coordinated missingness within compositional groups.
+If \code{variables} is NULL, all variables are selected for
+anonymisation unless explicitly preserved, excluded or transformed.
 
-Structural constraints are assessed and enforced according
-to the requested constraint specification. Invalid datasets
-are not returned as successful generation results.
+If \code{variables} is supplied, unspecified variables are
+implicitly preserved unless another explicit action is assigned.
 
-The final assembled dataset is validated for structural
-integrity, variable compatibility, sample size, selection
-completeness, preservation, transformation and applicable
-compositional and structural constraints.
+Preserved variables may retain original observations. Generalisation,
+rounding, clipping and redaction operate on original-derived
+information. Replacement identifiers and text placeholders are
+distinguished from statistically synthetic variables.
 
-Statistical utility is assessed automatically following
-complete or partial synthetic generation unless explicitly
-disabled. Assessment includes univariate statistical
-comparisons, distributional utility, multivariate dependence,
-missingness utility and missingness dependence.
+Missingness generation, structural constraint enforcement,
+compositional generation and final structural validation are
+integrated into the public execution pipeline when applicable.
+Availability depends on the requested configuration and the
+statistical characteristics of the dataset.
 
-Overall statistical utility scores range from zero to 100.
-Complete and partial utility assessments are distinguished,
-and unavailable components are explicitly reported.
+Statistical utility and disclosure-risk assessments are requested
+by default when synthetic generation is executed. Either assessment
+may be disabled independently.
 
-Incomplete, unavailable and failed generation outcomes
-are explicitly identified.
+Analytical and econometric utility assessment is performed when
+supported model specifications are supplied and the optional EconR
+backend is available. Analytical utility is distinguished from
+general statistical utility.
 
-Optional econometric utility assessment compares linear,
-logit and probit models estimated on the original and
-synthetic datasets using the EconR package.
+Partial and unavailable assessments are explicitly identified.
+Utility scores must not be interpreted as measures of anonymity
+or as substitutes for disclosure-risk assessment.
 
-Analytical comparisons include estimated coefficients,
-coefficient directions, standard errors, confidence intervals,
-estimation sample sizes and predictive utility diagnostics.
+Recognised generation strategies, dataset structures and privacy
+frameworks do not necessarily imply that the corresponding
+statistical engines are implemented. Unsupported configurations
+must not be interpreted as successfully executed functionality.
 
-Econometric model failures are handled independently.
-Unavailable models do not prevent successful synthetic
-generation or assessment of other supported models.
+Formal differential privacy is not currently implemented.
+Supplying differential privacy parameters does not establish a
+differential privacy guarantee.
 
-Statistical and econometric utility assessments are reported
-separately. Explicitly supplied econometric models may be
-assessed even when automatic statistical utility is disabled.
+A supplied random seed supports reproducible generation under
+equivalent data, configuration and computational conditions.
 
-Fitted original and synthetic econometric model objects
-are not retained in the public result.
+Setting \code{warn = FALSE} suppresses the emission of structured
+warnings without removing stored privacy diagnostics or changing
+their disclosure implications.
 
-Inference using synthetic data does not replace statistical
-inference using the original dataset.
+The complete anonymiser result is intended for local use.
+The returned dataset may be retrieved using \code{anonymised_data()}.
+Structured processing and assessment information may be retrieved
+using \code{anonymiser_report()}.
 
-Integrated disclosure-risk assessment is performed automatically
-after synthetic generation unless explicitly disabled.
-
-Record-level assessment includes exact and rare record matching,
-duplicate detection, distance to closest record and
-nearest-neighbour distance ratios.
-
-Identity and attribute disclosure assessment includes
-k-anonymity, l-diversity, t-closeness, original-reference
-linkage, attribute concentration and preserved-variable
-disclosure diagnostics.
-
-Independent identifier overlap is evaluated through the
-integrated privacy assessment engine.
-
-Privacy assessment completeness depends on assessment coverage,
-available output variables and explicit privacy role
-specifications. Missing or unavailable assessments are not
-interpreted as favourable privacy outcomes.
-
-Integrated privacy diagnostics are retained for local review
-and do not automatically authorise external data sharing.
-
-Statistical utility, preliminary privacy warnings and
-successful synthetic generation do not constitute a formal
-anonymity guarantee or approval for external disclosure.
-Returned diagnostic objects should remain local.
-
-Statistical utility and privacy risk are assessed independently.
-Previously calculated statistical utility results are integrated
-into the privacy-utility assessment without recalculating the
-underlying statistical comparisons.
-
-Complete statistical utility scores may be evaluated against
-the configured minimum utility threshold. Partial and unavailable
-scores are not interpreted as satisfying that threshold.
-
-Privacy risk takes precedence over statistical utility.
-High statistical utility cannot compensate for disclosure-risk
-threshold exceedances or incomplete privacy assessments.
-No combined privacy-utility score is calculated.
-
-Release recommendations distinguish unacceptable disclosure
-risk, incomplete assessment, additional review requirements
-and mandatory independent manual review.
-
-Release recommendations do not constitute formal anonymity
-guarantees, legal compliance assessments or authorisation
-to share data externally.
+Successful generation, completed assessment and local dataset
+retrieval do not independently authorise external data sharing.
 
 The current development version validates an anonymisation
 specification and constructs a preliminary privacy
@@ -428,24 +387,124 @@ Preliminary privacy warnings do not constitute a formal
 anonymity guarantee or approval for external disclosure.
 Returned diagnostic objects should remain local.
 }
+\section{Statistical Generation}{
+
+The global generation strategy is specified using \code{method}.
+Variable-specific overrides are supplied through \code{methods},
+while statistical type overrides are supplied through \code{types}.
+Compositional groups and their totals are specified using
+\code{compositions} and \code{totals}.
+}
+
+\section{Missingness Generation}{
+
+The requested missing-value handling strategy is controlled by
+\code{missing}. The synthetic missingness generation method and
+conditional predictors are configured independently using
+\code{missing_method} and \code{missing_predictors}.
+}
+
+\section{Structural Constraints}{
+
+Variable-specific restrictions are supplied through
+\code{constraints}. Relationships involving multiple variables
+are supplied through \code{constraint_rules}. Constraint
+enforcement behaviour is configured using \code{constraint_config}.
+}
+
+\section{Statistical Utility}{
+
+Statistical utility assessment is configured through
+\code{assess_utility}, \code{utility_variables},
+\code{utility_weights} and \code{utility_allow_partial}.
+Partial utility scores are distinguished from complete assessments.
+}
+
+\section{Analytical Utility}{
+
+Analytical and econometric comparisons are configured through
+\code{utility_models} and \code{utility_analytical_config}.
+Fitted statistical models are not intended to be retained in
+the public anonymiser result.
+}
+
+\section{Privacy Assessment}{
+
+Automatic disclosure-risk assessment is controlled through
+\code{assess_privacy}. Quasi-identifiers and sensitive variables
+may be identified explicitly using \code{quasi_identifiers}
+and \code{sensitive}.
+
+Record-level, identity and integrated privacy assessment settings
+are supplied through \code{privacy_record_config},
+\code{privacy_identity_config} and \code{privacy_config}.
+
+Privacy diagnostics and release recommendations are intended
+to support informed disclosure decisions and do not establish
+formal anonymity guarantees.
+}
+
+\section{Result Access}{
+
+The generated dataset is available through the data component
+of the returned object or through \code{anonymised_data()}.
+
+The \code{print()}, \code{summary()} and
+\code{anonymiser_report()} functions provide access to processing
+information and assessment results without requiring additional
+statistical generation.
+}
+
 \examples{
 data = data.frame(
-    age = c(25, 30, 45),
-    income = c(20000, 30000, 45000),
-    country = c("Germany", "France", "Spain")
+    age = rep(25:44, 3L),
+    income = seq(
+        20000.5,
+        45000.5,
+        length.out = 60L
+    ),
+    country = rep(
+        c("Germany", "France", "Spain"),
+        each = 20L
+    )
 )
 
+# Construct an anonymisation plan
+plan = anonymise(
+    data = data,
+    preserve = "country",
+    generate = FALSE
+)
+
+plan
+
+# Generate synthetic observations
 result = anonymise(
     data = data,
-    n = 100,
-    preserve = "country",
-    types = list(income = "continuous"),
+    method = "independent",
+    generate = TRUE,
+    n = 100L,
     seed = 123,
-    warn = FALSE
+    assess_utility = FALSE,
+    assess_privacy = FALSE
 )
 
-result$selection$selection
-result$privacy$summary
-result$generation$status
+# Retrieve the dataset locally
+synthetic = anonymised_data(result)
 
+head(synthetic)
+
+# Inspect the generation and assessment results
+print(result)
+
+summary(result)
+
+anonymiser_report(result)
+
+}
+\seealso{
+\code{\link{anonymised_data}},
+\code{\link{anonymiser_report}},
+\code{\link{print.anonymiser}},
+\code{\link{summary.anonymiser}}
 }

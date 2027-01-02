@@ -1548,3 +1548,23 @@
 * Extended the existing public result test suite.
 * Introduced no additional runtime dependencies.
 * Full test suite: 6,947 passing tests.
+
+
+### Stage 20C.7. Public Interface Finalisation
+
+* Finalised the 36-argument public anonymise() interface.
+* Preserved existing public argument names, ordering and default values.
+* Established regression tests for public interface stability and backward compatibility.
+* Updated public documentation to reflect the complete synthetic generation pipeline.
+* Documented statistical generation, selective variable handling, missingness generation and structural constraint integration.
+* Documented statistical and analytical utility assessment configuration.
+* Documented disclosure-risk assessment and privacy-utility trade-off functionality.
+* Clarified planning, generation and automatic assessment behaviour.
+* Clarified the limitations of currently unsupported functionality, including formal differential privacy.
+* Documented public dataset retrieval and diagnostic reporting functions.
+* Updated public function examples to demonstrate planning, generation and result access.
+* Validated public namespace exports and internal implementation boundaries.
+* Preserved independent control of statistical utility and privacy assessments.
+* Maintained explicit boundaries between synthetic generation and external disclosure authorisation.
+* Introduced no additional public arguments or runtime dependencies.
+* Full test suite: 6,986 passing tests.

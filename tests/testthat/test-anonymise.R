@@ -19398,3 +19398,476 @@ test_that("Public result architecture reflects completed assessments without aut
     expect_false(architecture$formal_privacy_guarantee)
 
 })
+
+
+#### 68. Public Interface Finalisation ####
+
+###### 68.1. Stable Public Argument Structure ####
+
+test_that("The final public interface preserves all supported arguments and defaults", {
+
+    expected = as.pairlist(
+
+        alist(
+
+            data = ,
+
+            n = NULL,
+
+            variables = NULL,
+
+            preserve = NULL,
+
+            exclude = NULL,
+
+            transform = NULL,
+
+            types = NULL,
+
+            methods = NULL,
+
+            method = "auto",
+
+            structure = "auto",
+
+            missing = "preserve",
+
+            constraints = NULL,
+
+            privacy = "standard",
+
+            epsilon = NULL,
+
+            delta = NULL,
+
+            seed = NULL,
+
+            warn = TRUE,
+
+            generate = FALSE,
+
+            compositions = list(),
+
+            totals = 1,
+
+            missing_method = "independent",
+
+            missing_predictors = NULL,
+
+            constraint_rules = list(),
+
+            constraint_config = list(),
+
+            assess_utility = TRUE,
+
+            utility_variables = NULL,
+
+            utility_weights = NULL,
+
+            utility_allow_partial = TRUE,
+
+            utility_models = NULL,
+
+            utility_analytical_config = list(),
+
+            assess_privacy = TRUE,
+
+            quasi_identifiers = NULL,
+
+            sensitive = NULL,
+
+            privacy_record_config = list(),
+
+            privacy_identity_config = list(),
+
+            privacy_config = list()
+
+        )
+
+    )
+
+    expect_identical(
+
+        formals(anonymise),
+
+        expected
+
+    )
+
+    expect_length(
+
+        formals(anonymise),
+
+        36L
+
+    )
+
+    expect_false(
+
+        anyDuplicated(names(formals(anonymise))) > 0L
+
+    )
+
+    expect_false(
+
+        "..." %in% names(formals(anonymise))
+
+    )
+
+})
+
+
+###### 68.2. Public Namespace Stability ####
+
+test_that("The supported public workflow functions are exported", {
+
+    exports = getNamespaceExports(
+
+        "AnonymiseR"
+
+    )
+
+    expect_true(
+
+        "anonymise" %in% exports
+
+    )
+
+    expect_true(
+
+        "anonymised_data" %in% exports
+
+    )
+
+    expect_true(
+
+        "anonymiser_report" %in% exports
+
+    )
+
+    expect_false(
+
+        ".anon_execute_public_generation" %in% exports
+
+    )
+
+    expect_false(
+
+        ".anon_construct_public_report" %in% exports
+
+    )
+
+    expect_false(
+
+        ".anon_inspect_public_result_retention" %in% exports
+
+    )
+
+})
+
+
+###### 68.3. Default Planning Behaviour ####
+
+test_that("The default public interface returns a planning result", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        warn = FALSE
+
+    )
+
+    expect_s3_class(
+
+        result,
+
+        "anonymiser"
+
+    )
+
+    expect_identical(
+
+        result$metadata$status,
+
+        "planned"
+
+    )
+
+    expect_null(result$data)
+
+    expect_null(
+
+        anonymised_data(result)
+
+    )
+
+    expect_false(
+
+        result$metadata$generation_performed
+
+    )
+
+    expect_false(
+
+        result$metadata$utility_assessment_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$privacy_assessment_complete
+
+    )
+
+    expect_false(
+
+        result$metadata$export_eligible
+
+    )
+
+})
+
+
+###### 68.4. Default Automatic Assessments ####
+
+test_that("Public generation requests statistical utility and privacy assessment by default", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 100L,
+
+        seed = 123,
+
+        warn = FALSE
+
+    )
+
+    report = anonymiser_report(result)
+
+    expect_true(
+
+        result$utility$requested
+
+    )
+
+    expect_true(
+
+        result$privacy$requested
+
+    )
+
+    expect_identical(
+
+        report$utility$status,
+
+        result$utility$status
+
+    )
+
+    expect_identical(
+
+        report$privacy$status,
+
+        result$privacy$status
+
+    )
+
+    expect_false(
+
+        report$analytical$requested
+
+    )
+
+    expect_false(
+
+        report$export_authorised
+
+    )
+
+})
+
+
+###### 68.5. Explicit Assessment Configuration ####
+
+test_that("Public assessment configuration remains independently controllable", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 100L,
+
+        seed = 123,
+
+        assess_utility = FALSE,
+
+        assess_privacy = TRUE,
+
+        warn = FALSE
+
+    )
+
+    report = anonymiser_report(result)
+
+    expect_true(
+
+        report$generation$complete
+
+    )
+
+    expect_false(
+
+        report$utility$performed
+
+    )
+
+    expect_false(
+
+        report$utility$complete
+
+    )
+
+    expect_false(
+
+        report$utility$score_available
+
+    )
+
+    expect_true(
+
+        result$privacy$requested
+
+    )
+
+    expect_false(
+
+        report$export_authorised
+
+    )
+
+})
+
+
+###### 68.6. Public Argument Validation ####
+
+test_that("The final public interface does not silently accept unsupported arguments", {
+
+    expect_error(
+
+        anonymise(
+
+            data = public_generation_test_data(),
+
+            unsupported_argument = TRUE
+
+        ),
+
+        regexp = "unused argument"
+
+    )
+
+})
+
+
+###### 68.7. Public Dataset and Reporting Compatibility ####
+
+test_that("The public interface provides compatible generation and reporting access", {
+
+    result = anonymise(
+
+        data = public_generation_test_data(),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 100L,
+
+        seed = 123,
+
+        assess_utility = FALSE,
+
+        assess_privacy = FALSE,
+
+        warn = FALSE
+
+    )
+
+    synthetic = anonymised_data(result)
+
+    report = anonymiser_report(result)
+
+    result_summary = summary(result)
+
+    expect_s3_class(
+
+        synthetic,
+
+        "data.frame"
+
+    )
+
+    expect_equal(
+
+        nrow(synthetic),
+
+        100L
+
+    )
+
+    expect_identical(
+
+        synthetic,
+
+        result$data
+
+    )
+
+    expect_identical(
+
+        report,
+
+        anonymiser_report(result_summary)
+
+    )
+
+    expect_length(
+
+        names(result),
+
+        10L
+
+    )
+
+    expect_length(
+
+        names(result_summary),
+
+        9L
+
+    )
+
+    expect_true(
+
+        report$local_only
+
+    )
+
+    expect_false(
+
+        report$export_authorised
+
+    )
+
+})
