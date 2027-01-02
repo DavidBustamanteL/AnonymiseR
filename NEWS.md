@@ -1595,3 +1595,29 @@
 * Maintained explicit boundaries between synthetic generation and external disclosure authorisation.
 * Introduced no additional public arguments or runtime dependencies.
 * Full test suite: 7,145 passing tests.
+
+
+## Stage 21 — Privacy-Aware Export and Data Sharing
+
+### Stage 21A.1. Public Export Interface
+
+* Introduced the public export_anonymised() function.
+* Established public export arguments and configuration defaults.
+* Separated public export functionality from internal export utilities.
+* Introduced the anonymiser_export_plan S3 class.
+* Implemented completed generation result validation.
+* Prevented export preparation for planning and incomplete generation results.
+* Implemented result architecture and dataset dimension consistency validation.
+* Implemented automatic and explicit export format resolution.
+* Established CSV and RDS as the supported export formats.
+* Implemented export destination and filename validation.
+* Prevented remote export destinations and symbolic-link destinations.
+* Implemented existing file and overwrite protection.
+* Prevented overwriting unverified existing files.
+* Introduced explicit user acknowledgement configuration.
+* Implemented side-effect-free dry-run export preparation.
+* Prevented file creation before privacy-aware export safeguards are implemented.
+* Maintained separation between local diagnostics and potentially shareable datasets.
+* Ensured export preparation does not modify anonymiser result objects.
+* Introduced no additional runtime dependencies.
+* Achieved 7,208 passing test expectations with no failures, warnings or skipped tests.

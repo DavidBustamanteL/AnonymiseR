@@ -12824,7 +12824,98 @@ integration_report$export_authorised
 devtools::test(filter = "anonymise")
 
 
-#### 12. Package Validation ####
+#### 12. Privacy-Aware Export and Data Sharing ####
+
+###### 12.1. Public Export Interface ####
+
+formals(export_anonymised)
+
+
+###### 12.2. Supported Export Formats ####
+
+AnonymiseR:::.anon_supported_export_formats()
+
+
+###### 12.3. CSV Export Preparation ####
+
+public_export_directory = tempdir()
+
+public_csv_destination = tempfile(
+
+    pattern = "anonymiser_",
+
+    tmpdir = public_export_directory,
+
+    fileext = ".csv"
+
+)
+
+public_csv_plan = export_anonymised(
+
+    object = integration_result,
+
+    file = public_csv_destination,
+
+    dry_run = TRUE
+
+)
+
+public_csv_plan
+
+
+###### 12.4. RDS Export Preparation ####
+
+public_rds_destination = tempfile(
+
+    pattern = "anonymiser_",
+
+    tmpdir = public_export_directory,
+
+    fileext = ".rds"
+
+)
+
+public_rds_plan = export_anonymised(
+
+    object = integration_result,
+
+    file = public_rds_destination,
+
+    dry_run = TRUE
+
+)
+
+public_rds_plan
+
+
+###### 12.5. Export Validation Boundaries ####
+
+public_csv_plan$generation_validated
+
+public_csv_plan$destination_validated
+
+public_csv_plan$privacy_validation_performed
+
+public_csv_plan$export_eligible
+
+public_csv_plan$export_authorised
+
+public_csv_plan$file_created
+
+
+###### 12.6. Export Side-Effect Verification ####
+
+file.exists(public_csv_destination)
+
+file.exists(public_rds_destination)
+
+
+###### 12.7. Automated Public Export Tests ####
+
+devtools::test(filter = "export-anonymised")
+
+
+#### 13. Package Validation ####
 
 devtools::document()
 

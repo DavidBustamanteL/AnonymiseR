@@ -1,0 +1,1059 @@
+#### 1. Export Test Data ####
+
+###### 1.1. Export Dataset ####
+
+public_export_test_data = function() {
+
+    data.frame(
+
+        age = rep(
+
+            25:44,
+
+            3L
+
+        ),
+
+        income = seq(
+
+            1500.5,
+
+            4500.5,
+
+            length.out = 60L
+
+        )
+
+    )
+}
+
+
+###### 1.2. Completed Export Result ####
+
+public_export_test_result = function() {
+
+    anonymise(
+
+        data = public_export_test_data(),
+
+        method = "independent",
+
+        generate = TRUE,
+
+        n = 100L,
+
+        seed = 123,
+
+        assess_utility = FALSE,
+
+        assess_privacy = FALSE,
+
+        warn = FALSE
+
+    )
+}
+
+
+#### 2. Public Export Interface ####
+
+###### 2.1. Export Arguments ####
+
+test_that("The public export function defines the expected arguments", {
+
+    expect_identical(
+
+        names(formals(export_anonymised)),
+
+        c(
+
+            "object",
+
+            "file",
+
+            "format",
+
+            "overwrite",
+
+            "acknowledge",
+
+            "dry_run"
+
+        )
+
+    )
+
+    expect_null(
+
+        formals(export_anonymised)$format
+
+    )
+
+    expect_false(
+
+        formals(export_anonymised)$overwrite
+
+    )
+
+    expect_false(
+
+        formals(export_anonymised)$acknowledge
+
+    )
+
+    expect_false(
+
+        formals(export_anonymised)$dry_run
+
+    )
+
+})
+
+
+###### 2.2. Public Export Namespace ####
+
+test_that("The public export function is exported", {
+
+    exports = getNamespaceExports(
+
+        "AnonymiseR"
+
+    )
+
+    expect_true(
+
+        "export_anonymised" %in% exports
+
+    )
+
+    expect_false(
+
+        ".anon_public_export_configuration" %in%
+
+            exports
+
+    )
+
+})
+
+
+###### 2.3. Export Logical Arguments ####
+
+test_that("Export requires valid logical configuration arguments", {
+
+    result = public_export_test_result()
+
+    destination = tempfile(
+
+        fileext = ".csv"
+
+    )
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = destination,
+
+            overwrite = NA,
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "'overwrite' must be"
+
+    )
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = destination,
+
+            acknowledge = "yes",
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "'acknowledge' must be"
+
+    )
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = destination,
+
+            dry_run = c(TRUE, FALSE)
+
+        ),
+
+        regexp = "'dry_run' must be"
+
+    )
+
+    expect_false(file.exists(destination))
+
+})
+
+
+#### 3. Export Result Validation ####
+
+###### 3.1. Completed Generation Result ####
+
+test_that("Export preparation accepts completed generation results", {
+
+    result = public_export_test_result()
+
+    destination = tempfile(
+
+        fileext = ".csv"
+
+    )
+
+    plan = export_anonymised(
+
+        object = result,
+
+        file = destination,
+
+        dry_run = TRUE
+
+    )
+
+    expect_s3_class(
+
+        plan,
+
+        "anonymiser_export_plan"
+
+    )
+
+    expect_true(plan$generation_validated)
+
+    expect_true(plan$destination_validated)
+
+    expect_equal(plan$n, 100L)
+
+    expect_equal(plan$p, 2L)
+
+    expect_false(file.exists(destination))
+
+})
+
+
+###### 3.2. Planning Result Rejection ####
+
+test_that("Export preparation rejects planning results", {
+
+    result = anonymise(
+
+        data = public_export_test_data(),
+
+        generate = FALSE,
+
+        warn = FALSE
+
+    )
+
+    destination = tempfile(
+
+        fileext = ".csv"
+
+    )
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = destination,
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "completed generation result"
+
+    )
+
+    expect_false(file.exists(destination))
+
+})
+
+
+###### 3.3. Invalid Result Object ####
+
+test_that("Export preparation rejects objects without the anonymiser class", {
+
+    expect_error(
+
+        export_anonymised(
+
+            data.frame(),
+
+            file = tempfile(
+
+                fileext = ".csv"
+
+            ),
+
+            dry_run = TRUE
+
+        )
+
+    )
+
+})
+
+
+###### 3.4. Incomplete Generation Result ####
+
+test_that("Export preparation rejects incomplete generation results", {
+
+    result = public_export_test_result()
+
+    result$generation$status = "partially_generated"
+
+    result$metadata$generation_complete = FALSE
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = tempfile(
+
+                fileext = ".csv"
+
+            ),
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "Incomplete generation results"
+
+    )
+
+})
+
+
+###### 3.5. Inconsistent Result Dimensions ####
+
+test_that("Export preparation rejects datasets inconsistent with recorded result dimensions", {
+
+    result = public_export_test_result()
+
+    result$data = result$data[
+
+        -1L,
+
+        ,
+
+        drop = FALSE
+
+    ]
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = tempfile(
+
+                fileext = ".csv"
+
+            ),
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "inconsistent"
+
+    )
+
+})
+
+
+###### 3.6. Inconsistent Result Variable Names ####
+
+test_that("Export preparation rejects inconsistent returned variable names", {
+
+    result = public_export_test_result()
+
+    names(result$data)[1L] = "modified_age"
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = tempfile(
+
+                fileext = ".csv"
+
+            ),
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "inconsistent"
+
+    )
+
+})
+
+
+###### 3.7. Invalid Result Architecture ####
+
+test_that("Export preparation requires valid result architecture metadata", {
+
+    result = public_export_test_result()
+
+    result$metadata$result_architecture = NULL
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = tempfile(
+
+                fileext = ".csv"
+
+            ),
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "result architecture"
+
+    )
+
+})
+
+
+#### 4. Export Format Configuration ####
+
+###### 4.1. Supported Formats ####
+
+test_that("CSV and RDS are the supported export formats", {
+
+    expect_identical(
+
+        AnonymiseR:::.anon_supported_export_formats(),
+
+        c("csv", "rds")
+
+    )
+
+})
+
+
+###### 4.2. Automatic CSV Format Resolution ####
+
+test_that("CSV format is inferred from the export file extension", {
+
+    result = public_export_test_result()
+
+    plan = export_anonymised(
+
+        result,
+
+        file = tempfile(
+
+            fileext = ".csv"
+
+        ),
+
+        dry_run = TRUE
+
+    )
+
+    expect_identical(plan$format, "csv")
+
+})
+
+
+###### 4.3. Automatic RDS Format Resolution ####
+
+test_that("RDS format is inferred from the export file extension", {
+
+    result = public_export_test_result()
+
+    plan = export_anonymised(
+
+        result,
+
+        file = tempfile(
+
+            fileext = ".rds"
+
+        ),
+
+        dry_run = TRUE
+
+    )
+
+    expect_identical(plan$format, "rds")
+
+})
+
+
+###### 4.4. Explicit Export Format ####
+
+test_that("Explicit export formats are supported and normalised", {
+
+    result = public_export_test_result()
+
+    plan = export_anonymised(
+
+        result,
+
+        file = tempfile(
+
+            fileext = ".CSV"
+
+        ),
+
+        format = "CSV",
+
+        dry_run = TRUE
+
+    )
+
+    expect_identical(plan$format, "csv")
+
+})
+
+
+###### 4.5. Unsupported Export Format ####
+
+test_that("Unsupported export formats are rejected", {
+
+    result = public_export_test_result()
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = tempfile(
+
+                fileext = ".xlsx"
+
+            ),
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "Unsupported export format"
+
+    )
+
+})
+
+
+###### 4.6. Export Format Mismatch ####
+
+test_that("Explicit export formats must match destination extensions", {
+
+    result = public_export_test_result()
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = tempfile(
+
+                fileext = ".csv"
+
+            ),
+
+            format = "rds",
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "does not match"
+
+    )
+
+})
+
+
+###### 4.7. Missing File Extension ####
+
+test_that("Export destinations require a supported file extension", {
+
+    result = public_export_test_result()
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = tempfile(),
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "file extension"
+
+    )
+
+})
+
+
+#### 5. Export Destination Validation ####
+
+###### 5.1. Invalid Export Path ####
+
+test_that("Empty and missing export paths are rejected", {
+
+    result = public_export_test_result()
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = "",
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "non-empty file path"
+
+    )
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = NA_character_,
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "non-empty file path"
+
+    )
+
+})
+
+
+###### 5.2. Remote Destination Rejection ####
+
+test_that("Remote export destinations are rejected", {
+
+    result = public_export_test_result()
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = "https://example.com/synthetic.csv",
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "Remote export destinations"
+
+    )
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = "//server/shared/synthetic.csv",
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "Remote export destinations"
+
+    )
+
+})
+
+
+###### 5.3. Nonexistent Destination Directory ####
+
+test_that("Export does not automatically create destination directories", {
+
+    result = public_export_test_result()
+
+    directory = tempfile()
+
+    destination = file.path(
+
+        directory,
+
+        "synthetic.csv"
+
+    )
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = destination,
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "directory does not exist"
+
+    )
+
+    expect_false(dir.exists(directory))
+
+    expect_false(file.exists(destination))
+
+})
+
+
+###### 5.4. Reserved Export Filename ####
+
+test_that("Reserved filenames cannot be used as export destinations", {
+
+    result = public_export_test_result()
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = file.path(
+
+                tempdir(),
+
+                "NUL.csv"
+
+            ),
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "reserved filename"
+
+    )
+
+})
+
+
+###### 5.5. Existing Destination Protection ####
+
+test_that("Existing files are protected against accidental overwrite", {
+
+    result = public_export_test_result()
+
+    destination = tempfile(
+
+        fileext = ".csv"
+
+    )
+
+    writeLines(
+
+        "Original data must remain unchanged.",
+
+        destination
+
+    )
+
+    original = readLines(destination)
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = destination,
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "already exists"
+
+    )
+
+    expect_identical(
+
+        readLines(destination),
+
+        original
+
+    )
+
+    unlink(destination)
+
+})
+
+
+###### 5.6. Unverified Overwrite Protection ####
+
+test_that("Explicit overwrite does not permit replacing unverified existing files", {
+
+    result = public_export_test_result()
+
+    destination = tempfile(
+
+        fileext = ".csv"
+
+    )
+
+    writeLines(
+
+        "Original dataset.",
+
+        destination
+
+    )
+
+    original = readLines(destination)
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = destination,
+
+            overwrite = TRUE,
+
+            dry_run = TRUE
+
+        ),
+
+        regexp = "previous AnonymiseR export"
+
+    )
+
+    expect_identical(
+
+        readLines(destination),
+
+        original
+
+    )
+
+    unlink(destination)
+
+})
+
+
+#### 6. Preliminary Export Planning ####
+
+###### 6.1. Export Plan Architecture ####
+
+test_that("Preliminary export plans contain configuration and validation metadata", {
+
+    result = public_export_test_result()
+
+    destination = tempfile(
+
+        fileext = ".csv"
+
+    )
+
+    plan = export_anonymised(
+
+        result,
+
+        file = destination,
+
+        dry_run = TRUE
+
+    )
+
+    expect_identical(
+
+        plan$status,
+
+        "destination_validated"
+
+    )
+
+    expect_true(plan$generation_validated)
+
+    expect_true(plan$destination_validated)
+
+    expect_true(plan$dry_run)
+
+    expect_true(plan$local_only)
+
+    expect_false(plan$file_created)
+
+    expect_false(plan$privacy_validation_performed)
+
+    expect_false(plan$export_eligible)
+
+    expect_false(plan$export_authorised)
+
+    expect_null(plan[["data", exact = TRUE]])
+
+    expect_null(plan[["privacy", exact = TRUE]])
+
+    expect_null(plan[["utility", exact = TRUE]])
+
+})
+
+
+###### 6.2. User Acknowledgement Configuration ####
+
+test_that("Acknowledgement requests do not independently authorise export", {
+
+    result = public_export_test_result()
+
+    plan = export_anonymised(
+
+        result,
+
+        file = tempfile(
+
+            fileext = ".csv"
+
+        ),
+
+        acknowledge = TRUE,
+
+        dry_run = TRUE
+
+    )
+
+    expect_true(
+
+        plan$acknowledgement_requested
+
+    )
+
+    expect_false(plan$privacy_validation_performed)
+
+    expect_false(plan$export_eligible)
+
+    expect_false(plan$export_authorised)
+
+    expect_false(plan$file_created)
+
+})
+
+
+###### 6.3. Export Execution Availability ####
+
+test_that("File writing remains unavailable before export safeguards are implemented", {
+
+    result = public_export_test_result()
+
+    destination = tempfile(
+
+        fileext = ".csv"
+
+    )
+
+    expect_error(
+
+        export_anonymised(
+
+            result,
+
+            file = destination
+
+        ),
+
+        regexp = "File writing is not yet available"
+
+    )
+
+    expect_false(file.exists(destination))
+
+})
+
+
+###### 6.4. Export Result Preservation ####
+
+test_that("Export preparation does not modify the original anonymiser result", {
+
+    result = public_export_test_result()
+
+    original = serialize(
+
+        result,
+
+        connection = NULL
+
+    )
+
+    export_anonymised(
+
+        result,
+
+        file = tempfile(
+
+            fileext = ".rds"
+
+        ),
+
+        dry_run = TRUE
+
+    )
+
+    expect_identical(
+
+        serialize(
+
+            result,
+
+            connection = NULL
+
+        ),
+
+        original
+
+    )
+
+})
